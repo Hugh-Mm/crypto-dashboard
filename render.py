@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""把 data/latest.json 渲染成 site/index.html（数据内嵌，单文件网页）。"""
+import json, os
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+SITE = os.path.join(ROOT, "site")
+os.makedirs(SITE, exist_ok=True)
+
+with open(os.path.join(ROOT, "data", "latest.json")) as f:
+    data = json.load(f)
+
+# 只保留页面用到的字段，避免页面过大
+payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+HTML = r"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>加密货币指标面板</title>
+<meta name="claude:search" content="市值前十加密货币的每日指标面板，按 RSI、现货与合约 CVD、持仓量、资金费率和多空比给每个币打分，并附候补币、选币规则和市场层面数据。页面顶部是天蓝色的结论区，下面是打分表、逐币小图、期权宏观和稳定币等补充数据。类似交易所数据看板或每日市场简报。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8eef6);--mute:light-dark(#4a5a70,#9fb0c6);--line:light-dark(#dbe3ec,#22344d);--sky:#4fb3e8;--skyink:#06263f;--org:#ff7a1a;--up:light-dark(#0b7a4b,#4cd39a);--dn:light-dark(#c8341c,#ff8a70);--card:light-dark(#f5f8fb,#112238)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,"PingFang SC",sans-serif;font-weight:700;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,4.4vw,48px);max-width:22ch}
+h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:6px}
+h3{font-size:18px}
+p{margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--sky);color:var(--skyink)}
+.top .sub{margin-top:12px;font-size:17px;max-width:62ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px;margin-top:28px;background:rgba(6,38,63,.18);border-radius:10px;overflow:hidden}
+.fig{background:rgba(255,255,255,.55);padding:14px 16px}
+.fig b{display:block;font:700 26px/1.1 Outfit,Inter,sans-serif}
+.fig span{font-size:13px}
+.fig .hot{color:#b84300}
+.meta{margin-top:14px;font-size:13px}
+.lede{color:var(--mute);margin-bottom:18px;max-width:70ch}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-weight:600;font-size:13px;color:var(--mute);text-align:right;padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td.l,th.l{text-align:left}
+.sym{font:700 17px Outfit,Inter,sans-serif}
+.nm{color:var(--mute);font-size:13px;margin-left:6px}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.chips{display:inline-flex;gap:3px}
+.chip{width:26px;height:26px;border-radius:6px;display:inline-grid;place-items:center;font-size:13px;font-weight:600;background:var(--card);color:var(--mute)}
+.chip.p{background:var(--up);color:#fff}.chip.n{background:var(--dn);color:#fff}
+.tot{display:inline-flex;align-items:center;gap:8px}
+.meter{width:90px;height:8px;background:var(--card);border-radius:4px;position:relative}
+.meter i{position:absolute;top:0;bottom:0;border-radius:4px}
+.v{font-weight:600}
+.v.b{color:var(--up)}.v.s{color:var(--dn)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
+.card{background:var(--card);border-radius:12px;padding:18px}
+.card header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.card .big{font:700 22px Outfit,Inter,sans-serif}
+.kv{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-top:12px;font-size:14px}
+.kv div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding-bottom:3px}
+.kv em{font-style:normal;color:var(--mute)}
+.spark{width:100%;height:56px;display:block;margin-top:10px}
+.lg{font-size:12px;color:var(--mute);display:flex;gap:14px;flex-wrap:wrap;margin-top:2px}
+.lg i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle}
+.why{margin:12px 0 0;padding:0;list-style:none;font-size:14px}
+.why li{display:flex;gap:8px;padding:2px 0}
+.why b{min-width:44px;color:var(--mute);font-weight:500}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:20px;background:var(--line);color:var(--ink)}
+.tag.o{background:var(--org);color:#fff}
+.mkt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px}
+.mkt .card p{font-size:14px;color:var(--mute);margin-top:8px}
+.rank{display:grid;gap:5px;margin-top:10px}
+.rk{display:grid;grid-template-columns:28px 64px minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:14px}
+.rk .bar{height:14px;border-radius:3px;background:var(--line)}
+.rk .bar.c{background:var(--sky)}.rk .bar.f{background:var(--skyink)}.rk .bar.w{background:var(--org)}
+:root[data-theme=dark] .rk .bar.f{background:#cfe9f8}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .rk .bar.f{background:#cfe9f8}}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.na{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.na a{display:block;padding:14px 16px;border:1px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none}
+.na a:hover,.na a:focus-visible{border-color:var(--sky);outline:none}
+.na small{display:block;color:var(--mute);font-size:13px;margin-top:4px}
+.notes{font-size:14px;color:var(--mute);max-width:80ch}
+.notes li{margin:4px 0}
+.ev{font-size:14px;margin-top:10px}
+footer{font-size:13px;color:var(--mute)}
+section+section{border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}.kv{grid-template-columns:minmax(0,1fr)}.rk{grid-template-columns:24px 52px minmax(0,1fr) 72px}}
+</style>
+</head>
+<body>
+<section class="band top"><div class="wrap">
+  <h1 id="headline">加密货币指标面板</h1>
+  <p class="sub" id="sub"></p>
+  <div class="figs" id="figs"></div>
+  <p class="meta" id="meta"></p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>核心 10 币打分</h2>
+  <p class="lede">六项指标各打 +1 / 0 / −1：趋势、RSI、现货 CVD、OI 结构、资金费率、散户多空比。总分 ≥ +3 偏多关注，≤ −3 偏空或回避，其余观望。</p>
+  <div class="scroll"><table id="score"></table></div>
+  <div class="legend"><span>列顺序：</span><span>趋势</span><span>RSI</span><span>CVD</span><span>OI</span><span>费率</span><span>多空</span></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>逐币明细</h2>
+  <p class="lede">折线为近 30 天：价格、现货 CVD（币安）、合约 CVD（OKX），各自归一化，只看方向。</p>
+  <div class="grid" id="cards"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>候补 5 币</h2>
+  <p class="lede" id="watchlede"></p>
+  <div class="scroll"><table id="watch"></table></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>市场层面</h2>
+  <p class="lede">机构资金、期权、宏观和场外资金，作为打分的背景。</p>
+  <div class="mkt" id="mkt"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>选币排名与换币规则</h2>
+  <p class="lede" id="rulelede"></p>
+  <div class="rank" id="rank"></div>
+  <div class="legend"><span><i style="background:var(--skyink)"></i>固定层</span><span><i style="background:var(--sky)"></i>核心层</span><span><i style="background:var(--org)"></i>候补层</span><span><i style="background:var(--line)"></i>未入选</span></div>
+  <div class="ev" id="events"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>免费数据源拿不到的四项</h2>
+  <p class="lede">这几项只有付费或网页端才有，点开 CoinGlass 对应页面查看。</p>
+  <div class="na">
+    <a href="https://www.coinglass.com/etf/bitcoin">现货 ETF 资金流<small>BTC / ETH 每日净流入流出</small></a>
+    <a href="https://www.coinglass.com/Balance">交易所 BTC 余额<small>币被提走还是充进交易所</small></a>
+    <a href="https://www.coinglass.com/liquidations">爆仓热力图<small>多空爆仓密集的价位</small></a>
+    <a href="https://www.coinglass.com/">代币解锁日历<small>首页 Token Unlock 分类</small></a>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>口径说明</h2>
+  <ul class="notes">
+    <li>市值与 30 天平均市值：CoinGecko。现货 K 线、RSI、EMA、现货 CVD：币安现货（data-api.binance.vision），币安没有的币改用 OKX 现货，此时没有现货 CVD。</li>
+    <li>合约数据来自 OKX USDT 永续：合约 CVD（主动买入 − 主动卖出）、持仓量（按币本位算变化，排除价格影响）、资金费率（统一换算为 8 小时费率，分位数取近 30 天）、多空比（全体账户代表散户，大户为持仓前 5% 账户）。OI/市值 只合计了 OKX 与 Hyperliquid 两家，会比全网低。</li>
+    <li>因所在服务器地区受限，币安合约接口无法访问，所以合约侧用 OKX 一家代表，和 CoinGlass 的全网聚合数据会有差异。</li>
+    <li>爆仓只统计 OKX 接口返回的最近一批强平单，是样本，不是全网总额。</li>
+    <li>Coinbase 溢价 = Coinbase BTC-USD 价格相对币安 BTC-USDT 的偏离。期权数据来自 Deribit。宏观来自美联储 FRED（美元为广义美元指数，不是 DXY，有 1~3 天延迟）。恐惧贪婪指数来自 alternative.me。</li>
+    <li>背离用的是简单规则：最近 5 根日线与之前 25 根比较，价格创新低而指标没有创新低为底背离，反之为顶背离。</li>
+    <li>这是数据整理和规则打分，不构成投资建议。</li>
+  </ul>
+</div></section>
+
+<section class="band"><div class="wrap"><footer id="foot"></footer></div></section>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => typeof v === 'number' && isFinite(v);
+const usd = v => !num(v) ? '—' : Math.abs(v) >= 1e12 ? '$' + (v/1e12).toFixed(2) + 'T' : Math.abs(v) >= 1e9 ? '$' + (v/1e9).toFixed(2) + 'B' : Math.abs(v) >= 1e6 ? '$' + (v/1e6).toFixed(1) + 'M' : Math.abs(v) >= 1e3 ? '$' + (v/1e3).toFixed(1) + 'K' : '$' + v.toFixed(0);
+const susd = v => !num(v) ? '—' : (v >= 0 ? '+' : '−') + usd(Math.abs(v));
+const price = v => !num(v) ? '—' : '$' + (v >= 1000 ? v.toLocaleString('en-US', {maximumFractionDigits: 0}) : v >= 1 ? v.toFixed(2) : v.toPrecision(4));
+const pc = (v, d = 1) => !num(v) ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d) + '%';
+const cls = v => !num(v) ? '' : v > 0 ? 'up' : v < 0 ? 'dn' : '';
+const fr = v => !num(v) ? '—' : (v * 100).toFixed(4) + '%';
+const f2 = v => !num(v) ? '—' : v.toFixed(2);
+const coins = D.coins || [];
+const core = coins.filter(c => c.tier !== 'watch');
+const watch = coins.filter(c => c.tier === 'watch');
+const M = D.market || {};
+const KEYS = [['trend','趋势'],['rsi','RSI'],['cvd','CVD'],['oi','OI'],['funding','费率'],['ls','多空']];
+
+// ---- 顶部结论 ----
+const cnt = {b: 0, s: 0, w: 0};
+core.forEach(c => { const t = c.score.total; t >= 3 ? cnt.b++ : t <= -3 ? cnt.s++ : cnt.w++; });
+const avg = core.reduce((a, c) => a + c.score.total, 0) / (core.length || 1);
+const tone = avg >= 1.5 ? '整体偏多' : avg <= -1.5 ? '整体偏空' : '多空分歧，整体观望';
+$('headline').textContent = `核心 10 币${tone}：${cnt.b} 个偏多，${cnt.w} 个观望，${cnt.s} 个偏空`;
+const best = [...core].sort((a, b) => b.score.total - a.score.total)[0];
+const worst = [...core].sort((a, b) => a.score.total - b.score.total)[0];
+const fg = M.fear_greed;
+$('sub').textContent = `平均得分 ${avg >= 0 ? '+' : ''}${avg.toFixed(1)}。得分最高 ${best ? best.sym + '（' + best.score.total + '）' : '—'}，最低 ${worst ? worst.sym + '（' + worst.score.total + '）' : '—'}。` + (fg ? `恐惧贪婪指数 ${fg.value}（${fg.label}），一周前 ${fg.value_7d_ago}。` : '');
+const btc = coins.find(c => c.sym === 'BTC') || {};
+const st = M.stablecoins;
+const prem = M.coinbase_premium && M.coinbase_premium.BTC;
+const figs = [
+  ['BTC', price(btc.price), pc(btc.chg24) + ' 24h'],
+  ['恐惧贪婪', fg ? fg.value : '—', fg ? fg.label : ''],
+  ['BTC 资金费率', fr(btc.funding_8h), '8 小时，OKX'],
+  ['Coinbase 溢价', prem ? pc(prem.premium_pct, 3) : '—', 'BTC，正值为美国买盘强'],
+  ['稳定币（USDT+USDC）', st ? usd(st.total) : '—', st && st.parts.tether ? 'USDT 30 天 ' + pc(st.parts.tether.chg30d, 2) : ''],
+];
+$('figs').innerHTML = figs.map(f => `<div class="fig"><span>${esc(f[0])}</span><b>${esc(f[1])}</b><span>${esc(f[2])}</span></div>`).join('');
+$('meta').textContent = `数据时间 ${D.generated_utc} UTC · 每次运行采集脚本后更新`;
+
+// ---- 打分表 ----
+const chip = v => `<span class="chip ${v > 0 ? 'p' : v < 0 ? 'n' : ''}">${v === undefined ? '·' : v > 0 ? '+1' : v < 0 ? '−1' : '0'}</span>`;
+const meter = t => { const w = Math.abs(t) / 6 * 50; return `<span class="meter"><i style="left:${t >= 0 ? 50 : 50 - w}%;width:${w}%;background:${t >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span>`; };
+const vcls = t => t >= 3 ? 'b' : t <= -3 ? 's' : '';
+$('score').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th>24h</th><th>7 天</th><th class="l">六项得分</th><th class="l">总分</th><th class="l">结论</th></tr></thead><tbody>` +
+  core.map(c => `<tr><td><span class="sym">${esc(c.sym)}</span>${c.tier === 'fixed' ? ' <span class="tag">固定</span>' : ''}</td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td><td class="${cls(c.chg7d)}">${pc(c.chg7d)}</td><td class="l"><span class="chips">${KEYS.map(k => chip(c.score.items[k[0]])).join('')}</span></td><td class="l"><span class="tot">${meter(c.score.total)}<b>${c.score.total > 0 ? '+' : ''}${c.score.total}</b></span></td><td class="l"><span class="v ${vcls(c.score.total)}">${esc(c.score.verdict)}</span></td></tr>`).join('') + '</tbody>';
+
+// ---- 逐币卡片 ----
+const card = c => {
+  const why = KEYS.filter(k => c.score.why[k[0]]).map(k => `<li><b>${k[1]}</b><span>${esc(c.score.why[k[0]])}</span></li>`).join('');
+  const kv = [
+    ['RSI 日线 / 4H', `${f2(c.rsi1d)} / ${f2(c.rsi4h)}`],
+    ['距 EMA50 / EMA200', `${pc(c.close && c.ema50 ? (c.close / c.ema50 - 1) * 100 : null)} / ${pc(c.close && c.ema200 ? (c.close / c.ema200 - 1) * 100 : null)}`],
+    ['现货 CVD 24h / 7 天', `${susd(c.spot_cvd_24h)} / ${susd(c.spot_cvd_7d)}`],
+    ['合约 CVD 24h / 7 天', `${susd(c.fut_cvd_24h)} / ${susd(c.fut_cvd_7d)}`],
+    ['主动买入占比 24h', num(c.taker_buy_ratio_24h) ? (c.taker_buy_ratio_24h * 100).toFixed(1) + '%' : '—'],
+    ['OI（OKX）', usd(c.oi_okx_usd)],
+    ['OI 币本位 24h / 7 天', `${pc(c.oi_chg24_coin)} / ${pc(c.oi_chg7d_coin)}`],
+    ['OI / 市值（两家）', num(c.oi_mcap_pct) ? c.oi_mcap_pct.toFixed(2) + '%' : '—'],
+    ['资金费率 / 30 天分位', `${fr(c.funding_8h)} / ${num(c.funding_pctile) ? c.funding_pctile.toFixed(0) : '—'}`],
+    ['Hyperliquid 费率', fr(c.funding_hl_8h)],
+    ['散户多空比 / 分位', `${f2(c.ls_acct)} / ${num(c.ls_acct_pctile) ? c.ls_acct_pctile.toFixed(0) : '—'}`],
+    ['大户持仓多空比', `${f2(c.ls_top_pos)}（24h ${pc(c.ls_top_pos_chg24)}）`],
+    ['合约/现货成交比', num(c.fut_spot_ratio) ? c.fut_spot_ratio.toFixed(1) + ' 倍' : '—'],
+    [`OKX 爆仓 多/空（近 ${num(c.liq_okx_window_h) ? c.liq_okx_window_h.toFixed(1) : '—'} 小时）`, `${usd(c.liq_okx_long_usd)} / ${usd(c.liq_okx_short_usd)}`],
+  ];
+  return `<article class="card"><header><span><span class="sym">${esc(c.sym)}</span><span class="nm">${esc(c.name)}</span></span><span class="big ${cls(c.chg24)}">${price(c.price)}</span></header>
+  <div class="lg"><span><i style="background:var(--ink)"></i>价格</span><span><i style="background:var(--sky)"></i>现货 CVD</span><span><i style="background:var(--org)"></i>合约 CVD</span><span>总分 <b class="v ${vcls(c.score.total)}">${c.score.total > 0 ? '+' : ''}${c.score.total} ${esc(c.score.verdict)}</b></span></div>
+  <svg class="spark" data-sym="${esc(c.sym)}"></svg>
+  <ul class="why">${why}</ul>
+  <div class="kv">${kv.map(x => `<div><em>${esc(x[0])}</em><span>${esc(x[1])}</span></div>`).join('')}</div>
+  <p class="lg" style="margin-top:10px">现货：${esc(c.src.spot || '—')} · 合约：${esc(c.src.futures || '—')}</p></article>`;
+};
+$('cards').innerHTML = core.map(card).join('');
+
+const line = (vals, w, h, pad) => {
+  const v = (vals || []).filter(num);
+  if (v.length < 2) return '';
+  const lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1;
+  return v.map((x, i) => `${i ? 'L' : 'M'}${(pad + i / (v.length - 1) * (w - 2 * pad)).toFixed(1)},${(pad + (1 - (x - lo) / r) * (h - 2 * pad)).toFixed(1)}`).join('');
+};
+const drawSparks = () => {
+  document.querySelectorAll('svg.spark').forEach(svg => {
+    const c = coins.find(x => x.sym === svg.dataset.sym); if (!c) return;
+    const w = svg.clientWidth || 300, h = 56;
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.innerHTML = [[c.price_series, 'var(--ink)', 2], [c.spot_cvd_series, 'var(--sky)', 1.6], [c.fut_cvd_series, 'var(--org)', 1.6]]
+      .map(s => { const d = line(s[0], w, h, 3); return d ? `<path d="${d}" fill="none" stroke="${s[1]}" stroke-width="${s[2]}" stroke-linejoin="round"/>` : ''; }).join('');
+  });
+};
+const sparkRO = new ResizeObserver(drawSparks);
+sparkRO.observe($('cards'));
+
+// ---- 候补 ----
+const R = D.rules || {};
+$('watchlede').textContent = `候补币同样每天采集和打分。连续 ${R.streak_days} 天 30 天平均市值排名进入前 ${R.promote_rank}，在每周一的检查中升入核心。`;
+$('watch').innerHTML = `<thead><tr><th>币种</th><th>均值排名</th><th>价格</th><th>24h</th><th class="l">六项得分</th><th>总分</th><th>升级计数</th></tr></thead><tbody>` +
+  watch.map(c => `<tr><td><span class="sym">${esc(c.sym)}</span><span class="nm">${esc(c.name)}</span></td><td>${c.rank30 ?? '—'}</td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td><td class="l"><span class="chips">${KEYS.map(k => chip(c.score.items[k[0]])).join('')}</span></td><td><b class="v ${vcls(c.score.total)}">${c.score.total > 0 ? '+' : ''}${c.score.total}</b></td><td>${c.streak_promote || 0} / ${R.streak_days}</td></tr>`).join('') + '</tbody>';
+
+// ---- 市场层面 ----
+const op = M.options || {};
+const mac = M.macro || {};
+const cards2 = [];
+const cb = M.coinbase_premium || {};
+cards2.push(['Coinbase 溢价', ['BTC', 'ETH'].map(s => cb[s] ? `${s} ${pc(cb[s].premium_pct, 3)}` : `${s} —`).join(' · '), '正值说明美国现货买盘强于离岸市场，持续为负说明美国资金在卖。']);
+['BTC', 'ETH'].forEach(s => { const o = op[s]; if (o) cards2.push([`${s} 期权`, `DVOL ${f2(o.dvol)} · P/C ${f2(o.pc_ratio)}`, `主力到期日 ${o.main_expiry || '—'} 的最大痛点 ${price(o.max_pain)}。DVOL 一周前 ${f2(o.dvol_7d_ago)}；P/C 为看跌/看涨持仓比，越高越偏防守。`]); });
+if (mac.usd_broad) cards2.push(['美元（广义指数）', f2(mac.usd_broad.value), `5 日 ${pc(mac.usd_broad.chg5, 2)}，20 日 ${pc(mac.usd_broad.chg20, 2)}，截至 ${mac.usd_broad.date}。美元走强通常压制加密资产。`]);
+if (mac.nasdaq) cards2.push(['纳斯达克综合指数', mac.nasdaq.value.toLocaleString('en-US', {maximumFractionDigits: 0}), `5 日 ${pc(mac.nasdaq.chg5)}，20 日 ${pc(mac.nasdaq.chg20)}，截至 ${mac.nasdaq.date}。`]);
+if (mac.us10y) cards2.push(['美国 10 年期国债', mac.us10y.value.toFixed(2) + '%', `5 日 ${pc(mac.us10y.chg5)}，20 日 ${pc(mac.us10y.chg20)}（收益率的相对变化），截至 ${mac.us10y.date}。`]);
+if (st) cards2.push(['稳定币供应', usd(st.total), Object.entries(st.parts).map(([k, v]) => `${k === 'tether' ? 'USDT' : 'USDC'} ${usd(v.now)}，7 天 ${pc(v.chg7d, 2)}，30 天 ${pc(v.chg30d, 2)}`).join('；') + '。持续增长代表场外资金在进场。']);
+if (fg) cards2.push(['恐惧贪婪指数', `${fg.value} · ${fg.label}`, `一周前 ${fg.value_7d_ago}。低于 20 为极度恐慌，往往出现在阶段性低点附近，但不能单独作为买入信号。`]);
+$('mkt').innerHTML = cards2.map(c => `<div class="card"><h3>${esc(c[0])}</h3><div class="big" style="margin-top:6px">${esc(c[1])}</div><p>${esc(c[2])}</p></div>`).join('');
+
+// ---- 选币排名 ----
+$('rulelede').textContent = `剔除${R.excluded}，并要求有 OKX USDT 永续合约、OKX 与 Hyperliquid 合约持仓合计不低于 ${usd(R.min_perp_oi_usd)}。按 30 天平均市值排名：BTC、ETH 固定；核心币连续 ${R.streak_days} 天排在第 ${R.demote_rank} 名之后才降级，候补币连续 ${R.streak_days} 天进入前 ${R.promote_rank} 才升级，${R.review}检查一次。`;
+const tierOf = s => (coins.find(c => c.sym === s) || {}).tier;
+const rk = (D.ranking || []).slice(0, 20);
+const mx = Math.max(...rk.map(r => r.mcap30 || 0)) || 1;
+$('rank').innerHTML = rk.map(r => { const t = tierOf(r.sym); const k = t === 'fixed' ? 'f' : t === 'core' ? 'c' : t === 'watch' ? 'w' : ''; return `<div class="rk"><span>${r.rank30}</span><b>${esc(r.sym)}</b><span class="bar ${k}" style="width:${Math.max(1, Math.sqrt((r.mcap30 || 0) / mx) * 100).toFixed(1)}%"></span><span style="text-align:right">${usd(r.mcap30)}</span></div>`; }).join('');
+const hist = (D.universe_history || []).slice().reverse();
+$('events').innerHTML = (D.events && D.events.length ? `<p><span class="tag o">本次</span> ${esc(D.events.join('；'))}</p>` : '<p>本次运行没有调整名单。</p>') +
+  (hist.length ? '<p style="margin-top:6px;color:var(--mute)">名单变动记录：' + hist.map(h => `${esc(h.date)} ${esc(h.event)}`).join('；') + '</p>' : '') +
+  '<p style="margin-top:6px;color:var(--mute)">条形长度按市值的平方根缩放，便于同时看清头部和尾部。</p>';
+
+$('foot').textContent = `生成于 ${D.generated_utc} UTC，采集用时 ${D.elapsed_s} 秒。数据来自 CoinGecko、币安现货、OKX、Hyperliquid、Coinbase、Deribit、FRED、alternative.me 的公开接口。`;
+
+addEventListener('claude:export', e => e.detail.setRows('#score', core.map(c => ({币种: c.sym, 价格: price(c.price), '24h': pc(c.chg24), 总分: c.score.total, 结论: c.score.verdict, ...Object.fromEntries(KEYS.map(k => [k[1], c.score.why[k[0]] || '—']))}))));
+}
+</script>
+</body>
+</html>
+"""
+
+out = HTML.replace("__DATA__", payload)
+with open(os.path.join(SITE, "index.html"), "w") as f:
+    f.write(out)
+print(os.path.join(SITE, "index.html"), len(out), "bytes")

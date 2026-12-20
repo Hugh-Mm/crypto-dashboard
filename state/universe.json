@@ -1,0 +1,125 @@
+{
+ "core": [
+  "BNB",
+  "XRP",
+  "SOL",
+  "HYPE",
+  "ZEC",
+  "DOGE",
+  "LINK",
+  "ADA"
+ ],
+ "streak": {
+  "BNB": {
+   "promote": 0,
+   "demote": 0
+  },
+  "XRP": {
+   "promote": 0,
+   "demote": 0
+  },
+  "SOL": {
+   "promote": 0,
+   "demote": 0
+  },
+  "HYPE": {
+   "promote": 0,
+   "demote": 0
+  },
+  "ZEC": {
+   "promote": 0,
+   "demote": 0
+  },
+  "DOGE": {
+   "promote": 0,
+   "demote": 0
+  },
+  "LINK": {
+   "promote": 0,
+   "demote": 0
+  },
+  "ADA": {
+   "promote": 0,
+   "demote": 0
+  },
+  "NEAR": {
+   "promote": 0,
+   "demote": 0
+  },
+  "LTC": {
+   "promote": 0,
+   "demote": 0
+  },
+  "UNI": {
+   "promote": 0,
+   "demote": 0
+  },
+  "SUI": {
+   "promote": 0,
+   "demote": 0
+  },
+  "TAO": {
+   "promote": 0,
+   "demote": 0
+  },
+  "PEPE": {
+   "promote": 0,
+   "demote": 0
+  },
+  "AAVE": {
+   "promote": 0,
+   "demote": 0
+  },
+  "ENA": {
+   "promote": 0,
+   "demote": 0
+  },
+  "VVV": {
+   "promote": 0,
+   "demote": 0
+  },
+  "PUMP": {
+   "promote": 0,
+   "demote": 0
+  },
+  "WLD": {
+   "promote": 0,
+   "demote": 0
+  },
+  "LIT": {
+   "promote": 0,
+   "demote": 0
+  },
+  "ZRO": {
+   "promote": 0,
+   "demote": 0
+  },
+  "STRK": {
+   "promote": 0,
+   "demote": 0
+  },
+  "TRUMP": {
+   "promote": 0,
+   "demote": 0
+  }
+ },
+ "last_day": "2026-12-20",
+ "history": [
+  {
+   "date": "2026-12-20",
+   "event": "初始化",
+   "core": [
+    "BTC",
+    "ETH",
+    "BNB",
+    "XRP",
+    "SOL",
+    "HYPE",
+    "ZEC",
+    "DOGE",
+    "LINK",
+    "ADA"
+   ]
+  }
+ ]
+}
