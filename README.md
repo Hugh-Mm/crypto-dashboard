@@ -24,3 +24,8 @@ python3 render.py    # 生成网页 -> site/index.html
 ## 数据源
 CoinGecko、币安现货镜像（data-api.binance.vision）、OKX、Hyperliquid、Coinbase、Deribit、FRED、alternative.me。
 币安合约接口在美国地区不可用，所以合约侧数据用 OKX。
+
+## 每日更新
+`./update.sh` 依次运行采集和渲染，并把 `data/`、`state/`、`site/` 的变化提交回仓库。
+换币用的连续天数计数保存在 `state/universe.json`，所以必须提交，否则每天都会从零开始计数。
+面板网页（Claude artifact）由每日定时任务用 `site/index.html` 刷新。
