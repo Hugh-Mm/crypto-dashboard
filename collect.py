@@ -138,6 +138,30 @@ def divergence(lows, highs, osc, recent=5, lookback=25):
     return None
 
 
+def sma_series(vals, n):
+    out, acc = [], 0.0
+    for i, v in enumerate(vals):
+        acc += v
+        if i >= n:
+            acc -= vals[i - n]
+        out.append(acc / n if i >= n - 1 else None)
+    return out
+
+
+def last_cross(fast, slow, within):
+    """最近 within 根内最后一次交叉：返回 ("golden"|"death", 几根之前) 或 None。"""
+    n = len(fast)
+    for i in range(n - 1, max(n - within - 1, 0), -1):
+        a0, b0, a1, b1 = fast[i - 1], slow[i - 1], fast[i], slow[i]
+        if None in (a0, b0, a1, b1):
+            break
+        if a0 <= b0 and a1 > b1:
+            return "golden", n - 1 - i
+        if a0 >= b0 and a1 < b1:
+            return "death", n - 1 - i
+    return None
+
+
 def pct(a, b):
     return (a / b - 1) * 100 if a is not None and b not in (None, 0) else None
 
@@ -338,6 +362,18 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
     if d1:
         closes = [k["c"] for k in d1]
         m["ema50"], m["ema200"] = ema(closes, 50), ema(closes, 200)
+        ma = {n: sma_series(closes, n) for n in (20, 60, 50, 200)}
+        for n in ma:
+            m[f"ma{n}"] = ma[n][-1]
+        m["ma60_5ago"] = ma[60][-6] if len(closes) > 66 else None
+        c = last_cross(ma[20], ma[60], 30)
+        m["cross_20_60"] = {"type": c[0], "days_ago": c[1]} if c else None
+        if ma[50][-1] is not None and ma[200][-1] is not None:
+            valid = sum(1 for v in ma[200] if v is not None)
+            c = last_cross(ma[50], ma[200], valid - 1)
+            m["regime_50_200"] = "golden" if ma[50][-1] > ma[200][-1] else "death"
+            m["cross_50_200_days"] = c[1] if c else None
+            m["cross_50_200_min"] = None if c else valid - 1
         r1 = rsi_series(closes)
         m["rsi1d"] = r1[-1] if r1 else None
         m["rsi1d_3ago"] = r1[-4] if len(r1) > 4 else None
@@ -527,6 +563,21 @@ def score(m):
             s["funding"], why["funding"] = -1, "费率处于 30 天高位（多头拥挤）"
         else:
             s["funding"], why["funding"] = 0, f"费率处于 30 天第 {fp:.0f} 百分位"
+    m20, m60, m60o, cx = m.get("ma20"), m.get("ma60"), m.get("ma60_5ago"), m.get("cross_20_60")
+    if m20 is not None and m60 is not None:
+        if cx and cx["days_ago"] <= 10:
+            s["ma"] = 1 if cx["type"] == "golden" else -1
+            why["ma"] = f"{cx['days_ago']} 天前 MA20 {'上穿' if cx['type'] == 'golden' else '下穿'} MA60（{'金叉' if cx['type'] == 'golden' else '死叉'}）"
+        elif m60o is not None and m20 > m60 and m60 > m60o:
+            s["ma"], why["ma"] = 1, "MA20 在 MA60 上方且 MA60 上升（多头排列）"
+        elif m60o is not None and m20 < m60 and m60 < m60o:
+            s["ma"], why["ma"] = -1, "MA20 在 MA60 下方且 MA60 下降（空头排列）"
+        else:
+            s["ma"], why["ma"] = 0, "MA20 与 MA60 方向不一致（震荡）"
+        rg = m.get("regime_50_200")
+        if rg:
+            d = m.get("cross_50_200_days")
+            why["ma"] += f"；长期 MA50/MA200 {'金叉' if rg == 'golden' else '死叉'}中" + (f"，已 {d} 天" if d is not None else f"，至少 {m.get('cross_50_200_min')} 天")
     lp = m.get("ls_acct_pctile")
     if lp is not None:
         if lp >= 85:

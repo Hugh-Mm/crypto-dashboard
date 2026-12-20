@@ -18,7 +18,7 @@ HTML = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>加密货币指标面板</title>
-<meta name="claude:search" content="市值前十加密货币的每日指标面板，按 RSI、现货与合约 CVD、持仓量、资金费率和多空比给每个币打分，并附候补币、选币规则和市场层面数据。页面顶部是天蓝色的结论区，下面是打分表、逐币小图、期权宏观和稳定币等补充数据。类似交易所数据看板或每日市场简报。">
+<meta name="claude:search" content="市值前十加密货币的每日指标面板，按趋势、均线交叉、RSI、现货与合约 CVD、持仓量、资金费率和多空比给每个币打分，并附候补币、选币规则和市场层面数据。页面顶部是天蓝色的结论区，下面是打分表、逐币小图、期权宏观和稳定币等补充数据。类似交易所数据看板或每日市场简报。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -106,9 +106,9 @@ section+section{border-top:1px solid var(--line)}
 
 <section class="band"><div class="wrap">
   <h2>核心 10 币打分</h2>
-  <p class="lede">六项指标各打 +1 / 0 / −1：趋势、RSI、现货 CVD、OI 结构、资金费率、散户多空比。总分 ≥ +3 偏多关注，≤ −3 偏空或回避，其余观望。</p>
+  <p class="lede">七项指标各打 +1 / 0 / −1：趋势、均线、RSI、现货 CVD、OI 结构、资金费率、散户多空比。总分 ≥ +3 偏多关注，≤ −3 偏空或回避，其余观望。</p>
   <div class="scroll"><table id="score"></table></div>
-  <div class="legend"><span>列顺序：</span><span>趋势</span><span>RSI</span><span>CVD</span><span>OI</span><span>费率</span><span>多空</span></div>
+  <div class="legend"><span>列顺序：</span><span>趋势</span><span>均线</span><span>RSI</span><span>CVD</span><span>OI</span><span>费率</span><span>多空</span></div>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -181,7 +181,7 @@ const coins = D.coins || [];
 const core = coins.filter(c => c.tier !== 'watch');
 const watch = coins.filter(c => c.tier === 'watch');
 const M = D.market || {};
-const KEYS = [['trend','趋势'],['rsi','RSI'],['cvd','CVD'],['oi','OI'],['funding','费率'],['ls','多空']];
+const KEYS = [['trend','趋势'],['ma','均线'],['rsi','RSI'],['cvd','CVD'],['oi','OI'],['funding','费率'],['ls','多空']];
 
 // ---- 顶部结论 ----
 const cnt = {b: 0, s: 0, w: 0};
@@ -208,9 +208,9 @@ $('meta').textContent = `数据时间 ${D.generated_utc} UTC · 每次运行采�
 
 // ---- 打分表 ----
 const chip = v => `<span class="chip ${v > 0 ? 'p' : v < 0 ? 'n' : ''}">${v === undefined ? '·' : v > 0 ? '+1' : v < 0 ? '−1' : '0'}</span>`;
-const meter = t => { const w = Math.abs(t) / 6 * 50; return `<span class="meter"><i style="left:${t >= 0 ? 50 : 50 - w}%;width:${w}%;background:${t >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span>`; };
+const meter = t => { const w = Math.abs(t) / 7 * 50; return `<span class="meter"><i style="left:${t >= 0 ? 50 : 50 - w}%;width:${w}%;background:${t >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span>`; };
 const vcls = t => t >= 3 ? 'b' : t <= -3 ? 's' : '';
-$('score').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th>24h</th><th>7 天</th><th class="l">六项得分</th><th class="l">总分</th><th class="l">结论</th></tr></thead><tbody>` +
+$('score').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th>24h</th><th>7 天</th><th class="l">七项得分</th><th class="l">总分</th><th class="l">结论</th></tr></thead><tbody>` +
   core.map(c => `<tr><td><span class="sym">${esc(c.sym)}</span>${c.tier === 'fixed' ? ' <span class="tag">固定</span>' : ''}</td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td><td class="${cls(c.chg7d)}">${pc(c.chg7d)}</td><td class="l"><span class="chips">${KEYS.map(k => chip(c.score.items[k[0]])).join('')}</span></td><td class="l"><span class="tot">${meter(c.score.total)}<b>${c.score.total > 0 ? '+' : ''}${c.score.total}</b></span></td><td class="l"><span class="v ${vcls(c.score.total)}">${esc(c.score.verdict)}</span></td></tr>`).join('') + '</tbody>';
 
 // ---- 逐币卡片 ----
@@ -218,6 +218,8 @@ const card = c => {
   const why = KEYS.filter(k => c.score.why[k[0]]).map(k => `<li><b>${k[1]}</b><span>${esc(c.score.why[k[0]])}</span></li>`).join('');
   const kv = [
     ['RSI 日线 / 4H', `${f2(c.rsi1d)} / ${f2(c.rsi4h)}`],
+    ['MA20 / MA60', `${price(c.ma20)} / ${price(c.ma60)}`],
+    ['长期均线 MA50/MA200', c.regime_50_200 ? (c.regime_50_200 === 'golden' ? '金叉' : '死叉') + (num(c.cross_50_200_days) ? `（${c.cross_50_200_days} 天）` : num(c.cross_50_200_min) ? `（至少 ${c.cross_50_200_min} 天）` : '') : '—'],
     ['距 EMA50 / EMA200', `${pc(c.close && c.ema50 ? (c.close / c.ema50 - 1) * 100 : null)} / ${pc(c.close && c.ema200 ? (c.close / c.ema200 - 1) * 100 : null)}`],
     ['现货 CVD 24h / 7 天', `${susd(c.spot_cvd_24h)} / ${susd(c.spot_cvd_7d)}`],
     ['合约 CVD 24h / 7 天', `${susd(c.fut_cvd_24h)} / ${susd(c.fut_cvd_7d)}`],
@@ -262,7 +264,7 @@ sparkRO.observe($('cards'));
 // ---- 候补 ----
 const R = D.rules || {};
 $('watchlede').textContent = `候补币同样每天采集和打分。连续 ${R.streak_days} 天 30 天平均市值排名进入前 ${R.promote_rank}，在每周一的检查中升入核心。`;
-$('watch').innerHTML = `<thead><tr><th>币种</th><th>均值排名</th><th>价格</th><th>24h</th><th class="l">六项得分</th><th>总分</th><th>升级计数</th></tr></thead><tbody>` +
+$('watch').innerHTML = `<thead><tr><th>币种</th><th>均值排名</th><th>价格</th><th>24h</th><th class="l">七项得分</th><th>总分</th><th>升级计数</th></tr></thead><tbody>` +
   watch.map(c => `<tr><td><span class="sym">${esc(c.sym)}</span><span class="nm">${esc(c.name)}</span></td><td>${c.rank30 ?? '—'}</td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td><td class="l"><span class="chips">${KEYS.map(k => chip(c.score.items[k[0]])).join('')}</span></td><td><b class="v ${vcls(c.score.total)}">${c.score.total > 0 ? '+' : ''}${c.score.total}</b></td><td>${c.streak_promote || 0} / ${R.streak_days}</td></tr>`).join('') + '</tbody>';
 
 // ---- 市场层面 ----
