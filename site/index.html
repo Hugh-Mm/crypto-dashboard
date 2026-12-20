@@ -196,13 +196,14 @@ $('meta').textContent = `数据时间 ${D.generated_utc} UTC · 每次运行采�
 const chip = v => `<span class="chip ${v > 0 ? 'p' : v < 0 ? 'n' : ''}">${v === undefined ? '·' : v > 0 ? '+1' : v < 0 ? '−1' : '0'}</span>`;
 const meter = t => { const w = Math.abs(t) / 7 * 50; return `<span class="meter"><i style="left:${t >= 0 ? 50 : 50 - w}%;width:${w}%;background:${t >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span>`; };
 const vcls = t => t >= 3 ? 'b' : t <= -3 ? 's' : '';
-$('score').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th>24h</th><th>7 天</th><th class="l">七项得分</th><th class="l">总分</th><th class="l">结论</th></tr></thead><tbody>` +
-  core.map(c => `<tr><td><span class="sym">${esc(c.sym)}</span>${c.tier === 'fixed' ? ' <span class="tag">固定</span>' : ''}</td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td><td class="${cls(c.chg7d)}">${pc(c.chg7d)}</td><td class="l"><span class="chips">${KEYS.map(k => chip(c.score.items[k[0]])).join('')}</span></td><td class="l"><span class="tot">${meter(c.score.total)}<b>${c.score.total > 0 ? '+' : ''}${c.score.total}</b></span></td><td class="l"><span class="v ${vcls(c.score.total)}">${esc(c.score.verdict)}</span></td></tr>`).join('') + '</tbody>';
+$('score').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th>24h</th><th>7 天</th><th>30 天</th><th class="l">七项得分</th><th class="l">总分</th><th class="l">结论</th></tr></thead><tbody>` +
+  core.map(c => `<tr><td><span class="sym">${esc(c.sym)}</span>${c.tier === 'fixed' ? ' <span class="tag">固定</span>' : ''}</td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td><td class="${cls(c.chg7d)}">${pc(c.chg7d)}</td><td class="${cls(c.chg30d)}">${pc(c.chg30d)}</td><td class="l"><span class="chips">${KEYS.map(k => chip(c.score.items[k[0]])).join('')}</span></td><td class="l"><span class="tot">${meter(c.score.total)}<b>${c.score.total > 0 ? '+' : ''}${c.score.total}</b></span></td><td class="l"><span class="v ${vcls(c.score.total)}">${esc(c.score.verdict)}</span></td></tr>`).join('') + '</tbody>';
 
 // ---- 逐币卡片 ----
 const card = c => {
   const why = KEYS.filter(k => c.score.why[k[0]]).map(k => `<li><b>${k[1]}</b><span>${esc(c.score.why[k[0]])}</span></li>`).join('');
   const kv = [
+    ['涨跌 24h / 7 天 / 30 天', `${pc(c.chg24)} / ${pc(c.chg7d)} / ${pc(c.chg30d)}`],
     ['RSI 日线 / 4H', `${f2(c.rsi1d)} / ${f2(c.rsi4h)}`],
     ['MA20 / MA60', `${price(c.ma20)} / ${price(c.ma60)}`],
     ['长期均线 MA50/MA200', c.regime_50_200 ? (c.regime_50_200 === 'golden' ? '金叉' : '死叉') + (num(c.cross_50_200_days) ? `（${c.cross_50_200_days} 天）` : num(c.cross_50_200_min) ? `（至少 ${c.cross_50_200_min} 天）` : '') : '—'],
@@ -250,8 +251,8 @@ sparkRO.observe($('cards'));
 // ---- 候补 ----
 const R = D.rules || {};
 $('watchlede').textContent = `候补币同样每天采集和打分。连续 ${R.streak_days} 天 30 天平均市值排名进入前 ${R.promote_rank}，在每周一的检查中升入核心。`;
-$('watch').innerHTML = `<thead><tr><th>币种</th><th>均值排名</th><th>价格</th><th>24h</th><th class="l">七项得分</th><th>总分</th><th>升级计数</th></tr></thead><tbody>` +
-  watch.map(c => `<tr><td><span class="sym">${esc(c.sym)}</span><span class="nm">${esc(c.name)}</span></td><td>${c.rank30 ?? '—'}</td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td><td class="l"><span class="chips">${KEYS.map(k => chip(c.score.items[k[0]])).join('')}</span></td><td><b class="v ${vcls(c.score.total)}">${c.score.total > 0 ? '+' : ''}${c.score.total}</b></td><td>${c.streak_promote || 0} / ${R.streak_days}</td></tr>`).join('') + '</tbody>';
+$('watch').innerHTML = `<thead><tr><th>币种</th><th>均值排名</th><th>价格</th><th>24h</th><th>7 天</th><th>30 天</th><th class="l">七项得分</th><th>总分</th><th>升级计数</th></tr></thead><tbody>` +
+  watch.map(c => `<tr><td><span class="sym">${esc(c.sym)}</span><span class="nm">${esc(c.name)}</span></td><td>${c.rank30 ?? '—'}</td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td><td class="${cls(c.chg7d)}">${pc(c.chg7d)}</td><td class="${cls(c.chg30d)}">${pc(c.chg30d)}</td><td class="l"><span class="chips">${KEYS.map(k => chip(c.score.items[k[0]])).join('')}</span></td><td><b class="v ${vcls(c.score.total)}">${c.score.total > 0 ? '+' : ''}${c.score.total}</b></td><td>${c.streak_promote || 0} / ${R.streak_days}</td></tr>`).join('') + '</tbody>';
 
 // ---- 市场层面 ----
 const op = M.options || {};
@@ -280,7 +281,7 @@ $('events').innerHTML = (D.events && D.events.length ? `<p><span class="tag o">�
 
 $('foot').textContent = `生成于 ${D.generated_utc} UTC，采集用时 ${D.elapsed_s} 秒。数据来自 CoinGecko、币安现货、OKX、Hyperliquid、Coinbase、Deribit、FRED、alternative.me 的公开接口。`;
 
-addEventListener('claude:export', e => e.detail.setRows('#score', core.map(c => ({币种: c.sym, 价格: price(c.price), '24h': pc(c.chg24), 总分: c.score.total, 结论: c.score.verdict, ...Object.fromEntries(KEYS.map(k => [k[1], c.score.why[k[0]] || '—']))}))));
+addEventListener('claude:export', e => e.detail.setRows('#score', core.map(c => ({币种: c.sym, 价格: price(c.price), '24h': pc(c.chg24), '7 天': pc(c.chg7d), '30 天': pc(c.chg30d), 总分: c.score.total, 结论: c.score.verdict, ...Object.fromEntries(KEYS.map(k => [k[1], c.score.why[k[0]] || '—']))}))));
 }
 </script>
 </body>
