@@ -101,9 +101,13 @@
   "TRUMP": {
    "promote": 0,
    "demote": 0
+  },
+  "ONDO": {
+   "promote": 0,
+   "demote": 0
   }
  },
- "last_day": "2026-12-20",
+ "last_day": "2026-12-21",
  "history": [
   {
    "date": "2026-12-20",
@@ -121,5 +125,6 @@
     "ADA"
    ]
   }
- ]
+ ],
+ "last_review": "2026-12-21"
 }
