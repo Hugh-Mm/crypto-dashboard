@@ -4,7 +4,7 @@
 
 ```bash
 python3 collect.py   # 采集数据 -> data/latest.json，更新 state/universe.json（约 3~7 分钟）
-python3 render.py    # 生成网页 -> site/index.html
+python3 render.py    # 用 dashboard.html 模板生成仪表盘 -> site/index.html
 ```
 
 只用 Python 标准库，不需要安装依赖。
