@@ -14,7 +14,7 @@
 用法：python3 collect.py        -> 生成 data/latest.json，并更新 state/universe.json
 """
 import json, math, os, sys, time, urllib.request, urllib.error, datetime as dt
-import levels, options_mod, exchanges
+import levels, options_mod, exchanges, whales
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -796,6 +796,8 @@ def main():
     eth = next((c for c in coins if c["sym"] == "ETH"), {})
     mkt = market_level(btc.get("close"), eth.get("close"), opts)
     mkt["cftc"] = safe(exchanges.cftc, None, "cftc")
+    marks = {k: float(v.get("markPx") or 0) for k, v in (hl_ctx or {}).items()} or None
+    mkt["hl_whales"] = safe(lambda: whales.collect(STATE, marks), None, "hyperliquid whales")
 
     ranking = sorted(info.values(), key=lambda e: e["rank30"])
     now = dt.datetime.now(dt.timezone.utc)

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>加密货币指标仪表盘</title>
-<meta name="claude:search" content="市值前十加密货币的每日指标仪表盘：顶部是 BTC 价格、恐惧贪婪、资金费率等关键指标，首页上方是 15 个币按七项指标打分的评分矩阵，点任一币在下方查看价格走势、CVD、得分理由和 OKX、Gate、币安多交易所对比。其他标签页有支撑压力与大资金足迹、BTC 与 ETH 期权、CME 机构持仓、宏观与稳定币、选币规则和命中率跟踪。类似交易所数据看板或量化监控面板。">
+<meta name="claude:search" content="市值前十加密货币的每日指标仪表盘：顶部是 BTC 价格、恐惧贪婪、资金费率等关键指标，首页上方是 15 个币按七项指标打分的评分矩阵，点任一币在下方查看价格走势、CVD、得分理由和 OKX、Gate、币安多交易所对比。其他标签页有支撑压力与大资金足迹、BTC 与 ETH 期权、CME 机构持仓、Hyperliquid 盈利榜前 10 名的链上仓位、宏观与稳定币、选币规则和命中率跟踪。类似交易所数据看板或量化监控面板。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -130,6 +130,16 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .notes{font-size:13px;color:var(--mute);margin:8px 0 0;padding-left:18px}
 .notes li{margin:3px 0}
 .stack{display:grid;gap:16px}
+.wk .kpi{background:var(--panel);border:1px solid var(--line)}
+.wa{grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr))}
+.acc{border:1px solid var(--line);border-radius:10px;padding:12px}
+.acc.off{opacity:.7}
+.acc table td,.acc table th{font-size:12.5px;padding:4px 5px}
+.nb{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr) 130px;gap:6px;align-items:center;font-size:13px;margin:4px 0}
+.nb .l{display:flex;justify-content:flex-end}
+.nb .b{height:12px}
+.nb .l .b{border-radius:3px 0 0 3px}.nb .r .b{border-radius:0 3px 3px 0}
+.nb .r{border-left:1px solid var(--mute)}
 footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 [hidden]{display:none!important}
 @media(max-width:600px){body{font-size:14px}.kpi b{font-size:18px}.big{font-size:22px}}
@@ -149,6 +159,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   <button role="tab" data-v="levels" id="t-levels">支撑压力</button>
   <button role="tab" data-v="options" id="t-options">期权</button>
   <button role="tab" data-v="cftc" id="t-cftc">机构持仓</button>
+  <button role="tab" data-v="whales" id="t-whales">链上大户</button>
   <button role="tab" data-v="market" id="t-market">市场与宏观</button>
   <button role="tab" data-v="rules" id="t-rules">规则与跟踪</button>
 </div></nav>
@@ -184,6 +195,16 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   <section id="v-cftc" hidden>
     <p class="lg" style="margin-bottom:10px">CFTC 每周公布的 CME 比特币和以太坊期货持仓，标准合约和微型合约已合并，按币数计。资产管理机构偏长线配置；杠杆基金常做现货与期货的基差套利，空头多不一定是看空。</p>
     <div class="grid" id="cftc"></div>
+  </section>
+
+  <section id="v-whales" hidden>
+    <p class="lg" style="margin-bottom:10px" id="wh-lede"></p>
+    <div class="kpis wk" id="wh-kpi"></div>
+    <div class="stack" style="margin-top:16px">
+      <div class="panel"><div class="ph"><h2>合并仓位</h2><span class="hint">10 个账户的仓位按币种和方向合并，多空分开</span></div><div class="scroll"><table class="mx" id="wh-comb"></table></div><div id="wh-closed" class="lg" style="margin-top:8px"></div></div>
+      <div class="panel"><div class="ph"><h2>各币净方向</h2><span class="hint">多头价值 − 空头价值</span></div><div id="wh-net"></div></div>
+    </div>
+    <div class="panel" style="margin-top:16px"><div class="ph"><h2>前 10 名账户</h2><span class="hint">每个账户只列最大的 5 个加密货币仓位</span></div><div class="grid wa" id="wh-acc"></div></div>
   </section>
 
   <section id="v-market" hidden>
@@ -465,6 +486,35 @@ $('opts').innerHTML = optCard('BTC', op.BTC) + optCard('ETH', op.ETH);
   $('cftc').innerHTML = cc('BTC') + cc('ETH');
 }
 
+// ---- 链上大户 ----
+{
+  const W = M.hl_whales;
+  if (!W) { $('wh-lede').textContent = '今天没有取到 Hyperliquid 盈利榜数据。'; }
+  else {
+    const side = x => x === 'long' ? '<span class="up">多</span>' : '<span class="dn">空</span>';
+    const qty = v => !num(v) ? '—' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : v >= 1 ? v.toFixed(2) : v.toPrecision(3);
+    const short = a => a.slice(0, 6) + '…' + a.slice(-4);
+    $('wh-lede').textContent = `Hyperliquid 盈利榜按${W.ranked_by}排名的前 10 个账户。每个账户按仓位价值从大到小只取加密货币仓位，遇到股票、黄金等就跳过往下顺延，取满 5 个；HIP-3 子市场（股票、指数、商品）不计入。仓位是链上公开数据，运行时的快照。`;
+    const netAll = W.long_total - W.short_total;
+    const wk = [
+      ['有仓位的账户', `${W.active} / 10`, `其余 ${10 - W.active} 个当前空仓`],
+      ['合计多头', usd(W.long_total), '前 5 大加密货币仓位合计'],
+      ['合计空头', usd(W.short_total), '前 5 大加密货币仓位合计'],
+      ['净方向', (netAll >= 0 ? '净多 ' : '净空 ') + usd(Math.abs(netAll)), `多空比 ${W.short_total ? (W.long_total / W.short_total).toFixed(2) : '—'}`],
+    ];
+    $('wh-kpi').innerHTML = wk.map(k => `<div class="kpi"><span>${esc(k[0])}</span><b>${esc(k[1])}</b><small>${esc(k[2])}</small></div>`).join('');
+    const chg = c => !num(c.prev_value) ? (W.prev_date ? '<span class="tag o">新</span>' : '—') : susd(c.value - c.prev_value);
+    $('wh-comb').innerHTML = `<thead><tr><th>币种</th><th class="l">方向</th><th>仓位价值</th><th>数量</th><th>账户</th><th>均价</th><th>现价</th><th>浮动盈亏</th><th>平均杠杆</th><th>最近爆仓价</th><th>${W.prev_date ? '较 ' + esc(W.prev_date.slice(5)) : '较上次'}</th></tr></thead><tbody>` +
+      W.combined.map(c => `<tr><td><span class="sym">${esc(c.coin)}</span></td><td class="l">${side(c.side)}</td><td><b>${usd(c.value)}</b></td><td>${qty(c.size)}</td><td title="排名 ${esc(c.accounts.join('、'))}">${c.accounts.length} 个（#${esc(c.accounts.join(', #'))}）</td><td>${price(c.entry)}</td><td>${price(c.mark)}</td><td class="${cls(c.upnl)}">${susd(c.upnl)}</td><td>${num(c.lev) ? c.lev.toFixed(1) + 'x' : '—'}</td><td>${c.nearest_liq ? price(c.nearest_liq) + `<small class="lc">${pc(c.liq_dist_pct)}</small>` : '—'}</td><td>${chg(c)}</td></tr>`).join('') + '</tbody>';
+    $('wh-closed').innerHTML = (W.closed || []).length ? `较上次消失的仓位（平仓或不再是前 5 大）：${W.closed.map(c => `${esc(c.coin)} ${c.side === 'long' ? '多' : '空'} ${usd(c.prev_value)}`).join('，')}` : (W.prev_date ? '和上次相比没有消失的仓位。' : '"较上次"从明天开始有对比。均价按数量加权，平均杠杆按仓位价值加权；全仓模式的爆仓价取决于整个账户，离现价通常很远。');
+    const mx = Math.max(...W.net.map(n => Math.abs(n[1]))) || 1;
+    $('wh-net').innerHTML = W.net.filter(n => Math.abs(n[1]) >= 1000).map(([k, v]) => `<div class="nb"><b>${esc(k)}</b><span class="l">${v < 0 ? `<span class="b" style="width:${(Math.abs(v) / mx * 100).toFixed(1)}%;background:var(--dn)"></span>` : ''}</span><span class="r">${v > 0 ? `<span class="b" style="display:block;width:${(v / mx * 100).toFixed(1)}%;background:var(--up)"></span>` : ''}</span><span style="text-align:right" class="${cls(v)}">${v >= 0 ? '净多' : '净空'} ${usd(Math.abs(v))}</span></div>`).join('') + '<div class="legend"><span>只显示净额 ≥ $1,000 的币种</span><span><i style="background:var(--dn)"></i>净空（向左）</span><span><i style="background:var(--up)"></i>净多（向右）</span></div>';
+    $('wh-acc').innerHTML = W.accounts.map(a => `<div class="acc ${a.positions.length ? '' : 'off'}"><div class="dh"><span><b class="sym">#${a.rank}</b> <a href="https://app.hyperliquid.xyz/explorer/address/${esc(a.address)}" style="color:var(--ink)">${esc(a.name || short(a.address))}</a></span><span class="lg">账户 ${usd(a.account_value)}</span></div>
+      <p class="lg" style="margin-top:2px">累计盈利 ${susd(a.pnl_all)} · 本月 <span class="${cls(a.pnl_month)}">${susd(a.pnl_month)}</span> · 本周 <span class="${cls(a.pnl_week)}">${susd(a.pnl_week)}</span>${a.n_other ? ` · 另有 ${a.n_other} 个非加密仓位未计入` : ''}</p>
+      ${a.positions.length ? `<table style="margin-top:6px"><thead><tr><th>币种</th><th class="l">方向</th><th>价值</th><th>开仓价</th><th>浮动盈亏</th><th>杠杆</th></tr></thead><tbody>${a.positions.map(q => `<tr><td>${esc(q.coin)}</td><td class="l">${side(q.side)}</td><td>${usd(q.value)}</td><td>${price(q.entry)}</td><td class="${cls(q.upnl)}">${susd(q.upnl)}</td><td>${q.lev ? q.lev + 'x' : '—'}</td></tr>`).join('')}</tbody></table>${a.n_crypto > 5 ? `<p class="lg" style="margin-top:4px">共 ${a.n_crypto} 个加密货币仓位，只列最大的 5 个。</p>` : ''}` : '<p style="margin-top:8px;font-size:14px">当前空仓</p>'}</div>`).join('');
+  }
+}
+
 // ---- 市场与宏观 ----
 {
   const mac = M.macro || {}, cb = M.coinbase_premium || {}, cards = [];
@@ -505,7 +555,7 @@ $('opts').innerHTML = optCard('BTC', op.BTC) + optCard('ETH', op.ETH);
 $('foot').textContent = `生成于 ${D.generated_utc} UTC，采集用时 ${D.elapsed_s} 秒。数据来自 CoinGecko、币安（现货镜像与公开数据仓库）、OKX、Gate、Hyperliquid、Coinbase、Deribit、CFTC、FRED、alternative.me 的公开接口。`;
 
 // ---- 交互 ----
-const views = ['overview', 'levels', 'options', 'cftc', 'market', 'rules'];
+const views = ['overview', 'levels', 'options', 'cftc', 'whales', 'market', 'rules'];
 const show = v => {
   if (!views.includes(v)) v = 'overview';
   views.forEach(x => { $('v-' + x).hidden = x !== v; $('t-' + x).setAttribute('aria-selected', String(x === v)); });
