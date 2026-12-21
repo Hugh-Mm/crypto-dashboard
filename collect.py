@@ -642,7 +642,7 @@ def score(m):
             side = "净多" if wh["net"] >= 0 else "净空"
             s["whale"] = wh["signal"]
             why["whale"] = (f"盈利榜大户{side} ${abs(wh['net']) / 1e6:.1f}M，{'多' if wh['dom'] == 'long' else '空'}方占 {wh['share'] * 100:.0f}%，"
-                            f"{wh['dom_accts']} 个账户" + ("" if wh["signal"] else "（未达到 $1M、65%、2 个账户的门槛）"))
+                            f"{wh['dom_accts']} 个账户（仓位 ≥ $10 万）" + ("" if wh["signal"] else "；未达到净额 $1M、占比 65%、3 个账户的门槛"))
     total = sum(s.values())
     verdict = "偏多关注" if total >= 3 else "偏空或回避" if total <= -3 else "观望"
     return {"items": s, "why": why, "total": total, "n": len(s), "verdict": verdict}
@@ -806,7 +806,7 @@ def main():
     gate_c = safe(exchanges.gate_contracts, {}, "gate contracts")
     hl_ctx = safe(exchanges.hl_contexts, {}, "hyperliquid contexts")
     marks = {k: float(v.get("markPx") or 0) for k, v in (hl_ctx or {}).items()} or None
-    hl_whales = safe(lambda: whales.collect_all(STATE, marks), None, "hyperliquid whales")
+    hl_whales = safe(lambda: whales.collect_all(STATE, core + watch, marks), None, "hyperliquid whales")
     whale_map, whale_accts = safe(lambda: whales.coin_view(hl_whales), ({}, 0), "whale coin view")
     okx_spot_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SPOT")}
     okx_swap_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SWAP")}
