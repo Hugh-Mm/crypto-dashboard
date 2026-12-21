@@ -316,7 +316,7 @@ const drawCharts = () => charts.forEach(([id, vals, opt]) => { const el = $(id);
 const cnt = {b: 0, w: 0, s: 0};
 core.forEach(c => { const t = c.score.total; t >= 3 ? cnt.b++ : t <= -3 ? cnt.s++ : cnt.w++; });
 $('verdict').innerHTML = `<span><b>${cnt.b}</b>偏多</span><span><b>${cnt.w}</b>观望</span><span><b>${cnt.s}</b>偏空</span>`;
-$('meta').textContent = `数据时间 ${D.generated_utc} UTC · 核心 10 币 + 候补 5 币 · 每 12 小时自动更新（北京时间 08:05、20:05）`;
+$('meta').textContent = `数据时间 ${D.generated_utc} UTC · 核心 10 币 + 候补 5 币 · 每 6 小时自动更新（北京时间 02:05、08:05、14:05、20:05）`;
 const btc = coins.find(c => c.sym === 'BTC') || {}, eth = coins.find(c => c.sym === 'ETH') || {};
 const fg = M.fear_greed, st = M.stablecoins, prem = (M.coinbase_premium || {}).BTC, ob = op.BTC || {};
 const liq = coins.reduce((a, c) => { const g = c.gate || {}; return [a[0] + (g.liq_long_24h || 0), a[1] + (g.liq_short_24h || 0)]; }, [0, 0]);
