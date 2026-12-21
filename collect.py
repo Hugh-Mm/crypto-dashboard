@@ -797,7 +797,7 @@ def main():
     mkt = market_level(btc.get("close"), eth.get("close"), opts)
     mkt["cftc"] = safe(exchanges.cftc, None, "cftc")
     marks = {k: float(v.get("markPx") or 0) for k, v in (hl_ctx or {}).items()} or None
-    mkt["hl_whales"] = safe(lambda: whales.collect(STATE, marks), None, "hyperliquid whales")
+    mkt["hl_whales"] = safe(lambda: whales.collect_all(STATE, marks), None, "hyperliquid whales")
 
     ranking = sorted(info.values(), key=lambda e: e["rank30"])
     now = dt.datetime.now(dt.timezone.utc)

@@ -47,10 +47,34 @@ def _save(path, obj):
     os.replace(tmp, path)
 
 
-def collect(state_dir, marks=None):
+WINDOWS = {"allTime": ("累计总盈利", "hl_whales.json"), "month": ("本月盈利", "hl_whales_month.json")}
+
+
+def perf(r, w):
+    return float(dict(r["windowPerformances"]).get(w, {}).get("pnl") or 0)
+
+
+def collect_all(state_dir, marks=None):
+    """下载一次榜单，分别按累计总盈利和本月盈利取前 10 名。"""
     rows = _get(LB, timeout=120)["leaderboardRows"]
-    perf = lambda r, w: float(dict(r["windowPerformances"]).get(w, {}).get("pnl") or 0)
-    top = sorted(rows, key=lambda r: -perf(r, "allTime"))[:TOP_N]
+    out = {}
+    for w in WINDOWS:
+        try:
+            out[w] = collect(state_dir, marks, rows=rows, window=w)
+        except Exception as e:
+            out[w] = None
+    tops = {w: {a["address"] for a in (v or {}).get("accounts", [])} for w, v in out.items()}
+    both = tops.get("allTime", set()) & tops.get("month", set())
+    for v in out.values():
+        if v:
+            for a in v["accounts"]:
+                a["in_both"] = a["address"] in both
+    return out
+
+
+def collect(state_dir, marks=None, rows=None, window="allTime"):
+    rows = rows if rows is not None else _get(LB, timeout=120)["leaderboardRows"]
+    top = sorted(rows, key=lambda r: -perf(r, window))[:TOP_N]
     if marks is None:
         meta, ctxs = _get(INFO, {"type": "metaAndAssetCtxs"})
         marks = {u["name"]: float(c.get("markPx") or 0) for u, c in zip(meta["universe"], ctxs)}
@@ -103,7 +127,7 @@ def collect(state_dir, marks=None):
     combined.sort(key=lambda x: -x["value"])
 
     # 每日快照，用来看和上一次相比的变化
-    path = os.path.join(state_dir, "hl_whales.json")
+    path = os.path.join(state_dir, WINDOWS[window][1])
     hist = _load(path, {})
     today = str(dt.datetime.now(dt.timezone.utc).date())
     prev_days = sorted(d for d in hist if d < today)
@@ -127,4 +151,4 @@ def collect(state_dir, marks=None):
             "net": sorted(([k, v] for k, v in net.items()), key=lambda x: -abs(x[1])),
             "long_total": sum(c["value"] for c in combined if c["side"] == "long"),
             "short_total": sum(c["value"] for c in combined if c["side"] == "short"),
-            "active": sum(1 for a in accounts if a["positions"]), "ranked_by": "累计总盈利"}
+            "active": sum(1 for a in accounts if a["positions"]), "ranked_by": WINDOWS[window][0], "window": window}

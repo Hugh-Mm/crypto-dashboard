@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>加密货币指标仪表盘</title>
-<meta name="claude:search" content="市值前十加密货币的每日指标仪表盘：顶部是 BTC 价格、恐惧贪婪、资金费率等关键指标，首页上方是 15 个币按七项指标打分的评分矩阵，点任一币在下方查看价格走势、CVD、得分理由和 OKX、Gate、币安多交易所对比。其他标签页有支撑压力与大资金足迹、BTC 与 ETH 期权、CME 机构持仓、Hyperliquid 盈利榜前 10 名的链上仓位、宏观与稳定币、选币规则和命中率跟踪。类似交易所数据看板或量化监控面板。">
+<meta name="claude:search" content="市值前十加密货币的每日指标仪表盘：顶部是 BTC 价格、恐惧贪婪、资金费率等关键指标，首页上方是 15 个币按七项指标打分的评分矩阵，点任一币在下方查看价格走势、CVD、得分理由和 OKX、Gate、币安多交易所对比。其他标签页有支撑压力与大资金足迹、BTC 与 ETH 期权、CME 机构持仓、Hyperliquid 盈利榜（累计和本月）前 10 名的链上仓位、宏观与稳定币、选币规则和命中率跟踪。类似交易所数据看板或量化监控面板。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -130,6 +130,9 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .notes{font-size:13px;color:var(--mute);margin:8px 0 0;padding-left:18px}
 .notes li{margin:3px 0}
 .stack{display:grid;gap:16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg button{font:500 14px Inter,"PingFang SC",sans-serif;padding:10px 16px;min-height:44px;border:0;background:none;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);font-weight:600}
 .wk .kpi{background:var(--panel);border:1px solid var(--line)}
 .wa{grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr))}
 .acc{border:1px solid var(--line);border-radius:10px;padding:12px}
@@ -198,7 +201,8 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   </section>
 
   <section id="v-whales" hidden>
-    <p class="lg" style="margin-bottom:10px" id="wh-lede"></p>
+    <div class="seg" id="wh-seg" role="group" aria-label="榜单"><button data-w="allTime">累计总盈利前 10</button><button data-w="month">本月盈利前 10</button></div>
+    <p class="lg" style="margin:10px 0" id="wh-lede"></p>
     <div class="kpis wk" id="wh-kpi"></div>
     <div class="stack" style="margin-top:16px">
       <div class="panel"><div class="ph"><h2>合并仓位</h2><span class="hint">10 个账户的仓位按币种和方向合并，多空分开</span></div><div class="scroll"><table class="mx" id="wh-comb"></table></div><div id="wh-closed" class="lg" style="margin-top:8px"></div></div>
@@ -487,9 +491,14 @@ $('opts').innerHTML = optCard('BTC', op.BTC) + optCard('ETH', op.ETH);
 }
 
 // ---- 链上大户 ----
-{
-  const W = M.hl_whales;
-  if (!W) { $('wh-lede').textContent = '今天没有取到 Hyperliquid 盈利榜数据。'; }
+const WH = M.hl_whales || {};
+const whData = WH.accounts ? {allTime: WH} : WH;
+let wsel = store.get('cd-wh'); if (!whData[wsel]) wsel = 'allTime';
+const renderWhales = () => {
+  document.querySelectorAll('#wh-seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.w === wsel)));
+  const W = whData[wsel];
+  ['wh-kpi', 'wh-comb', 'wh-closed', 'wh-net', 'wh-acc'].forEach(id => { $(id).innerHTML = ''; });
+  if (!W) { $('wh-lede').textContent = '今天没有取到这个榜单的数据。'; }
   else {
     const side = x => x === 'long' ? '<span class="up">多</span>' : '<span class="dn">空</span>';
     const qty = v => !num(v) ? '—' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : v >= 1 ? v.toFixed(2) : v.toPrecision(3);
@@ -509,11 +518,13 @@ $('opts').innerHTML = optCard('BTC', op.BTC) + optCard('ETH', op.ETH);
     $('wh-closed').innerHTML = (W.closed || []).length ? `较上次消失的仓位（平仓或不再是前 5 大）：${W.closed.map(c => `${esc(c.coin)} ${c.side === 'long' ? '多' : '空'} ${usd(c.prev_value)}`).join('，')}` : (W.prev_date ? '和上次相比没有消失的仓位。' : '"较上次"从明天开始有对比。均价按数量加权，平均杠杆按仓位价值加权；全仓模式的爆仓价取决于整个账户，离现价通常很远。');
     const mx = Math.max(...W.net.map(n => Math.abs(n[1]))) || 1;
     $('wh-net').innerHTML = W.net.filter(n => Math.abs(n[1]) >= 1000).map(([k, v]) => `<div class="nb"><b>${esc(k)}</b><span class="l">${v < 0 ? `<span class="b" style="width:${(Math.abs(v) / mx * 100).toFixed(1)}%;background:var(--dn)"></span>` : ''}</span><span class="r">${v > 0 ? `<span class="b" style="display:block;width:${(v / mx * 100).toFixed(1)}%;background:var(--up)"></span>` : ''}</span><span style="text-align:right" class="${cls(v)}">${v >= 0 ? '净多' : '净空'} ${usd(Math.abs(v))}</span></div>`).join('') + '<div class="legend"><span>只显示净额 ≥ $1,000 的币种</span><span><i style="background:var(--dn)"></i>净空（向左）</span><span><i style="background:var(--up)"></i>净多（向右）</span></div>';
-    $('wh-acc').innerHTML = W.accounts.map(a => `<div class="acc ${a.positions.length ? '' : 'off'}"><div class="dh"><span><b class="sym">#${a.rank}</b> <a href="https://app.hyperliquid.xyz/explorer/address/${esc(a.address)}" style="color:var(--ink)">${esc(a.name || short(a.address))}</a></span><span class="lg">账户 ${usd(a.account_value)}</span></div>
+    $('wh-acc').innerHTML = W.accounts.map(a => `<div class="acc ${a.positions.length ? '' : 'off'}"><div class="dh"><span><b class="sym">#${a.rank}</b>${a.in_both ? '<span class="tag o" title="同时在累计总盈利和本月盈利前 10">两榜都在</span>' : ''} <a href="https://app.hyperliquid.xyz/explorer/address/${esc(a.address)}" style="color:var(--ink)">${esc(a.name || short(a.address))}</a></span><span class="lg">账户 ${usd(a.account_value)}</span></div>
       <p class="lg" style="margin-top:2px">累计盈利 ${susd(a.pnl_all)} · 本月 <span class="${cls(a.pnl_month)}">${susd(a.pnl_month)}</span> · 本周 <span class="${cls(a.pnl_week)}">${susd(a.pnl_week)}</span>${a.n_other ? ` · 另有 ${a.n_other} 个非加密仓位未计入` : ''}</p>
       ${a.positions.length ? `<table style="margin-top:6px"><thead><tr><th>币种</th><th class="l">方向</th><th>价值</th><th>开仓价</th><th>浮动盈亏</th><th>杠杆</th></tr></thead><tbody>${a.positions.map(q => `<tr><td>${esc(q.coin)}</td><td class="l">${side(q.side)}</td><td>${usd(q.value)}</td><td>${price(q.entry)}</td><td class="${cls(q.upnl)}">${susd(q.upnl)}</td><td>${q.lev ? q.lev + 'x' : '—'}</td></tr>`).join('')}</tbody></table>${a.n_crypto > 5 ? `<p class="lg" style="margin-top:4px">共 ${a.n_crypto} 个加密货币仓位，只列最大的 5 个。</p>` : ''}` : '<p style="margin-top:8px;font-size:14px">当前空仓</p>'}</div>`).join('');
   }
-}
+};
+$('wh-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; wsel = b.dataset.w; store.set('cd-wh', wsel); renderWhales(); });
+renderWhales();
 
 // ---- 市场与宏观 ----
 {
