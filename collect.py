@@ -14,6 +14,7 @@
 用法：python3 collect.py        -> 生成 data/latest.json，并更新 state/universe.json
 """
 import json, math, os, sys, time, urllib.request, urllib.error, datetime as dt
+import levels, options_mod
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -333,14 +334,14 @@ def select_universe(markets, perp_oi, okx_swaps):
 def spot_klines(sym, interval, limit):
     rows = jget(f"https://data-api.binance.vision/api/v3/klines?symbol={sym}USDT&interval={interval}&limit={limit}", pause=0.1)
     return [{"t": r[0], "o": float(r[1]), "h": float(r[2]), "l": float(r[3]), "c": float(r[4]),
-             "qv": float(r[7]), "tbq": float(r[10])} for r in rows]
+             "qv": float(r[7]), "v": float(r[5]), "tbq": float(r[10])} for r in rows]
 
 
 def okx_spot_candles(sym, bar, limit):
     rows = okx(f"/api/v5/market/candles?instId={sym}-USDT&bar={bar}&limit={min(limit, 300)}")
     rows = list(reversed(rows))
     return [{"t": int(r[0]), "o": float(r[1]), "h": float(r[2]), "l": float(r[3]), "c": float(r[4]),
-             "qv": float(r[7]), "tbq": None} for r in rows]
+             "qv": float(r[7]), "v": float(r[5]), "tbq": None} for r in rows]
 
 
 def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
@@ -353,11 +354,11 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
 
     # --- 现货 K 线：Binance 镜像，缺失时退回 OKX 现货（无主动买卖拆分） ---
     d1 = safe(lambda: spot_klines(sym, "1d", 300), None, f"{sym} spot 1d")
-    h4 = safe(lambda: spot_klines(sym, "4h", 200), None, f"{sym} spot 4h") if d1 else None
+    h4 = safe(lambda: spot_klines(sym, "4h", 300), None, f"{sym} spot 4h") if d1 else None
     m["src"]["spot"] = "Binance 现货"
     if not d1:
         d1 = safe(lambda: okx_spot_candles(sym, "1Dutc", 300), [], f"{sym} okx 1D")
-        h4 = safe(lambda: okx_spot_candles(sym, "4H", 200), [], f"{sym} okx 4H")
+        h4 = safe(lambda: okx_spot_candles(sym, "4H", 300), [], f"{sym} okx 4H")
         m["src"]["spot"] = "OKX 现货（无现货 CVD）"
     if d1:
         closes = [k["c"] for k in d1]
@@ -398,9 +399,16 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
         if h4[-1]["tbq"] is not None:
             m["spot_cvd_24h"] = sum(2 * k["tbq"] - k["qv"] for k in h4[-6:])
 
+    m["_d1"], m["_h4"] = d1, h4
+    if sym == "BTC":
+        m["_h1"] = safe(lambda: spot_klines(sym, "1h", 1000), None, "BTC 1h")
     if swap not in inst:
         m["src"]["futures"] = "OKX 无该永续合约"
         return m
+    oi4 = safe(lambda: okx(f"/api/v5/rubik/stat/contracts/open-interest-history?instId={swap}&period=4H&limit=100"), [], f"{sym} oi 4H")
+    tk4 = safe(lambda: okx(f"/api/v5/rubik/stat/taker-volume-contract?instId={swap}&period=4H&unit=2&limit=100"), [], f"{sym} taker 4H100")
+    m["_oi4h"] = [(int(r[0]), float(r[2])) for r in reversed(oi4)]
+    m["_tk4h"] = {int(r[0]): (float(r[1]), float(r[2])) for r in tk4}
     m["src"]["futures"] = "OKX USDT 永续"
     ct_val = float(inst[swap].get("ctVal") or 0)
 
@@ -629,6 +637,25 @@ def options(cur):
 
 
 def fred(series):
+    """FRED 偶尔返回 403：取不到时沿用上次成功的值，并标记 stale。"""
+    cache_path = os.path.join(STATE, "fred_cache.json")
+    cache = load_json(cache_path, {})
+    try:
+        out = _fred(series)
+    except Exception:
+        time.sleep(15)
+        try:
+            out = _fred(series)
+        except Exception:
+            if series in cache:
+                return dict(cache[series], stale=True)
+            raise
+    cache[series] = out
+    save_json(cache_path, cache)
+    return out
+
+
+def _fred(series):
     raw = get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}")
     rows = []
     for line in raw.strip().splitlines()[1:]:
@@ -640,7 +667,7 @@ def fred(series):
             "series": [v for _, v in rows[-60:]]}
 
 
-def market_level(btc_spot_price, eth_spot_price):
+def market_level(btc_spot_price, eth_spot_price, opts):
     out = {}
     def cb(sym, ref):
         p = float(jget(f"https://api.exchange.coinbase.com/products/{sym}-USD/ticker")["price"])
@@ -648,7 +675,7 @@ def market_level(btc_spot_price, eth_spot_price):
     out["coinbase_premium"] = {
         "BTC": safe(lambda: cb("BTC", btc_spot_price), None, "cb BTC"),
         "ETH": safe(lambda: cb("ETH", eth_spot_price), None, "cb ETH")}
-    out["options"] = {c: safe(lambda c=c: options(c), None, f"options {c}") for c in ("BTC", "ETH")}
+    out["options"] = opts
     out["macro"] = {
         "usd_broad": safe(lambda: fred("DTWEXBGS"), None, "fred dollar"),
         "nasdaq": safe(lambda: fred("NASDAQCOM"), None, "fred nasdaq"),
@@ -669,6 +696,46 @@ def market_level(btc_spot_price, eth_spot_price):
     return out
 
 
+
+# ---------------- 命中率跟踪 ----------------
+def track_levels(coins, today):
+    """记录每天给出的支撑压力区；7 天后检查：价格有没有碰到、碰到后守住还是跌破/突破。"""
+    path = os.path.join(DATA, "levels_log.json")
+    lg = load_json(path, {})
+    lg[str(today)] = {c["sym"]: [{"side": side, "lo": z["lo"], "hi": z["hi"], "label": z["label"]}
+                                 for side in ("support", "resistance") for z in (c.get("levels") or {}).get(side, [])]
+                      for c in coins if c.get("levels")}
+    for d in sorted(lg)[:-90]:
+        del lg[d]
+    save_json(path, lg)
+    bars = {c["sym"]: c.get("_d1") or [] for c in coins}
+    stats = {}
+    evaluated = 0
+    for d, per in lg.items():
+        d0 = dt.date.fromisoformat(d)
+        if (today - d0).days < 8:
+            continue
+        for sym, zones in per.items():
+            win = [b for b in bars.get(sym, []) if d0 < dt.datetime.fromtimestamp(b["t"] / 1000, dt.timezone.utc).date() <= d0 + dt.timedelta(days=7)]
+            if len(win) < 7:
+                continue
+            for z in zones:
+                if z["side"] == "support":
+                    touched = any(b["l"] <= z["hi"] for b in win)
+                    broken = any(b["c"] < z["lo"] for b in win)
+                else:
+                    touched = any(b["h"] >= z["lo"] for b in win)
+                    broken = any(b["c"] > z["hi"] for b in win)
+                k = stats.setdefault(z["label"], {"n": 0, "touched": 0, "held": 0, "broken": 0})
+                k["n"] += 1
+                k["touched"] += touched
+                k["held"] += touched and not broken
+                k["broken"] += broken
+                evaluated += 1
+    first = min(lg) if lg else str(today)
+    return {"by_label": stats, "evaluated": evaluated, "log_days": len(lg), "first_log": first,
+            "first_eval_date": str(dt.date.fromisoformat(first) + dt.timedelta(days=8))}
+
 # ---------------- 主流程 ----------------
 def main():
     t0 = time.time()
@@ -685,7 +752,8 @@ def main():
     core, watch, info, st, events = select_universe(markets, perp_oi, inst)
     log(f"  核心: {core}\n  候补: {watch}")
 
-    log("3/4 单币指标 ...")
+    log("3/4 期权与单币指标 ...")
+    opts = {c: safe(lambda c=c: options_mod.analyze(c, STATE), None, f"options {c}") for c in ("BTC", "ETH")}
     okx_spot_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SPOT")}
     okx_swap_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SWAP")}
     coins = []
@@ -698,12 +766,22 @@ def main():
         k = st.get("streak", {}).get(sym, {})
         m["streak_promote"], m["streak_demote"] = k.get("promote", 0), k.get("demote", 0)
         m["score"] = score(m)
+        o = opts.get(sym) or {}
+        m["levels"] = safe(lambda: levels.build(
+            m.get("_d1"), m.get("_h4"), m.get("_h1"), m.get("_oi4h"), m.get("_tk4h"),
+            ma={"MA20": m.get("ma20"), "MA60": m.get("ma60"), "EMA50": m.get("ema50"), "MA200": m.get("ma200")},
+            walls={"call_wall": o.get("near_call_wall"), "put_wall": o.get("near_put_wall")} if o else None,
+            dvol=o.get("dvol")), None, f"{sym} levels")
         coins.append(m)
+    tracking = safe(lambda: track_levels(coins, dt.datetime.now(dt.timezone.utc).date()), None, "tracking")
+    for m in coins:
+        for k in [k for k in m if k.startswith("_")]:
+            del m[k]
 
     log("4/4 市场层面数据 ...")
     btc = next((c for c in coins if c["sym"] == "BTC"), {})
     eth = next((c for c in coins if c["sym"] == "ETH"), {})
-    mkt = market_level(btc.get("close"), eth.get("close"))
+    mkt = market_level(btc.get("close"), eth.get("close"), opts)
 
     ranking = sorted(info.values(), key=lambda e: e["rank30"])
     now = dt.datetime.now(dt.timezone.utc)
@@ -718,6 +796,7 @@ def main():
                     for e in ranking],
         "coins": coins,
         "market": mkt,
+        "tracking": tracking,
         "elapsed_s": round(time.time() - t0),
     }
     save_json(os.path.join(DATA, "latest.json"), out)

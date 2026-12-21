@@ -18,7 +18,7 @@ HTML = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>加密货币指标面板</title>
-<meta name="claude:search" content="市值前十加密货币的每日指标面板，按趋势、均线交叉、RSI、现货与合约 CVD、持仓量、资金费率和多空比给每个币打分，并附候补币、选币规则和市场层面数据。页面顶部是天蓝色的结论区，下面是打分表、逐币小图、期权宏观和稳定币等补充数据。类似交易所数据看板或每日市场简报。">
+<meta name="claude:search" content="市值前十加密货币的每日指标面板，按趋势、均线交叉、RSI、现货与合约 CVD、持仓量、资金费率和多空比给每个币打分，并给出支撑压力区、大资金足迹、FVG、BTC 与 ETH 期权分析和命中率跟踪。页面顶部是天蓝色的结论区，下面是打分表、逐币小图、期权宏观和稳定币等补充数据。类似交易所数据看板或每日市场简报。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -93,6 +93,27 @@ td.l,th.l{text-align:left}
 .ev{font-size:14px;margin-top:10px}
 footer{font-size:13px;color:var(--mute)}
 section+section{border-top:1px solid var(--line)}
+.lv{display:grid;gap:4px;margin-top:12px;font-size:14px}
+.lr{display:grid;grid-template-columns:64px minmax(0,1fr) 58px;gap:8px;align-items:baseline;padding:5px 8px;border-radius:6px}
+.lr.r{background:light-dark(#fdebe7,#3a1d1a)}.lr.s{background:light-dark(#e3f4ec,#123326)}.lr.c{background:var(--line)}
+.lr.p{background:none;border-top:2px solid var(--ink);border-radius:0;font-weight:600}
+.lr small{display:block;color:var(--mute);font-size:12px;line-height:1.35}
+.lr .d{text-align:right;font-variant-numeric:tabular-nums}
+.st{font-size:12px;padding:1px 6px;border-radius:10px;margin-left:6px;background:var(--card);border:1px solid var(--line)}
+.st.强{background:var(--org);color:#fff;border-color:var(--org)}
+.scale{position:relative;height:30px;margin-top:12px;background:var(--card);border-radius:6px;overflow:hidden}
+.scale i{position:absolute;top:0;bottom:0}
+.scale .rg{background:light-dark(rgba(79,179,232,.25),rgba(79,179,232,.22));top:8px;bottom:8px}
+.scale .zr{background:var(--dn);opacity:.75}.scale .zs{background:var(--up);opacity:.75}
+.scale .px{width:2px;background:var(--ink)}
+.fp{margin:12px 0 0;padding:0;list-style:none;font-size:14px}
+.fp li{padding:3px 0;border-bottom:1px dashed var(--line)}
+.fp b{font-weight:600}
+h4{font:600 15px Outfit,Inter,sans-serif;margin:16px 0 4px}
+.wall{display:grid;grid-template-columns:72px minmax(0,1fr) 70px;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.wall span.b{height:12px;border-radius:3px}
+.cal td,.cal th{padding:6px 8px}
+.trk{font-size:15px}
 @media(max-width:600px){table{font-size:13px}.kv{grid-template-columns:minmax(0,1fr)}.rk{grid-template-columns:24px 52px minmax(0,1fr) 72px}}
 </style>
 </head>
@@ -115,6 +136,24 @@ section+section{border-top:1px solid var(--line)}
   <h2>逐币明细</h2>
   <p class="lede">折线为近 30 天：价格、现货 CVD（币安）、合约 CVD（OKX），各自归一化，只看方向。</p>
   <div class="grid" id="cards"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>支撑压力与大资金足迹</h2>
+  <p class="lede">候选价位来自前高前低、成交量分布、主动买卖集中区、合约多空建仓区、锚定均价、均线、周月高低点、整数关口、未回补的 FVG、CME 缺口和期权墙。几种方法重合的区域更强。只做参考，不计入打分。</p>
+  <div class="grid" id="lvls"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>期权：BTC 与 ETH</h2>
+  <p class="lede">数据来自 Deribit。偏度为 25-delta 看跌减看涨的隐含波动率，正值越大说明下跌保护越贵、情绪越防守。不含美国 ETF 期权。</p>
+  <div class="grid" id="opts"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>命中率跟踪</h2>
+  <p class="lede">每天记录给出的支撑压力区，7 天后检查价格是否碰到、碰到后是守住还是被突破；FVG 回补率直接用历史 K 线统计。积累几周后再决定是否计入打分。</p>
+  <div id="trk" class="trk"></div>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -181,6 +220,7 @@ const coins = D.coins || [];
 const core = coins.filter(c => c.tier !== 'watch');
 const watch = coins.filter(c => c.tier === 'watch');
 const M = D.market || {};
+const op = M.options || {};
 const KEYS = [['trend','趋势'],['ma','均线'],['rsi','RSI'],['cvd','CVD'],['oi','OI'],['funding','费率'],['ls','多空']];
 
 // ---- 顶部结论 ----
@@ -262,6 +302,88 @@ const drawSparks = () => {
 const sparkRO = new ResizeObserver(drawSparks);
 sparkRO.observe($('cards'));
 
+// ---- 支撑压力 ----
+const zr = z => `${price(z.lo)}–${price(z.hi)}`;
+const dist = (z, p) => pc(((z.lo + z.hi) / 2 / p - 1) * 100);
+const lvCard = c => {
+  const L = c.levels; if (!L) return '';
+  const p = L.price, R = L.range7 || {}, rg = R.implied || R.realized;
+  const res = (L.resistance || []).slice().reverse(), sup = L.support || [];
+  const row = (cls, name, z) => `<div class="lr ${cls}"><span>${name}</span><span>${zr(z)}<span class="st ${esc(z.label)}">${esc(z.label)}</span><small>${esc(z.sources.join(' + '))}</small></span><span class="d">${dist(z, p)}</span></div>`;
+  const rows = res.map((z, i) => row('r', '压力 ' + (res.length - i), z)).join('') +
+    (L.current ? row('c', '所在区域', L.current) : '') +
+    `<div class="lr p"><span>现价</span><span>${price(p)}</span><span class="d"></span></div>` +
+    sup.map((z, i) => row('s', '支撑 ' + (i + 1), z)).join('');
+  const all = [...res, ...sup, ...(L.current ? [L.current] : [])];
+  let lo = Math.min(p, ...all.map(z => z.lo)), hi = Math.max(p, ...all.map(z => z.hi));
+  if (rg) { lo = Math.min(lo, rg.lo); hi = Math.max(hi, rg.hi); }
+  const pad = (hi - lo) * 0.04; lo -= pad; hi += pad;
+  const X = v => ((v - lo) / (hi - lo) * 100).toFixed(2);
+  const seg = (z, k) => `<i class="${k}" style="left:${X(z.lo)}%;width:${Math.max(0.8, X(z.hi) - X(z.lo))}%"></i>`;
+  const scale = `<div class="scale" title="浅蓝为 7 天预期范围">${rg ? `<i class="rg" style="left:${X(rg.lo)}%;width:${X(rg.hi) - X(rg.lo)}%"></i>` : ''}${res.map(z => seg(z, 'zr')).join('')}${sup.map(z => seg(z, 'zs')).join('')}<i class="px" style="left:${X(p)}%"></i></div>`;
+  const fp = L.footprint || {}, oi = fp.oi, dl = fp.delta, av = fp.avwap || {};
+  const items = [];
+  if (rg) items.push(`<b>7 天预期范围</b>（约 68% 概率）：${price(rg.lo)}–${price(rg.hi)}，±${rg.sigma_pct.toFixed(1)}%，按${R.implied ? '期权隐含波动率' : '近 30 天实际波动率'}`);
+  if (dl && dl.buy.length) items.push(`<b>主动买入集中</b>（近 30 天现货）：${zr(dl.buy[0])}，净买入 ${usd(dl.buy[0].usd)}`);
+  if (dl && dl.sell.length) items.push(`<b>主动卖出集中</b>：${zr(dl.sell[0])}，净卖出 ${usd(-dl.sell[0].usd)}`);
+  if (oi && oi.long) items.push(`<b>多单成本区</b>（近 ${oi.days} 天 OKX 新增多单最多）：${zr(oi.long)}，现价${p < oi.long.lo ? '低于该区域，这批多单处于亏损' : p > oi.long.hi ? '高于该区域，这批多单处于盈利' : '正在该区域内'}`);
+  if (oi && oi.short) items.push(`<b>空单成本区</b>：${zr(oi.short)}，现价${p > oi.short.hi ? '高于该区域，这批空单处于亏损' : p < oi.short.lo ? '低于该区域，这批空单处于盈利' : '正在该区域内'}`);
+  if (av.from_high) items.push(`<b>锚定均价</b>：从 ${esc(av.high_date)} 高点算起 ${price(av.from_high)}（现价${p < av.from_high ? '低于，这段时间的买家整体被套' : '高于'}）；从 ${esc(av.low_date)} 低点算起 ${price(av.from_low)}`);
+  const fv = (L.fvg_active || []).slice(0, 3).map(g => `${g.tf}${g.kind === 'bull' ? '看涨' : '看跌'} ${price(g.lo)}–${price(g.hi)}（${esc(g.date)}）`);
+  if (fv.length) items.push(`<b>未回补 FVG</b>：${fv.join('；')}`);
+  const fs = L.fvg_stats || {};
+  if (fs['1d'] || fs['4h']) items.push(`<b>FVG 回补率</b>：日线 14 天内 ${fs['1d'] ? (fs['1d'].filled_rate * 100).toFixed(0) + '%（' + fs['1d'].n + ' 个）' : '—'}；4H 7 天内 ${fs['4h'] ? (fs['4h'].filled_rate * 100).toFixed(0) + '%（' + fs['4h'].n + ' 个）' : '—'}`);
+  if (L.cme && L.cme.length) { const open = L.cme.filter(g => !g.filled); items.push(`<b>CME 缺口</b>（近似）：${open.length ? open.map(g => `${esc(g.date)} 周 ${price(g.lo)}–${price(g.hi)} 未回补`).join('；') : `近 ${L.cme.length} 个缺口都已回补`}`); }
+  return `<article class="card"><header><span class="sym">${esc(c.sym)}</span><span class="big">${price(p)}</span></header>${scale}<div class="lv">${rows}</div><ul class="fp">${items.map(x => `<li>${x}</li>`).join('')}</ul></article>`;
+};
+$('lvls').innerHTML = core.map(lvCard).join('') || '<p>今天没有算出支撑压力数据。</p>';
+
+// ---- 期权 ----
+const optCard = (cur, o) => {
+  if (!o) return `<article class="card"><h3>${cur}</h3><p>今天的期权数据获取失败。</p></article>`;
+  const w = o.week_ago || {}, sk = o.skew || {}, iv = o.atm_iv || {};
+  const chg = (a, b, d = 2) => num(a) && num(b) ? `（一周前 ${b.toFixed(d)}）` : '';
+  const mood = sk['30d'] ? (sk['30d'].skew >= 5 ? '防守：下跌保护明显更贵' : sk['30d'].skew <= -2 ? '进攻：看涨期权更贵' : '中性') : '—';
+  const mx = Math.max(...o.top_call_strikes.map(x => x.oi), ...o.top_put_strikes.map(x => x.oi)) || 1;
+  const bar = (x, col) => `<div class="wall"><span>${price(x.k)}</span><span class="b" style="width:${(x.oi / mx * 100).toFixed(1)}%;background:${col}"></span><span style="text-align:right">${usd(x.usd)}</span></div>`;
+  const cal = (o.calendar || []).filter(c => c.usd >= 1e7 || c.big);
+  const un = (o.unusual || []).slice(0, 5);
+  return `<article class="card"><header><h3>${cur}</h3><span class="big">${price(o.spot)}</span></header>
+  <ul class="fp">
+   <li><b>情绪</b>：${mood}</li>
+   <li><b>25-delta 偏度</b>：30 天 ${sk['30d'] ? sk['30d'].skew.toFixed(2) : '—'}${chg(sk['30d'] && sk['30d'].skew, w.skew30)}；7 天 ${sk['7d'] ? sk['7d'].skew.toFixed(2) : '—'}</li>
+   <li><b>Put/Call</b>：持仓 ${f2(o.pc_oi)}${chg(o.pc_oi, w.pc_oi)}；24h 成交 ${f2(o.pc_vol)}${chg(o.pc_vol, w.pc_vol)}</li>
+   <li><b>平值隐含波动率</b>：约 7 天 ${iv['7d'] ? iv['7d'].atm_iv.toFixed(1) : '—'}，30 天 ${iv['30d'] ? iv['30d'].atm_iv.toFixed(1) : '—'}，90 天 ${iv['90d'] ? iv['90d'].atm_iv.toFixed(1) : '—'}${o.term_inverted ? '。<b style="color:var(--dn)">近月高于远月（倒挂）</b>，市场预期短期波动大' : ''}</li>
+   <li><b>DVOL</b>：${f2(o.dvol)}${chg(o.dvol, o.dvol_7d_ago)}；持仓 ${usd(o.oi_total_usd)}，24h 成交 ${usd(o.vol_24h_usd)}</li>
+   <li><b>期权墙</b>（60 天内到期）：近处看涨墙 ${price(o.near_call_wall)}，近处看跌墙 ${price(o.near_put_wall)}；最大看涨持仓 ${price(o.call_wall)}，最大看跌持仓 ${price(o.put_wall)}</li>
+  </ul>
+  <h4>看涨持仓最多的行权价</h4>${o.top_call_strikes.map(x => bar(x, 'var(--up)')).join('')}
+  <h4>看跌持仓最多的行权价</h4>${o.top_put_strikes.map(x => bar(x, 'var(--dn)')).join('')}
+  <h4>未来 4 周到期日历</h4>
+  <div class="scroll"><table class="cal"><thead><tr><th>到期日</th><th>持仓</th><th>P/C</th><th>最大痛点</th></tr></thead><tbody>${cal.map(c => `<tr><td>${esc(c.exp.slice(5))}${c.monthly ? ' <span class="tag o">月度</span>' : c.big ? ' <span class="tag">大额</span>' : ''}</td><td>${usd(c.usd)}</td><td>${f2(c.pc)}</td><td>${price(c.max_pain)}</td></tr>`).join('')}</tbody></table></div>
+  <h4>异常交易量</h4>
+  ${un.length ? `<ul class="fp">${un.map(u => `<li><b>${esc(u.name)}</b> 成交 ${usd(u.usd)}，${esc(u.action)}${num(u.doi) ? `（持仓 ${u.doi >= 0 ? '+' : ''}${u.doi.toFixed(0)} 张）` : ''}。${esc(u.basis)}</li>`).join('')}</ul>` : '<p class="lg">今天没有异常交易量。</p>'}
+  ${o.history_days < 3 ? `<p class="lg">期权历史记录才 ${o.history_days} 天：异常交易量暂时按"成交量占持仓比例"判断，"一周前"的对比要 7 天后才有。</p>` : ''}
+  </article>`;
+};
+$('opts').innerHTML = optCard('BTC', op.BTC) + optCard('ETH', op.ETH);
+
+// ---- 命中率 ----
+{
+  const T = D.tracking || {}, B = T.by_label || {};
+  const fvg = {d: [0, 0], h: [0, 0]};
+  coins.forEach(c => { const f = (c.levels || {}).fvg_stats || {}; if (f['1d']) { fvg.d[0] += f['1d'].n; fvg.d[1] += f['1d'].filled_rate * f['1d'].n; } if (f['4h']) { fvg.h[0] += f['4h'].n; fvg.h[1] += f['4h'].filled_rate * f['4h'].n; } });
+  const fr2 = a => a[0] ? `${(a[1] / a[0] * 100).toFixed(0)}%（${a[0]} 个缺口）` : '—';
+  let h = `<p><b>FVG 回补率（15 个币合计）</b>：日线缺口 14 天内完全回补 ${fr2(fvg.d)}；4H 缺口 7 天内完全回补 ${fr2(fvg.h)}。</p>`;
+  if (T.evaluated) {
+    h += `<div class="scroll"><table style="margin-top:10px"><thead><tr><th>强度</th><th>样本</th><th>7 天内触及</th><th>触及后守住</th><th>被突破</th></tr></thead><tbody>` +
+      ['强', '中', '弱'].filter(k => B[k]).map(k => { const b = B[k]; return `<tr><td>${k}</td><td>${b.n}</td><td>${(b.touched / b.n * 100).toFixed(0)}%</td><td>${b.touched ? (b.held / b.touched * 100).toFixed(0) + '%' : '—'}</td><td>${(b.broken / b.n * 100).toFixed(0)}%</td></tr>`; }).join('') + '</tbody></table></div>';
+  } else {
+    h += `<p style="margin-top:8px">支撑压力区从 ${esc(T.first_log || '—')} 开始记录（已 ${T.log_days || 0} 天），${esc(T.first_eval_date || '—')} 起有第一批 7 天检查结果。</p>`;
+  }
+  $('trk').innerHTML = h;
+}
+
 // ---- 候补 ----
 const R = D.rules || {};
 $('watchlede').textContent = `候补币同样每天采集和打分。连续 ${R.streak_days} 天 30 天平均市值排名进入前 ${R.promote_rank}，在每周一的检查中升入核心。`;
@@ -269,15 +391,13 @@ $('watch').innerHTML = `<thead><tr><th>币种</th><th>均值排名</th><th>价�
   watch.map(c => `<tr><td><span class="sym">${esc(c.sym)}</span><span class="nm">${esc(c.name)}</span></td><td>${c.rank30 ?? '—'}</td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td><td class="${cls(c.chg7d)}">${pc(c.chg7d)}</td><td class="${cls(c.chg30d)}">${pc(c.chg30d)}</td><td class="l"><span class="chips">${KEYS.map(k => chip(c.score.items[k[0]])).join('')}</span></td><td><b class="v ${vcls(c.score.total)}">${c.score.total > 0 ? '+' : ''}${c.score.total}</b></td><td>${c.streak_promote || 0} / ${R.streak_days}</td></tr>`).join('') + '</tbody>';
 
 // ---- 市场层面 ----
-const op = M.options || {};
 const mac = M.macro || {};
 const cards2 = [];
 const cb = M.coinbase_premium || {};
 cards2.push(['Coinbase 溢价', ['BTC', 'ETH'].map(s => cb[s] ? `${s} ${pc(cb[s].premium_pct, 3)}` : `${s} —`).join(' · '), '正值说明美国现货买盘强于离岸市场，持续为负说明美国资金在卖。']);
-['BTC', 'ETH'].forEach(s => { const o = op[s]; if (o) cards2.push([`${s} 期权`, `DVOL ${f2(o.dvol)} · P/C ${f2(o.pc_ratio)}`, `主力到期日 ${o.main_expiry || '—'} 的最大痛点 ${price(o.max_pain)}。DVOL 一周前 ${f2(o.dvol_7d_ago)}；P/C 为看跌/看涨持仓比，越高越偏防守。`]); });
-if (mac.usd_broad) cards2.push(['美元（广义指数）', f2(mac.usd_broad.value), `5 日 ${pc(mac.usd_broad.chg5, 2)}，20 日 ${pc(mac.usd_broad.chg20, 2)}，截至 ${mac.usd_broad.date}。美元走强通常压制加密资产。`]);
-if (mac.nasdaq) cards2.push(['纳斯达克综合指数', mac.nasdaq.value.toLocaleString('en-US', {maximumFractionDigits: 0}), `5 日 ${pc(mac.nasdaq.chg5)}，20 日 ${pc(mac.nasdaq.chg20)}，截至 ${mac.nasdaq.date}。`]);
-if (mac.us10y) cards2.push(['美国 10 年期国债', mac.us10y.value.toFixed(2) + '%', `5 日 ${pc(mac.us10y.chg5)}，20 日 ${pc(mac.us10y.chg20)}（收益率的相对变化），截至 ${mac.us10y.date}。`]);
+if (mac.usd_broad) cards2.push(['美元（广义指数）', f2(mac.usd_broad.value), `5 日 ${pc(mac.usd_broad.chg5, 2)}，20 日 ${pc(mac.usd_broad.chg20, 2)}，截至 ${mac.usd_broad.date}${mac.usd_broad.stale ? '（今天获取失败，沿用上次数据）' : ''}。美元走强通常压制加密资产。`]);
+if (mac.nasdaq) cards2.push(['纳斯达克综合指数', mac.nasdaq.value.toLocaleString('en-US', {maximumFractionDigits: 0}), `5 日 ${pc(mac.nasdaq.chg5)}，20 日 ${pc(mac.nasdaq.chg20)}，截至 ${mac.nasdaq.date}${mac.nasdaq.stale ? '（今天获取失败，沿用上次数据）' : ''}。`]);
+if (mac.us10y) cards2.push(['美国 10 年期国债', mac.us10y.value.toFixed(2) + '%', `5 日 ${pc(mac.us10y.chg5)}，20 日 ${pc(mac.us10y.chg20)}（收益率的相对变化），截至 ${mac.us10y.date}${mac.us10y.stale ? '（今天获取失败，沿用上次数据）' : ''}。`]);
 if (st) cards2.push(['稳定币供应', usd(st.total), Object.entries(st.parts).map(([k, v]) => `${k === 'tether' ? 'USDT' : 'USDC'} ${usd(v.now)}，7 天 ${pc(v.chg7d, 2)}，30 天 ${pc(v.chg30d, 2)}`).join('；') + '。持续增长代表场外资金在进场。']);
 if (fg) cards2.push(['恐惧贪婪指数', `${fg.value} · ${fg.label}`, `一周前 ${fg.value_7d_ago}。低于 20 为极度恐慌，往往出现在阶段性低点附近，但不能单独作为买入信号。`]);
 $('mkt').innerHTML = cards2.map(c => `<div class="card"><h3>${esc(c[0])}</h3><div class="big" style="margin-top:6px">${esc(c[1])}</div><p>${esc(c[2])}</p></div>`).join('');
