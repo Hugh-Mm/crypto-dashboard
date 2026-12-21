@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>加密货币指标仪表盘</title>
-<meta name="claude:search" content="市值前十加密货币的每日指标仪表盘：顶部是 BTC 价格、恐惧贪婪、资金费率等关键指标，首页是 15 个币按七项指标打分的评分矩阵，点任一币查看价格走势、CVD、得分理由和 OKX、Gate、币安多交易所对比。其他标签页有支撑压力与大资金足迹、BTC 与 ETH 期权、CME 机构持仓、宏观与稳定币、选币规则和命中率跟踪。类似交易所数据看板或量化监控面板。">
+<meta name="claude:search" content="市值前十加密货币的每日指标仪表盘：顶部是 BTC 价格、恐惧贪婪、资金费率等关键指标，首页上方是 15 个币按七项指标打分的评分矩阵，点任一币在下方查看价格走势、CVD、得分理由和 OKX、Gate、币安多交易所对比。其他标签页有支撑压力与大资金足迹、BTC 与 ETH 期权、CME 机构持仓、宏观与稳定币、选币规则和命中率跟踪。类似交易所数据看板或量化监控面板。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#eef3f8,#0b1726);--panel:light-dark(#ffffff,#11233a);--ink:light-dark(#10223a,#e8eef6);--mute:light-dark(#53627a,#9fb0c6);--line:light-dark(#dde5ee,#22385a);--soft:light-dark(#f3f7fb,#162c48);--sky:#4fb3e8;--skyink:#06263f;--org:#ff7a1a;--up:light-dark(#0b7a4b,#4cd39a);--dn:light-dark(#c8341c,#ff8a70);--upbg:light-dark(#dcf3e7,#123b2b);--dnbg:light-dark(#fbe3dd,#45211c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:60px}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,h4{font-family:Outfit,Inter,"PingFang SC",sans-serif;font-weight:700;line-height:1.15;margin:0}
 h1{font-size:clamp(22px,3vw,30px)}
@@ -40,8 +41,9 @@ main{padding-top:16px;padding-bottom:28px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
 .ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .hint,.lg{font-size:12.5px;color:var(--mute)}
-.ov,.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
-@media(max-width:1060px){.ov,.two{grid-template-columns:minmax(0,1fr)}}
+.ov{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:1060px){.two{grid-template-columns:minmax(0,1fr)}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:16px}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
@@ -52,10 +54,15 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .mx tbody tr[data-sym]{cursor:pointer}
 .mx tbody tr[data-sym]:hover{background:var(--soft)}
 .mx tbody tr.sel{background:var(--soft);box-shadow:inset 3px 0 0 var(--org)}
-.mx td.c{width:32px;padding:3px 1px;text-align:center}
-.mx td.c span{display:grid;place-items:center;height:26px;border-radius:4px;font-size:12px;font-weight:600;background:var(--soft);color:var(--mute)}
+#matrix td,#matrix th{padding:9px 12px;font-size:15px}
+#matrix th{font-size:13px}
+#matrix .sym{font-size:16px}
+.mx td.c{width:64px;padding:4px 3px;text-align:center}
+#matrix td.c{padding:5px 4px}
+#matrix .meter{width:110px;height:8px}
+.mx td.c span{display:grid;place-items:center;height:30px;border-radius:4px;font-size:12px;font-weight:600;background:var(--soft);color:var(--mute)}
 .mx td.c span.p{background:var(--upbg);color:var(--up)}.mx td.c span.n{background:var(--dnbg);color:var(--dn)}
-.mx th.c{text-align:center;padding:6px 1px;font-size:11.5px}
+#matrix th.c,.mx th.c{text-align:center;padding:6px 3px;font-size:13px}
 .mx tr.sep td{background:var(--bg);color:var(--mute);font-size:12px;font-weight:600;padding:5px 6px}
 .sym{font:700 15px Outfit,Inter,sans-serif}
 .nm{color:var(--mute);font-size:12px;margin-left:6px}
@@ -71,6 +78,10 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .big{font:700 26px Outfit,Inter,sans-serif}
 .chg{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;margin-top:2px}
 .chart{position:relative;margin-top:10px}
+.dg{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.1fr);gap:24px;margin-top:6px;align-items:start}
+.dg2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:1180px){.dg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dg .dw{grid-column:1/-1}}
+@media(max-width:760px){.dg,.dg2{grid-template-columns:minmax(0,1fr)}}
 .chart svg{display:block}
 .chart .ct{font-size:12px;color:var(--mute);margin-bottom:2px}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--panel);font-size:12px;padding:4px 8px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-100%);display:none;z-index:3}
@@ -145,7 +156,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   <section id="v-overview">
     <div class="ov">
       <div class="panel">
-        <div class="ph"><h2>评分矩阵</h2><span class="hint">点一行查看该币详情 · 总分 ≥ +3（绿）偏多关注，≤ −3（红）偏空或回避，其余观望</span></div>
+        <div class="ph"><h2>评分矩阵</h2><span class="hint">点一行，下方显示该币详情 · 总分 ≥ +3（绿）偏多关注，≤ −3（红）偏空或回避，其余观望</span></div>
         <div class="scroll"><table class="mx" id="matrix"></table></div>
         <div class="legend"><span><i style="background:var(--upbg);outline:1px solid var(--up)"></i>+1 偏多</span><span><i style="background:var(--soft);outline:1px solid var(--mute)"></i>0 中性</span><span><i style="background:var(--dnbg);outline:1px solid var(--dn)"></i>−1 偏空</span><span>散户多空比用 OKX 与币安分位数的平均</span></div>
       </div>
@@ -339,17 +350,21 @@ const renderDetail = () => {
   ];
   $('detail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${esc(c.sym)}</span><span class="nm">${esc(c.name)}</span>${c.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</div><span class="big ${cls(c.chg24)}">${price(c.price)}</span></div>
    <div class="chg"><span>24h <b class="${cls(c.chg24)}">${pc(c.chg24)}</b></span><span>7 天 <b class="${cls(c.chg7d)}">${pc(c.chg7d)}</b></span><span>30 天 <b class="${cls(c.chg30d)}">${pc(c.chg30d)}</b></span><span>总分 <b class="v ${vcls(c.score.total)}">${sgn(c.score.total)} ${esc(c.score.verdict)}</b></span></div>
-   <div class="chart"><div class="ct">价格（近 30 天日线收盘）</div><div id="ch-price"></div></div>
-   <div class="chart"><div class="ct">现货 CVD 累计（币安现货，30 天）</div><div id="ch-spot"></div></div>
-   <div class="chart"><div class="ct">合约 CVD 累计（OKX，30 天）</div><div id="ch-fut"></div></div>
-   <h4>七项得分</h4><ul class="why">${why}</ul>
-   <h4>关键数据</h4><div class="kv">${kv.map(x => `<div><em>${esc(x[0])}</em><span>${esc(x[1])}</span></div>`).join('')}</div>
-   ${xTable(c)}
-   <p class="lg" style="margin-top:6px">现货：${esc(c.src.spot || '—')} · 合约：${esc(c.src.futures || '—')}</p>`;
+   <div class="dg">
+     <div class="chart"><div class="ct">价格（近 30 天日线收盘）</div><div id="ch-price"></div></div>
+     <div><div class="chart"><div class="ct">现货 CVD 累计（币安现货，30 天）</div><div id="ch-spot"></div></div>
+       <div class="chart"><div class="ct">合约 CVD 累计（OKX，30 天）</div><div id="ch-fut"></div></div></div>
+     <div class="dw"><h4>七项得分</h4><ul class="why">${why}</ul></div>
+   </div>
+   <div class="dg2">
+     <div><h4>关键数据</h4><div class="kv">${kv.map(x => `<div><em>${esc(x[0])}</em><span>${esc(x[1])}</span></div>`).join('')}</div>
+       <p class="lg" style="margin-top:8px">现货：${esc(c.src.spot || '—')} · 合约：${esc(c.src.futures || '—')}</p></div>
+     <div>${xTable(c)}</div>
+   </div>`;
   charts.length = 0;
-  charts.push(['ch-price', c.price_series, {title: '价格', color: 'var(--ink)', fmt: price, h: 150}]);
-  charts.push(['ch-spot', c.spot_cvd_series, {title: '现货 CVD', color: 'var(--sky)', fmt: susd, zero: true, h: 96}]);
-  charts.push(['ch-fut', c.fut_cvd_series, {title: '合约 CVD', color: 'var(--org)', fmt: susd, zero: true, h: 96}]);
+  charts.push(['ch-price', c.price_series, {title: '价格', color: 'var(--ink)', fmt: price, h: 236}]);
+  charts.push(['ch-spot', c.spot_cvd_series, {title: '现货 CVD', color: 'var(--sky)', fmt: susd, zero: true, h: 100}]);
+  charts.push(['ch-fut', c.fut_cvd_series, {title: '合约 CVD', color: 'var(--org)', fmt: susd, zero: true, h: 100}]);
   renderLevel();
   document.querySelectorAll('tr[data-sym]').forEach(tr => tr.classList.toggle('sel', tr.dataset.sym === sel));
   drawCharts();
@@ -499,6 +514,8 @@ const pick = e => {
   if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
   const tr = e.target.closest('tr[data-sym]'); if (!tr) return;
   e.preventDefault(); sel = tr.dataset.sym; store.set('cd-coin', sel); renderDetail();
+  const tgt = $(tr.closest('table').id === 'matrix' ? 'detail' : 'lvdetail'), top = tgt.getBoundingClientRect().top;
+  if (top > innerHeight - 120 || top < 0) tgt.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
 };
 ['matrix', 'lvtable'].forEach(id => { $(id).addEventListener('click', pick); $(id).addEventListener('keydown', pick); });
 const detailRO = new ResizeObserver(() => drawCharts());
