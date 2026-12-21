@@ -18,7 +18,7 @@ HTML = r"""<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>加密货币指标面板</title>
-<meta name="claude:search" content="市值前十加密货币的每日指标面板，按趋势、均线交叉、RSI、现货与合约 CVD、持仓量、资金费率和多空比给每个币打分，并给出支撑压力区、大资金足迹、FVG、BTC 与 ETH 期权分析和命中率跟踪。页面顶部是天蓝色的结论区，下面是打分表、逐币小图、期权宏观和稳定币等补充数据。类似交易所数据看板或每日市场简报。">
+<meta name="claude:search" content="市值前十加密货币的每日指标面板，按趋势、均线交叉、RSI、现货与合约 CVD、持仓量、资金费率和多空比给每个币打分，并给出支撑压力区、大资金足迹、FVG、BTC 与 ETH 期权分析、多交易所对比、CME 机构持仓和命中率跟踪。页面顶部是天蓝色的结论区，下面是打分表、逐币小图、期权宏观和稳定币等补充数据。类似交易所数据看板或每日市场简报。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -114,6 +114,10 @@ h4{font:600 15px Outfit,Inter,sans-serif;margin:16px 0 4px}
 .wall span.b{height:12px;border-radius:3px}
 .cal td,.cal th{padding:6px 8px}
 .trk{font-size:15px}
+.xt{table-layout:fixed}.xt td,.xt th{font-size:12.5px;padding:5px 4px;white-space:normal;overflow-wrap:anywhere}.xt th:first-child,.xt td:first-child{width:34%}
+.cf{display:grid;grid-template-columns:110px minmax(0,1fr) 90px;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.cf .b{height:12px;border-radius:3px}
+
 @media(max-width:600px){table{font-size:13px}.kv{grid-template-columns:minmax(0,1fr)}.rk{grid-template-columns:24px 52px minmax(0,1fr) 72px}}
 </style>
 </head>
@@ -127,7 +131,7 @@ h4{font:600 15px Outfit,Inter,sans-serif;margin:16px 0 4px}
 
 <section class="band"><div class="wrap">
   <h2>核心 10 币打分</h2>
-  <p class="lede">七项指标各打 +1 / 0 / −1：趋势、均线、RSI、现货 CVD、OI 结构、资金费率、散户多空比。总分 ≥ +3 偏多关注，≤ −3 偏空或回避，其余观望。</p>
+  <p class="lede">七项指标各打 +1 / 0 / −1：趋势、均线、RSI、现货 CVD、OI 结构、资金费率、散户多空比（OKX 与币安分位数取平均）。总分 ≥ +3 偏多关注，≤ −3 偏空或回避，其余观望。</p>
   <div class="scroll"><table id="score"></table></div>
   <div class="legend"><span>列顺序：</span><span>趋势</span><span>均线</span><span>RSI</span><span>CVD</span><span>OI</span><span>费率</span><span>多空</span></div>
 </div></section>
@@ -148,6 +152,12 @@ h4{font:600 15px Outfit,Inter,sans-serif;margin:16px 0 4px}
   <h2>期权：BTC 与 ETH</h2>
   <p class="lede">数据来自 Deribit。偏度为 25-delta 看跌减看涨的隐含波动率，正值越大说明下跌保护越贵、情绪越防守。不含美国 ETF 期权。</p>
   <div class="grid" id="opts"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>机构持仓：CME（CFTC 报告）</h2>
+  <p class="lede">CFTC 每周公布 CME 比特币和以太坊期货的持仓，按交易者类型拆分（标准合约和微型合约已合并，按币数计）。资产管理机构偏长线配置，杠杆基金常做现货与期货的基差套利，所以空头多并不一定是看空。</p>
+  <div class="grid" id="cftc"></div>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -254,6 +264,25 @@ $('score').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th>24h</th><th
   core.map(c => `<tr><td><span class="sym">${esc(c.sym)}</span>${c.tier === 'fixed' ? ' <span class="tag">固定</span>' : ''}</td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td><td class="${cls(c.chg7d)}">${pc(c.chg7d)}</td><td class="${cls(c.chg30d)}">${pc(c.chg30d)}</td><td class="l"><span class="chips">${KEYS.map(k => chip(c.score.items[k[0]])).join('')}</span></td><td class="l"><span class="tot">${meter(c.score.total)}<b>${c.score.total > 0 ? '+' : ''}${c.score.total}</b></span></td><td class="l"><span class="v ${vcls(c.score.total)}">${esc(c.score.verdict)}</span></td></tr>`).join('') + '</tbody>';
 
 // ---- 逐币卡片 ----
+const xTable = c => {
+  const g = c.gate || {}, b = c.binance || {};
+  const okxTk = num(c.taker_buy_ratio_24h) ? c.taker_buy_ratio_24h / (1 - c.taker_buy_ratio_24h) : null;
+  const rows = [
+    ['持仓量', usd(c.oi_okx_usd), usd(g.oi_usd), usd(b.oi_usd)],
+    ['持仓变化 24h', pc(c.oi_chg24_coin), pc(g.oi_chg24_coin), pc(b.oi_chg1d_coin)],
+    ['持仓变化 7 天', pc(c.oi_chg7d_coin), pc(g.oi_chg7d_coin), pc(b.oi_chg7d_coin)],
+    ['散户多空比', f2(c.ls_acct), f2(g.ls_acct), f2(b.ls_acct)],
+    ['大户持仓多空比', f2(c.ls_top_pos), f2(g.ls_top_pos), f2(b.top_pos)],
+    ['主动买/卖比 24h', f2(okxTk), f2(g.taker_ratio_24h), f2(b.taker)],
+    ['资金费率（8h）', fr(c.funding_8h), fr(g.funding_8h), '—'],
+    ['合约 CVD 7 天', susd(c.fut_cvd_7d), '—', susd(b.fut_cvd_7d)],
+    ['爆仓多单 24h', usd(c.liq_okx_long_usd), usd(g.liq_long_24h), '—'],
+    ['爆仓空单 24h', usd(c.liq_okx_short_usd), usd(g.liq_short_24h), '—'],
+  ];
+  const bh = b.as_of ? `币安 ${esc(b.as_of.slice(5))}` : '币安';
+  return `<h4>多交易所对比</h4><div><table class="cal xt"><thead><tr><th>指标</th><th>OKX</th><th>Gate</th><th>${bh}</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</tbody></table></div>
+  <p class="lg">持仓变化按币本位计算。OKX 爆仓只是最近一批强平单（覆盖近 ${num(c.liq_okx_window_h) ? c.liq_okx_window_h.toFixed(1) : '—'} 小时），Gate 是完整的 24 小时统计。币安来自公开数据仓库，截至 ${esc(b.as_of || '—')}${b.cvd_as_of && b.cvd_as_of !== b.as_of ? '，合约 CVD 截至 ' + esc(b.cvd_as_of) : ''}。</p>`;
+};
 const card = c => {
   const why = KEYS.filter(k => c.score.why[k[0]]).map(k => `<li><b>${k[1]}</b><span>${esc(c.score.why[k[0]])}</span></li>`).join('');
   const kv = [
@@ -265,21 +294,18 @@ const card = c => {
     ['现货 CVD 24h / 7 天', `${susd(c.spot_cvd_24h)} / ${susd(c.spot_cvd_7d)}`],
     ['合约 CVD 24h / 7 天', `${susd(c.fut_cvd_24h)} / ${susd(c.fut_cvd_7d)}`],
     ['主动买入占比 24h', num(c.taker_buy_ratio_24h) ? (c.taker_buy_ratio_24h * 100).toFixed(1) + '%' : '—'],
-    ['OI（OKX）', usd(c.oi_okx_usd)],
-    ['OI 币本位 24h / 7 天', `${pc(c.oi_chg24_coin)} / ${pc(c.oi_chg7d_coin)}`],
-    ['OI / 市值（两家）', num(c.oi_mcap_pct) ? c.oi_mcap_pct.toFixed(2) + '%' : '—'],
-    ['资金费率 / 30 天分位', `${fr(c.funding_8h)} / ${num(c.funding_pctile) ? c.funding_pctile.toFixed(0) : '—'}`],
+    ['OI / 市值（OKX + Hyperliquid）', num(c.oi_mcap_pct) ? c.oi_mcap_pct.toFixed(2) + '%' : '—'],
+    ['资金费率 30 天分位（OKX）', num(c.funding_pctile) ? c.funding_pctile.toFixed(0) : '—'],
     ['Hyperliquid 费率', fr(c.funding_hl_8h)],
-    ['散户多空比 / 分位', `${f2(c.ls_acct)} / ${num(c.ls_acct_pctile) ? c.ls_acct_pctile.toFixed(0) : '—'}`],
-    ['大户持仓多空比', `${f2(c.ls_top_pos)}（24h ${pc(c.ls_top_pos_chg24)}）`],
-    ['合约/现货成交比', num(c.fut_spot_ratio) ? c.fut_spot_ratio.toFixed(1) + ' 倍' : '—'],
-    [`OKX 爆仓 多/空（近 ${num(c.liq_okx_window_h) ? c.liq_okx_window_h.toFixed(1) : '—'} 小时）`, `${usd(c.liq_okx_long_usd)} / ${usd(c.liq_okx_short_usd)}`],
+    ['散户多空比分位 OKX / 币安', `${num(c.ls_acct_pctile) ? c.ls_acct_pctile.toFixed(0) : '—'} / ${c.binance && num(c.binance.ls_acct_pctile) ? c.binance.ls_acct_pctile.toFixed(0) : '—'}`],
+    ['合约/现货成交比（OKX）', num(c.fut_spot_ratio) ? c.fut_spot_ratio.toFixed(1) + ' 倍' : '—'],
   ];
   return `<article class="card"><header><span><span class="sym">${esc(c.sym)}</span><span class="nm">${esc(c.name)}</span></span><span class="big ${cls(c.chg24)}">${price(c.price)}</span></header>
   <div class="lg"><span><i style="background:var(--ink)"></i>价格</span><span><i style="background:var(--sky)"></i>现货 CVD</span><span><i style="background:var(--org)"></i>合约 CVD</span><span>总分 <b class="v ${vcls(c.score.total)}">${c.score.total > 0 ? '+' : ''}${c.score.total} ${esc(c.score.verdict)}</b></span></div>
   <svg class="spark" data-sym="${esc(c.sym)}"></svg>
   <ul class="why">${why}</ul>
   <div class="kv">${kv.map(x => `<div><em>${esc(x[0])}</em><span>${esc(x[1])}</span></div>`).join('')}</div>
+  ${xTable(c)}
   <p class="lg" style="margin-top:10px">现货：${esc(c.src.spot || '—')} · 合约：${esc(c.src.futures || '—')}</p></article>`;
 };
 $('cards').innerHTML = core.map(card).join('');
@@ -367,6 +393,28 @@ const optCard = (cur, o) => {
   </article>`;
 };
 $('opts').innerHTML = optCard('BTC', op.BTC) + optCard('ETH', op.ETH);
+
+// ---- CFTC ----
+{
+  const C = M.cftc || {};
+  const unit = s => s === 'BTC' ? ' BTC' : ' ETH';
+  const n0 = v => num(v) ? (v >= 0 ? '+' : '−') + Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: 0}) : '—';
+  const cc = (sym) => {
+    const x = C[sym]; if (!x) return `<article class="card"><h3>${sym}</h3><p>今天没有取到 CFTC 数据。</p></article>`;
+    const L = x.latest, P = x.prev || {};
+    const rows = [['资产管理机构', 'am_net'], ['杠杆基金', 'lm_net'], ['交易商', 'dl_net']];
+    const hist = x.history.slice(-8);
+    const mx = Math.max(...hist.map(h => Math.abs(h.am_net)), ...hist.map(h => Math.abs(h.lm_net))) || 1;
+    const bars = hist.map(h => `<div class="cf"><span>${esc(h.date.slice(5))}</span><span style="display:flex;gap:4px"><span class="b" style="width:${(Math.abs(h.am_net) / mx * 50).toFixed(1)}%;background:${h.am_net >= 0 ? 'var(--up)' : 'var(--dn)'}"></span><span class="b" style="width:${(Math.abs(h.lm_net) / mx * 50).toFixed(1)}%;background:${h.lm_net >= 0 ? 'var(--sky)' : 'var(--org)'}"></span></span><span style="text-align:right">${n0(h.am_net)} / ${n0(h.lm_net)}</span></div>`).join('');
+    return `<article class="card"><header><h3>${sym}</h3><span class="lg">报告日期 ${esc(L.date)}</span></header>
+    <ul class="fp">${rows.map(r => `<li><b>${r[0]}净持仓</b>：${n0(L[r[1]])}${unit(sym)}（较上期 ${n0(num(P[r[1]]) ? L[r[1]] - P[r[1]] : null)}）</li>`).join('')}
+    <li><b>总持仓</b>：${n0(L.oi).replace('+', '')}${unit(sym)}（较上期 ${pc(num(P.oi) ? (L.oi / P.oi - 1) * 100 : null)}）</li>
+    <li><b>资产管理机构</b>：多 ${n0(L.am_long).replace('+', '')}，空 ${n0(L.am_short).replace('+', '')}；<b>杠杆基金</b>：多 ${n0(L.lm_long).replace('+', '')}，空 ${n0(L.lm_short).replace('+', '')}</li></ul>
+    <h4>近 8 期净持仓：资产管理机构 / 杠杆基金</h4>${bars}
+    <p class="lg">绿/红：资产管理机构净多/净空；蓝/橙：杠杆基金净多/净空。</p></article>`;
+  };
+  $('cftc').innerHTML = cc('BTC') + cc('ETH');
+}
 
 // ---- 命中率 ----
 {

@@ -14,7 +14,7 @@
 用法：python3 collect.py        -> 生成 data/latest.json，并更新 state/universe.json
 """
 import json, math, os, sys, time, urllib.request, urllib.error, datetime as dt
-import levels, options_mod
+import levels, options_mod, exchanges
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -586,14 +586,16 @@ def score(m):
         if rg:
             d = m.get("cross_50_200_days")
             why["ma"] += f"；长期 MA50/MA200 {'金叉' if rg == 'golden' else '死叉'}中" + (f"，已 {d} 天" if d is not None else f"，至少 {m.get('cross_50_200_min')} 天")
-    lp = m.get("ls_acct_pctile")
+    vals = [x for x in (m.get("ls_acct_pctile"), (m.get("binance") or {}).get("ls_acct_pctile")) if x is not None]
+    lp = sum(vals) / len(vals) if vals else None
+    src = "OKX 与币安平均" if len(vals) == 2 else "OKX" if m.get("ls_acct_pctile") is not None else "币安"
     if lp is not None:
         if lp >= 85:
-            s["ls"], why["ls"] = -1, "散户多空比处于 30 天高位（散户极度偏多）"
+            s["ls"], why["ls"] = -1, f"散户多空比处于 30 天高位（散户极度偏多，{src}）"
         elif lp <= 15:
-            s["ls"], why["ls"] = 1, "散户多空比处于 30 天低位（散户偏空）"
+            s["ls"], why["ls"] = 1, f"散户多空比处于 30 天低位（散户偏空，{src}）"
         else:
-            s["ls"], why["ls"] = 0, f"散户多空比处于第 {lp:.0f} 百分位"
+            s["ls"], why["ls"] = 0, f"散户多空比处于第 {lp:.0f} 百分位（{src}）"
     total = sum(s.values())
     verdict = "偏多关注" if total >= 3 else "偏空或回避" if total <= -3 else "观望"
     return {"items": s, "why": why, "total": total, "n": len(s), "verdict": verdict}
@@ -754,6 +756,7 @@ def main():
 
     log("3/4 期权与单币指标 ...")
     opts = {c: safe(lambda c=c: options_mod.analyze(c, STATE), None, f"options {c}") for c in ("BTC", "ETH")}
+    gate_c = safe(exchanges.gate_contracts, {}, "gate contracts")
     okx_spot_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SPOT")}
     okx_swap_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SWAP")}
     coins = []
@@ -765,6 +768,8 @@ def main():
         m["rank30"], m["mcap30"] = e.get("rank30"), e.get("mcap30")
         k = st.get("streak", {}).get(sym, {})
         m["streak_promote"], m["streak_demote"] = k.get("promote", 0), k.get("demote", 0)
+        m["gate"] = safe(lambda: exchanges.gate(sym, gate_c), None, f"{sym} gate")
+        m["binance"] = safe(lambda: exchanges.binance(sym, STATE), None, f"{sym} binance")
         m["score"] = score(m)
         o = opts.get(sym) or {}
         m["levels"] = safe(lambda: levels.build(
@@ -782,6 +787,7 @@ def main():
     btc = next((c for c in coins if c["sym"] == "BTC"), {})
     eth = next((c for c in coins if c["sym"] == "ETH"), {})
     mkt = market_level(btc.get("close"), eth.get("close"), opts)
+    mkt["cftc"] = safe(exchanges.cftc, None, "cftc")
 
     ranking = sorted(info.values(), key=lambda e: e["rank30"])
     now = dt.datetime.now(dt.timezone.utc)
