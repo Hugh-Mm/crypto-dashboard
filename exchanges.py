@@ -88,6 +88,19 @@ def gate(sym, contracts):
         "funding_8h": float(c.get("funding_rate") or 0) * 8 / interval_h,
         "liq_hourly": [[r["time"], round(r.get("long_liq_usd") or 0), round(r.get("short_liq_usd") or 0)] for r in d24],
     }
+    g = lambda r, k: r.get(k) if r else None
+    ago24 = rows[-25] if len(rows) >= 25 else None
+    ago7 = rows[0] if len(rows) >= 160 else None
+    out["ls_acct_chg24"] = _pct(last.get("lsr_account"), g(ago24, "lsr_account"))
+    out["ls_acct_chg7d"] = _pct(last.get("lsr_account"), g(ago7, "lsr_account"))
+    out["top_pos_chg24"] = _pct(last.get("top_lsr_size"), g(ago24, "top_lsr_size"))
+    out["top_pos_chg7d"] = _pct(last.get("top_lsr_size"), g(ago7, "top_lsr_size"))
+    daily = _json(f"https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract={name}&interval=1d&limit=31") or []
+    time.sleep(0.15)
+    daily.sort(key=lambda r: r["time"])
+    if len(daily) >= 28:
+        out["ls_acct_chg30d"] = _pct(last.get("lsr_account"), daily[0].get("lsr_account"))
+        out["top_pos_chg30d"] = _pct(last.get("top_lsr_size"), daily[0].get("top_lsr_size"))
     return out
 
 
@@ -158,6 +171,11 @@ def binance(sym, state_dir, days=31):
            "oi_chg7d_coin": _pct(last["oi_coin"], m[md[-8]]["oi_coin"]) if len(md) >= 8 else None,
            "ls_acct_pctile": _pctile([m[d]["ls_acct"] for d in md], last["ls_acct"]) if len(md) >= 10 else None,
            "days": len(md)}
+    for key in ("ls_acct", "top_pos"):
+        cur = last[key]
+        out[key + "_chg1d"] = _pct(cur, m[md[-2]][key]) if len(md) >= 2 else None
+        out[key + "_chg7d"] = _pct(cur, m[md[-8]][key]) if len(md) >= 8 else None
+        out[key + "_chg30d"] = _pct(cur, m[md[0]][key]) if len(md) >= 28 else None
     if kd:
         out["cvd_as_of"] = kd[-1]
         out["fut_cvd_7d"] = sum(st["kl"][d]["delta"] for d in kd[-7:])

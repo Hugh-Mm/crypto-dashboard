@@ -478,15 +478,21 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
     acct_now = safe(lambda: ls("long-short-account-ratio-contract", "1H", 25), [], f"{sym} ls acct 1H")
     top_acct = safe(lambda: ls("long-short-account-ratio-contract-top-trader", "1H", 25), [], f"{sym} ls top acct")
     top_pos = safe(lambda: ls("long-short-position-ratio-contract-top-trader", "1H", 25), [], f"{sym} ls top pos")
+    top_pos_d = safe(lambda: ls("long-short-position-ratio-contract-top-trader", "1Dutc", 31), [], f"{sym} ls top pos 1D")
     if acct_now:
         m["ls_acct"] = acct_now[0]
         m["ls_acct_chg24"] = pct(acct_now[0], acct_now[-1]) if len(acct_now) >= 25 else None
         m["ls_acct_pctile"] = percentile(acct, acct_now[0]) if acct else None
+        m["ls_acct_chg7d"] = pct(acct_now[0], acct[7]) if len(acct) > 7 else None
+        m["ls_acct_chg30d"] = pct(acct_now[0], acct[-1]) if len(acct) >= 28 else None
+        m["ls_acct_series"] = [round(x, 4) for x in reversed(acct)]
     if top_acct:
         m["ls_top_acct"] = top_acct[0]
     if top_pos:
         m["ls_top_pos"] = top_pos[0]
         m["ls_top_pos_chg24"] = pct(top_pos[0], top_pos[-1]) if len(top_pos) >= 25 else None
+        m["ls_top_pos_chg7d"] = pct(top_pos[0], top_pos_d[7]) if len(top_pos_d) > 7 else None
+        m["ls_top_pos_chg30d"] = pct(top_pos[0], top_pos_d[30 if len(top_pos_d) > 30 else -1]) if len(top_pos_d) >= 28 else None
 
     # --- 爆仓：OKX 最近成交的强平单（接口只返回最近一批，属于样本） ---
     liq = safe(lambda: okx(f"/api/v5/public/liquidation-orders?instType=SWAP&instFamily={sym}-USDT&state=filled&limit=100"), [], f"{sym} liq")
