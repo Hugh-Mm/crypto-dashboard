@@ -52,3 +52,6 @@ Put/Call（持仓和 24h 成交）、25-delta 偏度、期限结构、期权墙�
 - 榜单来自 stats-data.hyperliquid.xyz（官网排行榜用的数据，非官方文档接口），分别按累计总盈利和本月盈利取前 10 个账户（页面上可切换），同时在两个榜单里的账户会标出
 - 每个账户按仓位价值从大到小，只取主市场的加密货币仓位，跳过股票、黄金等往下顺延，取满 5 个；HIP-3 子市场不计入
 - 10 个账户的仓位按"币种 + 方向"合并，同币种多空分开；每天的合并结果存在 `state/hl_whales.json`（累计）和 `state/hl_whales_month.json`（本月），用来对比"较上次"
+
+## 网页（GitHub Pages）
+`render.py` 同时输出 `docs/index.html`，每日更新会一起提交。在仓库 Settings → Pages 里选择 Deploy from a branch、分支 main、文件夹 /docs 即可发布。

@@ -17,4 +17,10 @@ with open(os.path.join(ROOT, "dashboard.html")) as f:
 out = HTML.replace("__DATA__", payload)
 with open(os.path.join(SITE, "index.html"), "w") as f:
     f.write(out)
+# GitHub Pages 从 docs/ 发布
+DOCS = os.path.join(ROOT, "docs")
+os.makedirs(DOCS, exist_ok=True)
+with open(os.path.join(DOCS, "index.html"), "w") as f:
+    f.write(out)
+open(os.path.join(DOCS, ".nojekyll"), "w").close()
 print(os.path.join(SITE, "index.html"), len(out), "bytes")

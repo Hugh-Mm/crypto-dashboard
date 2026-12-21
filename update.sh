@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 git pull -q --rebase origin main || true
 python3 collect.py
 python3 render.py
-git add -A data state site
+git add -A data state site docs
 if ! git diff --cached --quiet; then
   git -c user.name="crypto-dashboard bot" -c user.email="noreply@anthropic.com" \
     commit -q -m "Daily update $(date -u +%Y-%m-%d)"
