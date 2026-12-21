@@ -152,3 +152,33 @@ def collect(state_dir, marks=None, rows=None, window="allTime"):
             "long_total": sum(c["value"] for c in combined if c["side"] == "long"),
             "short_total": sum(c["value"] for c in combined if c["side"] == "short"),
             "active": sum(1 for a in accounts if a["positions"]), "ranked_by": WINDOWS[window][0], "window": window}
+
+
+# ---------------- 评分用：按币汇总两个榜单（去重） ----------------
+MIN_NET_USD, MIN_SHARE, MIN_ACCTS = 1e6, 0.65, 2
+
+
+def coin_view(all_windows):
+    """两个榜单合并：同一账户只算一次，用它最大的 5 个加密货币仓位。"""
+    seen, per = set(), {}
+    for w in ("allTime", "month"):
+        data = (all_windows or {}).get(w)
+        if not data:
+            continue
+        for a in data["accounts"]:
+            if a["address"] in seen:
+                continue
+            seen.add(a["address"])
+            for q in a["positions"]:
+                c = per.setdefault(q["coin"], {"long": 0.0, "short": 0.0, "long_accts": [], "short_accts": []})
+                c[q["side"]] += q["value"]
+                c[q["side"] + "_accts"].append(a["address"])
+    for c in per.values():
+        tot = c["long"] + c["short"]
+        c["net"] = c["long"] - c["short"]
+        c["share"] = max(c["long"], c["short"]) / tot if tot else 0
+        dom = "long" if c["long"] >= c["short"] else "short"
+        c["dom"] = dom
+        c["dom_accts"] = len(set(c[dom + "_accts"]))
+        c["signal"] = (1 if dom == "long" else -1) if abs(c["net"]) >= MIN_NET_USD and c["share"] >= MIN_SHARE and c["dom_accts"] >= MIN_ACCTS else 0
+    return per, len(seen)

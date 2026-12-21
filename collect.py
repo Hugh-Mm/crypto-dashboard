@@ -355,11 +355,14 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
     # --- 现货 K 线：Binance 镜像，缺失时退回 OKX 现货（无主动买卖拆分） ---
     d1 = safe(lambda: spot_klines(sym, "1d", 300), None, f"{sym} spot 1d")
     h4 = safe(lambda: spot_klines(sym, "4h", 300), None, f"{sym} spot 4h") if d1 else None
+    w1 = safe(lambda: spot_klines(sym, "1w", 6), None, f"{sym} spot 1w") if d1 else None
     m["src"]["spot"] = "Binance 现货"
     if not d1:
         d1 = safe(lambda: okx_spot_candles(sym, "1Dutc", 300), [], f"{sym} okx 1D")
         h4 = safe(lambda: okx_spot_candles(sym, "4H", 300), [], f"{sym} okx 4H")
+        w1 = safe(lambda: okx_spot_candles(sym, "1Wutc", 6), [], f"{sym} okx 1W")
         m["src"]["spot"] = "OKX 现货（无现货 CVD）"
+    m["weekly"] = weekly_breakout(w1)
     if d1:
         closes = [k["c"] for k in d1]
         m["ema50"], m["ema200"] = ema(closes, 50), ema(closes, 200)
@@ -526,6 +529,28 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
 
 
 # ---------------- 第三步：打分 ----------------
+def weekly_breakout(w1):
+    """已收盘的最新周线：收盘高于前两周最高点 +1，低于前两周最低点 −1，否则 0；另给本周进行中的预览。"""
+    if not w1 or len(w1) < 4:
+        return None
+    now_ms = time.time() * 1000
+    bars = list(w1)
+    cur = bars[-1] if bars[-1]["t"] + 7 * 86400000 > now_ms else None
+    done = bars[:-1] if cur else bars
+    if len(done) < 3:
+        return None
+    c, p1, p2 = done[-1], done[-2], done[-3]
+    hi, lo = max(p1["h"], p2["h"]), min(p1["l"], p2["l"])
+    sig = 1 if c["c"] > hi else -1 if c["c"] < lo else 0
+    out = {"week": str(dt.datetime.fromtimestamp(c["t"] / 1000, dt.timezone.utc).date()), "close": c["c"],
+           "prev_high": hi, "prev_low": lo, "signal": sig}
+    if cur:
+        nhi, nlo = max(c["h"], p1["h"]), min(c["l"], p1["l"])
+        out.update({"cur_close": cur["c"], "next_high": nhi, "next_low": nlo,
+                    "preview": 1 if cur["c"] > nhi else -1 if cur["c"] < nlo else 0})
+    return out
+
+
 def score(m):
     s, why = {}, {}
     p, e50 = m.get("close"), m.get("ema50")
@@ -602,6 +627,22 @@ def score(m):
             s["ls"], why["ls"] = 1, f"散户多空比处于 30 天低位（散户偏空，{src}）"
         else:
             s["ls"], why["ls"] = 0, f"散户多空比处于第 {lp:.0f} 百分位（{src}）"
+    wk = m.get("weekly")
+    if wk and wk.get("signal") is not None:
+        s["week"] = wk["signal"]
+        why["week"] = (f"上周（{wk['week']} 起）收盘 {wk['close']:.6g}，"
+                       + ("高于前两周最高点 " + f"{wk['prev_high']:.6g}，周线向上突破" if wk["signal"] > 0 else
+                          "低于前两周最低点 " + f"{wk['prev_low']:.6g}，周线向下跌破" if wk["signal"] < 0 else
+                          f"仍在前两周区间 {wk['prev_low']:.6g}–{wk['prev_high']:.6g} 内"))
+    if m.get("whale_accounts"):
+        wh = m.get("whale")
+        if not wh:
+            s["whale"], why["whale"] = 0, "盈利榜大户在这个币上没有持仓"
+        else:
+            side = "净多" if wh["net"] >= 0 else "净空"
+            s["whale"] = wh["signal"]
+            why["whale"] = (f"盈利榜大户{side} ${abs(wh['net']) / 1e6:.1f}M，{'多' if wh['dom'] == 'long' else '空'}方占 {wh['share'] * 100:.0f}%，"
+                            f"{wh['dom_accts']} 个账户" + ("" if wh["signal"] else "（未达到 $1M、65%、2 个账户的门槛）"))
     total = sum(s.values())
     verdict = "偏多关注" if total >= 3 else "偏空或回避" if total <= -3 else "观望"
     return {"items": s, "why": why, "total": total, "n": len(s), "verdict": verdict}
@@ -764,6 +805,9 @@ def main():
     opts = {c: safe(lambda c=c: options_mod.analyze(c, STATE), None, f"options {c}") for c in ("BTC", "ETH")}
     gate_c = safe(exchanges.gate_contracts, {}, "gate contracts")
     hl_ctx = safe(exchanges.hl_contexts, {}, "hyperliquid contexts")
+    marks = {k: float(v.get("markPx") or 0) for k, v in (hl_ctx or {}).items()} or None
+    hl_whales = safe(lambda: whales.collect_all(STATE, marks), None, "hyperliquid whales")
+    whale_map, whale_accts = safe(lambda: whales.coin_view(hl_whales), ({}, 0), "whale coin view")
     okx_spot_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SPOT")}
     okx_swap_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SWAP")}
     coins = []
@@ -778,6 +822,8 @@ def main():
         m["gate"] = safe(lambda: exchanges.gate(sym, gate_c), None, f"{sym} gate")
         m["binance"] = safe(lambda: exchanges.binance(sym, STATE), None, f"{sym} binance")
         m["hyperliquid"] = safe(lambda: exchanges.hyperliquid(sym, hl_ctx, STATE), None, f"{sym} hyperliquid")
+        m["whale"] = whale_map.get(sym)
+        m["whale_accounts"] = whale_accts
         m["score"] = score(m)
         o = opts.get(sym) or {}
         m["levels"] = safe(lambda: levels.build(
@@ -796,8 +842,7 @@ def main():
     eth = next((c for c in coins if c["sym"] == "ETH"), {})
     mkt = market_level(btc.get("close"), eth.get("close"), opts)
     mkt["cftc"] = safe(exchanges.cftc, None, "cftc")
-    marks = {k: float(v.get("markPx") or 0) for k, v in (hl_ctx or {}).items()} or None
-    mkt["hl_whales"] = safe(lambda: whales.collect_all(STATE, marks), None, "hyperliquid whales")
+    mkt["hl_whales"] = hl_whales
 
     ranking = sorted(info.values(), key=lambda e: e["rank30"])
     now = dt.datetime.now(dt.timezone.utc)

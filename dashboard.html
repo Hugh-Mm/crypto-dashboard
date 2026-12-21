@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>加密货币指标仪表盘</title>
-<meta name="claude:search" content="市值前十加密货币的每日指标仪表盘：顶部是 BTC 价格、恐惧贪婪、资金费率等关键指标，首页上方是 15 个币按七项指标打分的评分矩阵，点任一币在下方查看价格走势、CVD、得分理由和 OKX、Gate、币安多交易所对比。其他标签页有支撑压力与大资金足迹、BTC 与 ETH 期权、CME 机构持仓、Hyperliquid 盈利榜（累计和本月）前 10 名的链上仓位、宏观与稳定币、选币规则和命中率跟踪。类似交易所数据看板或量化监控面板。">
+<meta name="claude:search" content="市值前十加密货币的每日指标仪表盘：顶部是 BTC 价格、恐惧贪婪、资金费率等关键指标，首页上方是 15 个币按九项指标打分的评分矩阵，点任一币在下方查看价格走势、CVD、得分理由和 OKX、Gate、币安多交易所对比。其他标签页有支撑压力与大资金足迹、BTC 与 ETH 期权、CME 机构持仓、Hyperliquid 盈利榜（累计和本月）前 10 名的链上仓位、宏观与稳定币、选币规则和命中率跟踪。类似交易所数据看板或量化监控面板。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -173,7 +173,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
       <div class="panel">
         <div class="ph"><h2>评分矩阵</h2><span class="hint">点一行，下方显示该币详情 · 总分 ≥ +3（绿）偏多关注，≤ −3（红）偏空或回避，其余观望</span></div>
         <div class="scroll"><table class="mx" id="matrix"></table></div>
-        <div class="legend"><span><i style="background:var(--upbg);outline:1px solid var(--up)"></i>+1 偏多</span><span><i style="background:var(--soft);outline:1px solid var(--mute)"></i>0 中性</span><span><i style="background:var(--dnbg);outline:1px solid var(--dn)"></i>−1 偏空</span><span>散户多空比用 OKX 与币安分位数的平均</span></div>
+        <div class="legend"><span><i style="background:var(--upbg);outline:1px solid var(--up)"></i>+1 偏多</span><span><i style="background:var(--soft);outline:1px solid var(--mute)"></i>0 中性</span><span><i style="background:var(--dnbg);outline:1px solid var(--dn)"></i>−1 偏空</span><span>散户多空比用 OKX 与币安分位数的平均 · 周线看已收盘的上周 · 大户为 Hyperliquid 两个盈利榜合并</span></div>
       </div>
       <div class="panel" id="detail"></div>
     </div>
@@ -267,11 +267,11 @@ const watch = coins.filter(c => c.tier === 'watch');
 const M = D.market || {};
 const op = M.options || {};
 const R = D.rules || {};
-const KEYS = [['trend','趋势'],['ma','均线'],['rsi','RSI'],['cvd','CVD'],['oi','OI'],['funding','费率'],['ls','多空']];
+const KEYS = [['trend','趋势'],['ma','均线'],['week','周线'],['rsi','RSI'],['cvd','CVD'],['oi','OI'],['funding','费率'],['ls','多空'],['whale','大户']];
 const vcls = t => t >= 3 ? 'b' : t <= -3 ? 's' : '';
 const chipTxt = v => v === undefined ? '·' : v > 0 ? '+1' : v < 0 ? '−1' : '0';
 const chipCls = v => v > 0 ? 'p' : v < 0 ? 'n' : '';
-const meter = t => { const w = Math.min(Math.abs(t), 7) / 7 * 50; return `<span class="meter"><i style="left:${t >= 0 ? 50 : 50 - w}%;width:${w}%;background:${t >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span>`; };
+const meter = t => { const w = Math.min(Math.abs(t), 9) / 9 * 50; return `<span class="meter"><i style="left:${t >= 0 ? 50 : 50 - w}%;width:${w}%;background:${t >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span>`; };
 const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
 const day0 = new Date(D.generated_utc.replace(' ', 'T') + ':00Z');
 const dayLabel = (i, n) => { const d = new Date(day0.getTime() - (n - 1 - i) * 86400000); return isNaN(d) ? '' : `${d.getUTCMonth() + 1}-${String(d.getUTCDate()).padStart(2, '0')}`; };
@@ -368,6 +368,7 @@ const renderDetail = () => {
     ['RSI 日线 / 4H', `${f2(c.rsi1d)} / ${f2(c.rsi4h)}`],
     ['MA20 / MA60', `${price(c.ma20)} / ${price(c.ma60)}`],
     ['长期 MA50/MA200', lt],
+    ['本周进行中（周线）', c.weekly && num(c.weekly.cur_close) ? `${price(c.weekly.cur_close)}，${c.weekly.preview > 0 ? '高于' : c.weekly.preview < 0 ? '低于' : '介于'}${c.weekly.preview > 0 ? '近两周最高 ' + price(c.weekly.next_high) : c.weekly.preview < 0 ? '近两周最低 ' + price(c.weekly.next_low) : '近两周区间'}${c.weekly.preview ? '，周收盘维持则下周' + (c.weekly.preview > 0 ? ' +1' : ' −1') : ''}` : '—'],
     ['距 EMA50 / EMA200', `${pc(c.close && c.ema50 ? (c.close / c.ema50 - 1) * 100 : null)} / ${pc(c.close && c.ema200 ? (c.close / c.ema200 - 1) * 100 : null)}`],
     ['现货 CVD 24h / 7 天', `${susd(c.spot_cvd_24h)} / ${susd(c.spot_cvd_7d)}`],
     ['合约 CVD 24h / 7 天', `${susd(c.fut_cvd_24h)} / ${susd(c.fut_cvd_7d)}`],
@@ -383,7 +384,7 @@ const renderDetail = () => {
      <div class="chart"><div class="ct">价格（近 30 天日线收盘）</div><div id="ch-price"></div></div>
      <div><div class="chart"><div class="ct">现货 CVD 累计（币安现货，30 天）</div><div id="ch-spot"></div></div>
        <div class="chart"><div class="ct">合约 CVD 累计（OKX，30 天）</div><div id="ch-fut"></div></div></div>
-     <div class="dw"><h4>七项得分</h4><ul class="why">${why}</ul></div>
+     <div class="dw"><h4>九项得分</h4><ul class="why">${why}</ul></div>
    </div>
    <div class="dg2">
      <div><h4>关键数据</h4><div class="kv">${kv.map(x => `<div><em>${esc(x[0])}</em><span>${esc(x[1])}</span></div>`).join('')}</div>
