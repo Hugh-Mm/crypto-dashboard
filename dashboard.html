@@ -96,7 +96,7 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .kv span{text-align:right}
 @media(max-width:560px){.kv{grid-template-columns:minmax(0,1fr)}}
 .lc{display:block;font-size:11.5px;color:var(--mute);line-height:1.35}
-.xt{table-layout:fixed}.xt td,.xt th{font-size:12.5px;padding:5px 4px;white-space:normal;overflow-wrap:anywhere}.xt th:first-child,.xt td:first-child{width:30%}
+.xt{table-layout:fixed}.xt td,.xt th{font-size:12.5px;padding:5px 4px;white-space:normal;overflow-wrap:anywhere}.xt th:first-child,.xt td:first-child{width:24%}
 .lv{display:grid;gap:4px;margin-top:10px;font-size:13.5px}
 .lr{display:grid;grid-template-columns:64px minmax(0,1fr) 58px;gap:8px;align-items:baseline;padding:5px 8px;border-radius:6px}
 .lr.r{background:var(--dnbg)}.lr.s{background:var(--upbg)}.lr.c{background:var(--soft)}
@@ -315,22 +315,25 @@ $('matrix').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th>24h</th><t
 // ---- 币种详情 ----
 const lsCell = (v, chg) => `<b style="font-weight:600">${f2(v)}</b>${chg.map(([k, x]) => `<small class="lc">${k} <span style="color:var(--ink)">${pc(x)}</span></small>`).join('')}`;
 const xTable = c => {
-  const g = c.gate || {}, b = c.binance || {};
+  const g = c.gate || {}, b = c.binance || {}, h = c.hyperliquid || {};
+  const hlChg = v => num(v) ? pc(v) : (h.oi_history_days ? '积累中' : '—');
   const okxTk = num(c.taker_buy_ratio_24h) ? c.taker_buy_ratio_24h / (1 - c.taker_buy_ratio_24h) : null;
   const rows = [
-    ['持仓量', usd(c.oi_okx_usd), usd(g.oi_usd), usd(b.oi_usd)],
-    ['持仓变化 24h', pc(c.oi_chg24_coin), pc(g.oi_chg24_coin), pc(b.oi_chg1d_coin)],
-    ['持仓变化 7 天', pc(c.oi_chg7d_coin), pc(g.oi_chg7d_coin), pc(b.oi_chg7d_coin)],
-    ['散户多空比', lsCell(c.ls_acct, [['24h', c.ls_acct_chg24], ['7 天', c.ls_acct_chg7d], ['30 天', c.ls_acct_chg30d]]), lsCell(g.ls_acct, [['24h', g.ls_acct_chg24], ['7 天', g.ls_acct_chg7d], ['30 天', g.ls_acct_chg30d]]), lsCell(b.ls_acct, [['1 天', b.ls_acct_chg1d], ['7 天', b.ls_acct_chg7d], ['30 天', b.ls_acct_chg30d]]), true],
-    ['大户持仓多空比', lsCell(c.ls_top_pos, [['24h', c.ls_top_pos_chg24], ['7 天', c.ls_top_pos_chg7d], ['30 天', c.ls_top_pos_chg30d]]), lsCell(g.ls_top_pos, [['24h', g.top_pos_chg24], ['7 天', g.top_pos_chg7d], ['30 天', g.top_pos_chg30d]]), lsCell(b.top_pos, [['1 天', b.top_pos_chg1d], ['7 天', b.top_pos_chg7d], ['30 天', b.top_pos_chg30d]]), true],
-    ['主动买/卖比 24h', f2(okxTk), f2(g.taker_ratio_24h), f2(b.taker)],
-    ['资金费率（8h）', fr(c.funding_8h), fr(g.funding_8h), '—'],
-    ['合约 CVD 7 天', susd(c.fut_cvd_7d), '—', susd(b.fut_cvd_7d)],
-    ['爆仓多单 24h', usd(c.liq_okx_long_usd), usd(g.liq_long_24h), '—'],
-    ['爆仓空单 24h', usd(c.liq_okx_short_usd), usd(g.liq_short_24h), '—'],
+    ['持仓量', usd(c.oi_okx_usd), usd(g.oi_usd), usd(b.oi_usd), usd(h.oi_usd)],
+    ['持仓变化 24h', pc(c.oi_chg24_coin), pc(g.oi_chg24_coin), pc(b.oi_chg1d_coin), hlChg(h.oi_chg24_coin)],
+    ['持仓变化 7 天', pc(c.oi_chg7d_coin), pc(g.oi_chg7d_coin), pc(b.oi_chg7d_coin), hlChg(h.oi_chg7d_coin)],
+    ['散户多空比', lsCell(c.ls_acct, [['24h', c.ls_acct_chg24], ['7 天', c.ls_acct_chg7d], ['30 天', c.ls_acct_chg30d]]), lsCell(g.ls_acct, [['24h', g.ls_acct_chg24], ['7 天', g.ls_acct_chg7d], ['30 天', g.ls_acct_chg30d]]), lsCell(b.ls_acct, [['1 天', b.ls_acct_chg1d], ['7 天', b.ls_acct_chg7d], ['30 天', b.ls_acct_chg30d]]), '无此数据', true],
+    ['大户持仓多空比', lsCell(c.ls_top_pos, [['24h', c.ls_top_pos_chg24], ['7 天', c.ls_top_pos_chg7d], ['30 天', c.ls_top_pos_chg30d]]), lsCell(g.ls_top_pos, [['24h', g.top_pos_chg24], ['7 天', g.top_pos_chg7d], ['30 天', g.top_pos_chg30d]]), lsCell(b.top_pos, [['1 天', b.top_pos_chg1d], ['7 天', b.top_pos_chg7d], ['30 天', b.top_pos_chg30d]]), '无此数据', true],
+    ['主动买/卖比 24h', f2(okxTk), f2(g.taker_ratio_24h), f2(b.taker), '—'],
+    ['资金费率（8h）', fr(c.funding_8h), fr(g.funding_8h), '—', fr(h.funding_8h)],
+    ['费率 30 天分位', num(c.funding_pctile) ? c.funding_pctile.toFixed(0) : '—', '—', '—', num(h.funding_pctile) ? h.funding_pctile.toFixed(0) : '—'],
+    ['成交额 24h', '—', '—', '—', usd(h.vol24_usd)],
+    ['合约 CVD 7 天', susd(c.fut_cvd_7d), '—', susd(b.fut_cvd_7d), '—'],
+    ['爆仓多单 24h', usd(c.liq_okx_long_usd), usd(g.liq_long_24h), '—', '—'],
+    ['爆仓空单 24h', usd(c.liq_okx_short_usd), usd(g.liq_short_24h), '—', '—'],
   ];
-  return `<h4>多交易所对比</h4><table class="xt"><thead><tr><th>指标</th><th>OKX</th><th>Gate</th><th>币安 ${esc((b.as_of || '').slice(5))}</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r[0])}</td>${[1, 2, 3].map(i => `<td>${r[4] ? r[i] : esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table>
-  <p class="lg" style="margin-top:6px">持仓变化按币本位；多空比的变化是比值本身的涨跌幅，币安按日数据所以第一项是 1 天。OKX 爆仓只是最近一批强平单（覆盖近 ${num(c.liq_okx_window_h) ? c.liq_okx_window_h.toFixed(1) : '—'} 小时），Gate 是完整 24 小时统计。币安来自公开数据仓库，截至 ${esc(b.as_of || '—')}${b.cvd_as_of && b.cvd_as_of !== b.as_of ? '，合约 CVD 截至 ' + esc(b.cvd_as_of) : ''}。</p>`;
+  return `<h4>多交易所对比</h4><table class="xt"><thead><tr><th>指标</th><th>OKX</th><th>Gate</th><th>币安 ${esc((b.as_of || '').slice(5))}</th><th>Hyperliquid</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r[0])}</td>${[1, 2, 3, 4].map(i => `<td>${r[5] ? r[i] : esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  <p class="lg" style="margin-top:6px">持仓变化按币本位；多空比的变化是比值本身的涨跌幅，币安按日数据所以第一项是 1 天。Hyperliquid 没有多空比、主动买卖和爆仓汇总的公开数据，持仓变化靠每天自己记录，需要积累几天。OKX 爆仓只是最近一批强平单（覆盖近 ${num(c.liq_okx_window_h) ? c.liq_okx_window_h.toFixed(1) : '—'} 小时），Gate 是完整 24 小时统计。币安来自公开数据仓库，截至 ${esc(b.as_of || '—')}${b.cvd_as_of && b.cvd_as_of !== b.as_of ? '，合约 CVD 截至 ' + esc(b.cvd_as_of) : ''}。</p>`;
 };
 const renderDetail = () => {
   const c = coins.find(x => x.sym === sel); if (!c) return;
@@ -346,7 +349,6 @@ const renderDetail = () => {
     ['主动买入占比 24h', num(c.taker_buy_ratio_24h) ? (c.taker_buy_ratio_24h * 100).toFixed(1) + '%' : '—'],
     ['OI / 市值', num(c.oi_mcap_pct) ? c.oi_mcap_pct.toFixed(2) + '%' : '—'],
     ['费率 30 天分位（OKX）', num(c.funding_pctile) ? c.funding_pctile.toFixed(0) : '—'],
-    ['Hyperliquid 费率', fr(c.funding_hl_8h)],
     ['散户多空分位 OKX/币安', `${num(c.ls_acct_pctile) ? c.ls_acct_pctile.toFixed(0) : '—'} / ${c.binance && num(c.binance.ls_acct_pctile) ? c.binance.ls_acct_pctile.toFixed(0) : '—'}`],
     ['合约/现货成交比', num(c.fut_spot_ratio) ? c.fut_spot_ratio.toFixed(1) + ' 倍' : '—'],
   ];

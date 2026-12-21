@@ -230,3 +230,64 @@ def cftc(weeks=12):
                  "lm_long": by[(coin, d)]["lm_l"], "lm_short": by[(coin, d)]["lm_s"]} for d in ds[-weeks:]]
         out[coin] = {"latest": hist[-1], "prev": hist[-2] if len(hist) >= 2 else None, "history": hist}
     return out
+
+
+# ---------------- Hyperliquid ----------------
+HL = "https://api.hyperliquid.xyz/info"
+
+
+def _hl(body):
+    req = urllib.request.Request(HL, data=json.dumps(body).encode(), headers=dict(UA, **{"Content-Type": "application/json"}))
+    for i in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.loads(r.read().decode())
+        except Exception:
+            if i == 2:
+                raise
+            time.sleep(2 * (i + 1))
+
+
+def hl_contexts():
+    meta, ctxs = _hl({"type": "metaAndAssetCtxs"})
+    return {u["name"]: c for u, c in zip(meta["universe"], ctxs)}
+
+
+def hyperliquid(sym, ctxs, state_dir):
+    """持仓量、资金费率（30 天分位）、24h 成交额、溢价；持仓变化靠每天自己记录的快照。"""
+    c = ctxs.get(sym)
+    if not c:
+        return None
+    mark = float(c.get("markPx") or 0)
+    oi_coin = float(c.get("openInterest") or 0)
+    f1h = float(c.get("funding") or 0)
+    out = {"oi_coin": oi_coin, "oi_usd": oi_coin * mark, "funding_8h": f1h * 8,
+           "vol24_usd": float(c.get("dayNtlVlm") or 0), "premium_pct": float(c.get("premium") or 0) * 100}
+    # 资金费率历史（每小时一条，一次最多 500 条，分页取 30 天）
+    start = int((time.time() - 30 * 86400) * 1000)
+    hist = []
+    for _ in range(3):
+        rows = _hl({"type": "fundingHistory", "coin": sym, "startTime": start}) or []
+        hist += rows
+        if len(rows) < 500:
+            break
+        start = rows[-1]["time"] + 1
+    rates = [float(r["fundingRate"]) * 8 for r in hist]
+    if rates:
+        out["funding_pctile"] = _pctile(rates, f1h * 8)
+        out["funding_30d_avg"] = sum(rates) / len(rates)
+    # 持仓量快照：每个 UTC 日保留最后一次
+    path = os.path.join(state_dir, "hyperliquid_oi.json")
+    st = _load(path, {})
+    today = dt.datetime.now(dt.timezone.utc).date()
+    st.setdefault(str(today), {})[sym] = oi_coin
+    for d in sorted(st)[:-40]:
+        del st[d]
+    _save(path, st)
+    def ago(n):
+        d = str(today - dt.timedelta(days=n))
+        return (st.get(d) or {}).get(sym)
+    out["oi_chg24_coin"] = _pct(oi_coin, ago(1))
+    out["oi_chg7d_coin"] = _pct(oi_coin, ago(7))
+    out["oi_history_days"] = sum(1 for d in st if sym in st[d])
+    return out

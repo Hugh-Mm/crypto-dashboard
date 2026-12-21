@@ -763,6 +763,7 @@ def main():
     log("3/4 期权与单币指标 ...")
     opts = {c: safe(lambda c=c: options_mod.analyze(c, STATE), None, f"options {c}") for c in ("BTC", "ETH")}
     gate_c = safe(exchanges.gate_contracts, {}, "gate contracts")
+    hl_ctx = safe(exchanges.hl_contexts, {}, "hyperliquid contexts")
     okx_spot_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SPOT")}
     okx_swap_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SWAP")}
     coins = []
@@ -776,6 +777,7 @@ def main():
         m["streak_promote"], m["streak_demote"] = k.get("promote", 0), k.get("demote", 0)
         m["gate"] = safe(lambda: exchanges.gate(sym, gate_c), None, f"{sym} gate")
         m["binance"] = safe(lambda: exchanges.binance(sym, STATE), None, f"{sym} binance")
+        m["hyperliquid"] = safe(lambda: exchanges.hyperliquid(sym, hl_ctx, STATE), None, f"{sym} hyperliquid")
         m["score"] = score(m)
         o = opts.get(sym) or {}
         m["levels"] = safe(lambda: levels.build(
