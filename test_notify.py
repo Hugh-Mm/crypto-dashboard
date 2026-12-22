@@ -91,6 +91,10 @@ class Mine(unittest.TestCase):
     def test_same_bar_is_stop(self):
         self.assertEqual(self.run_([(100, 111, 79, 100)])[0], ["止损"])
 
+    def test_super_totals(self):
+        self.assertEqual(N.super_totals({"super": {"rows": [{"sym": "BNB", "total": -5, "n": 15}, {"sym": "ADA", "total": 1, "n": 11}]}}), {"BNB": -5})
+        self.assertEqual(N.super_totals({}), {})
+
     def test_score_exit_once(self):
         self.assertEqual(self.run_([], total=0)[0], ["分数退出"])
         self.assertEqual(self.run_([], {"mine:pabc123:分数退出": T0}, total=1)[0], [])

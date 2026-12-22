@@ -1003,9 +1003,11 @@ renderWhales();
   draw();
 }
 
-// ---- 仓位计算器：开仓、退出条件同矩阵账户；每笔 1.5%、最多 5 仓是按手动小本金回测定的，和纸上账户不同 ----
+// ---- 仓位计算器：打分、开仓和退出条件同纸上“超级账户”（2026-12-22 由矩阵改来）；每笔 1.5%、最多 5 仓是按手动小本金回测定的，和纸上账户不同 ----
 {
-  const r = {entry: 4, min_items: 7, exit: 0, stop_atr: 2, tp1_r: 2, risk: 0.01, max_heat: 0.08, max_lev: 5, cool_h: 24, fee: 0.0005, slip: 0.0002, ...((D.paper || {}).rules || {}), risk: 0.015, max_pos: 5}, cost = r.fee + r.slip;
+  const r = {entry: 5, min_items: 12, exit: 0, stop_atr: 2, tp1_r: 2, risk: 0.01, max_heat: 0.08, max_lev: 5, cool_h: 24, fee: 0.0005, slip: 0.0002, ...((D.paper_super || {}).rules || {}), risk: 0.015, max_pos: 5}, cost = r.fee + r.slip;
+  const supRow = Object.fromEntries(((D.super || {}).rows || []).map(x => [x.sym, x])), sc = c => { const x = supRow[c.sym]; return x && num(x.total) ? x : {total: 0, n: 0}; };
+  const outBy = (c, d) => sc(c).n >= r.min_items && d * sc(c).total <= r.exit;      // 分数退出；数据不够 12 条时不判断
   const F = ['entry', 'qty', 'lev', 'mar'], el = k => $('cc-' + k);
   let saved = {}; try { saved = JSON.parse(store.get('cd-calc') || '{}') || {}; } catch (e) {}
   const rd = k => { const t = el(k).value.replace(/[,，\s$]/g, ''); return t === '' ? null : Number(t); };
@@ -1019,10 +1021,10 @@ renderWhales();
   const m2 = v => '$' + Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: 2, minimumFractionDigits: 2}), sm = v => (v >= 0 ? '+' : '−') + m2(v);
   let sym = coins.some(c => c.sym === saved.sym) ? saved.sym : 'BTC', dir = -1;
   const isCore = c => c.tier !== 'watch', C = () => coins.find(c => c.sym === sym), atrOf = c => c.atr1d_closed || (c.levels || {}).atr1d;
-  el('sym').innerHTML = coins.map(c => { const T = c.score.total; return `<option value="${esc(c.sym)}">${esc(c.sym)} ${sgn(T)}${!isCore(c) ? ' 候补' : Math.abs(T) >= r.entry && c.score.n >= r.min_items ? T > 0 ? ' 可多' : ' 可空' : ''}</option>`; }).join('');
+  el('sym').innerHTML = coins.map(c => { const T = sc(c).total; return `<option value="${esc(c.sym)}">${esc(c.sym)} ${sgn(T)}${!isCore(c) ? ' 候补' : Math.abs(T) >= r.entry && sc(c).n >= r.min_items ? T > 0 ? ' 可多' : ' 可空' : ''}</option>`; }).join('');
   const load = () => {
-    const c = C();                                                     // 选币就按净分给方向，实际成交的数字不带到下一个币
-    el('sym').value = sym; dir = c.score.total > 0 ? 1 : -1;
+    const c = C();                                                     // 选币就按超级分给方向，实际成交的数字不带到下一个币
+    el('sym').value = sym; dir = sc(c).total > 0 ? 1 : -1;
     F.forEach(k => { el(k).value = k === 'lev' ? saved.lev || '' : ''; });
     el('px').value = c.price; el('unit').textContent = sym;
     pxEdited = false;
@@ -1030,7 +1032,7 @@ renderWhales();
     calc(); livePx();
   };
   const planOf = (c, d, e, atr, ac) => {
-    const S = c.sym, T = c.score.total, sd = d > 0 ? '多' : '空', R1 = r.stop_atr * atr, stop = e - d * R1;
+    const S = c.sym, T = sc(c).total, sd = d > 0 ? '多' : '空', R1 = r.stop_atr * atr, stop = e - d * R1;
     // 按规则的数量：碰到止损亏权益的 r.risk；合计额度不够时减小，剩不到半笔就不开；总仓位不超过 5 倍
     const eq = ac && ac.eq > 0 && ac.wallet > 0 ? ac.eq : null, no = [], held = [...items.values()].find(p => p.sym === S && isOpen(p));
     let rule = null;
@@ -1046,19 +1048,19 @@ renderWhales();
     if (held) no.unshift(`你已经有 ${S} ${held.dir > 0 ? '多单' : '空单'}，规则不加仓`);
     const stopped = [...items.values()].flatMap(p => p.sym === S && p.dir === d ? p.exits.filter(x => x.why.includes('止损') && Date.now() - x.t < r.cool_h * 3600000).map(x => x.t) : []);
     if (stopped.length) no.unshift(`${S} 刚止损过，同方向要等到 ${hm(Math.max(...stopped) + r.cool_h * 3600000)}`);
-    if (c.score.n < r.min_items) no.unshift(`${S} 只拿到 ${c.score.n} 项评分`);
-    else if (d * T < r.entry) no.unshift(`${S} 净分 ${sgn(T)}，开${sd}要到 ${sgn(d * r.entry)}`);
+    if (sc(c).n < r.min_items) no.unshift(`${S} 只拿到 ${sc(c).n} 条评分`);
+    else if (d * T < r.entry) no.unshift(`${S} 超级分 ${sgn(T)}，开${sd}要到 ${sgn(d * r.entry)}`);
     if (!isCore(c)) no.unshift(`${S} 是候补币，只评分不开仓`);
     if (stop <= 0) no.unshift(`${r.stop_atr} 倍 ATR 已经超过现价，止损没有意义`);
     return {eq, no, held, rule, stop, tp: e + d * r.tp1_r * R1, R1};
   };
-  // ---- 推荐表：核心币里净分达到门槛的，按市值从大到小；候补币和差 1 分的只在下面列出名字 ----
+  // ---- 推荐表：核心币里超级分达到门槛的，按市值从大到小；候补币和差 1 分的只在下面列出名字 ----
   const rpx = {};
-  const recs = () => coins.filter(c => isCore(c) && c.score.n >= r.min_items && Math.abs(c.score.total) >= r.entry && num(atrOf(c)));
+  const recs = () => coins.filter(c => isCore(c) && sc(c).n >= r.min_items && Math.abs(sc(c).total) >= r.entry && num(atrOf(c)));
   const drawRec = () => {
-    const ac = acctOf(), list = recs(), names = a => a.map(c => `${esc(c.sym)} ${sgn(c.score.total)}`).join('，');
+    const ac = acctOf(), list = recs(), names = a => a.map(c => `${esc(c.sym)} ${sgn(sc(c).total)}`).join('，');
     const nOpen = [...items.values()].filter(isOpen).length, rows = list.map(c => {
-      const d = c.score.total > 0 ? 1 : -1, q = rpx[c.sym], e = q ? q.v : c.price, p = planOf(c, d, e, atrOf(c), ac);
+      const d = sc(c).total > 0 ? 1 : -1, q = rpx[c.sym], e = q ? q.v : c.price, p = planOf(c, d, e, atrOf(c), ac);
       return {c, d, e, live: !!q, ...p, st: p.held ? ['已持有' + (p.held.dir > 0 ? '多单' : '空单'), ''] : p.no.length ? ['现在不开', p.no.join('；')] : ['可以开', '']};
     });
     let room = r.max_pos - nOpen;
@@ -1066,10 +1068,10 @@ renderWhales();
     room = Math.max(0, room);
     const can = rows.filter(x => x.st[0] === '可以开').length;
     const why = !ac ? '填好本金后会显示数量。' : room ? '' : nOpen >= r.max_pos ? `已经有 ${nOpen} 仓，满了。` : `现有持仓全部止损会亏本金的 ${pct1(ac.heat)}，合计上限 ${pct1(r.max_heat)}，先减仓才能再开。`;
-    const tb = (d, name) => { const z = rows.filter(x => x.d === d); return `<h4>${name} <span class="lg" style="font-weight:400">${z.length ? z.length + ' 个' : ''}</span></h4>` + (z.length ? `<div class="scroll sm"><table><thead><tr><th>币种</th><th>净分</th><th class="l">状态</th><th>现价</th><th>建议数量</th><th>仓位价值</th><th>止损</th><th>${r.tp1_r}R 止盈</th><th>碰止损亏</th></tr></thead><tbody>${z.map(x => { const h = x.held, Q = x.rule && !h ? x.rule.q : null, sl = h ? h.stop : x.stop, tp = h ? h.half ? 0 : h.tp1 : x.tp; return `<tr data-rec="${esc(x.c.sym)}" class="${tint(d)}" tabindex="0" style="cursor:pointer"><td><b>${cs(x.c.sym)}</b></td><td class="net">${sgn(x.c.score.total)}</td><td class="l"><span class="pill ${x.st[0] === '可以开' ? 'p' : ''}" title="${esc(x.st[1])}">${x.st[0]}</span></td><td>${p5(x.e)}</td><td>${Q ? f6(Q) : '—'}</td><td>${Q ? m2(Q * x.e) : '—'}</td><td class="dn">${sl > 0 ? p5(sl) : '—'}</td><td class="up">${tp > 0 ? p5(tp) : '—'}</td><td>${Q ? m2(Q * x.R1 + (x.e + x.stop) * Q * cost) : '—'}</td></tr>`; }).join('')}</tbody></table></div>` : `<p class="lg">现在没有核心币净分达到 ${sgn(d * r.entry)}，不建议${d > 0 ? '做多' : '做空'}。</p>`); };
-    const near = coins.filter(c => isCore(c) && Math.abs(c.score.total) === r.entry - 1), wt = coins.filter(c => !isCore(c) && Math.abs(c.score.total) >= r.entry);
+    const tb = (d, name) => { const z = rows.filter(x => x.d === d); return `<h4>${name} <span class="lg" style="font-weight:400">${z.length ? z.length + ' 个' : ''}</span></h4>` + (z.length ? `<div class="scroll sm"><table><thead><tr><th>币种</th><th>超级分</th><th class="l">状态</th><th>现价</th><th>建议数量</th><th>仓位价值</th><th>止损</th><th>${r.tp1_r}R 止盈</th><th>碰止损亏</th></tr></thead><tbody>${z.map(x => { const h = x.held, Q = x.rule && !h ? x.rule.q : null, sl = h ? h.stop : x.stop, tp = h ? h.half ? 0 : h.tp1 : x.tp; return `<tr data-rec="${esc(x.c.sym)}" class="${tint(d)}" tabindex="0" style="cursor:pointer"><td><b>${cs(x.c.sym)}</b></td><td class="net">${sgn(sc(x.c).total)}</td><td class="l"><span class="pill ${x.st[0] === '可以开' ? 'p' : ''}" title="${esc(x.st[1])}">${x.st[0]}</span></td><td>${p5(x.e)}</td><td>${Q ? f6(Q) : '—'}</td><td>${Q ? m2(Q * x.e) : '—'}</td><td class="dn">${sl > 0 ? p5(sl) : '—'}</td><td class="up">${tp > 0 ? p5(tp) : '—'}</td><td>${Q ? m2(Q * x.R1 + (x.e + x.stop) * Q * cost) : '—'}</td></tr>`; }).join('')}</tbody></table></div>` : `<p class="lg">现在没有核心币超级分达到 ${sgn(d * r.entry)}，不建议${d > 0 ? '做多' : '做空'}。</p>`); };
+    const near = coins.filter(c => isCore(c) && Math.abs(sc(c).total) === r.entry - 1), wt = coins.filter(c => !isCore(c) && Math.abs(sc(c).total) >= r.entry);
     const live = rows.length && rows.every(x => x.live);
-    $('cc-rec').innerHTML = `<div class="ph"><h2>推荐做空和做多</h2><span class="hint">净分 ${hm(day0.getTime())} 更新，价格${live ? '实时' : '为当时价格'}</span></div>
+    $('cc-rec').innerHTML = `<div class="ph"><h2>推荐做空和做多</h2><span class="hint">超级分 ${hm(day0.getTime())} 更新，价格${live ? '实时' : '为当时价格'}</span></div>
       <p class="act ${ac && !room ? 'w' : ''}">${ac ? `<b>${room ? `还能再开 ${room} 仓` : '现在不能再开新仓'}</b>（已有 ${nOpen} / ${r.max_pos} 仓）。` : ''}${why}${room && can > room ? `达标的有 ${can} 个，从上往下选 ${room} 个。` : ''}点一行看详细价位。</p>
       ${tb(-1, '推荐做空')}${tb(1, '推荐做多')}
       <p class="lg" style="margin-top:12px">${near.length ? `差 1 分达标：${names(near)}。` : ''}${wt.length ? `候补币达标但规则不开仓：${names(wt)}。` : ''}</p>`;
@@ -1090,7 +1092,7 @@ renderWhales();
     [...F, 'px'].forEach(k => el(k).setAttribute('aria-invalid', String(bad.includes(k))));
     el('atr').textContent = num(atr) ? `${sym} 日线 ATR（14 天平均波幅）${p5(atr)}，占现价 ${(atr / c.price * 100).toFixed(1)}%。止损距离 = ${r.stop_atr} × ATR。` : `${sym} 本次没有 ATR 数据，算不出止损。`;
     last = null;
-    const ac = acctOf(), T = c.score.total, sd = dir > 0 ? '多' : '空';
+    const ac = acctOf(), T = sc(c).total, sd = dir > 0 ? '多' : '空';
     if (document.activeElement !== el('cap')) { el('cap').value = ac ? String(+ac.wallet.toFixed(2)) : ''; el('cap').removeAttribute('aria-invalid'); }
     const out = $('cc-out'), manual = !!(v.entry || v.qty), head = `<div class="ph"><h2>${manual ? '止盈止损价位' : '建议仓位和止盈止损'}</h2><span class="hint">每笔最多亏 ${pct1(r.risk)}，最多 ${r.max_pos} 仓</span></div>`;
     if (bad.length) { out.innerHTML = head + '<p class="lg">标红的格子要填大于 0 的数字。</p>'; return; }
@@ -1098,7 +1100,7 @@ renderWhales();
     const now = v.px || c.price, e = v.entry || now, R1 = r.stop_atr * atr, stop = e - dir * R1, tp = e + dir * r.tp1_r * R1, be = e * (1 + dir * 2 * cost), away = x => pc((x / now - 1) * 100);
     const {eq, no, held, rule} = planOf(c, dir, e, atr, ac);
     const q = v.qty || (rule ? rule.q : null);
-    const verdict = no.length ? `<p class="act w"><b>按规则现在不开${sd}。</b>${no.map(esc).join('；')}。${q ? '下面是条件都满足时的仓位，只作参考。' : ''}</p>` : `<p class="act"><b>按规则可以开${sd}。</b>${esc(sym)} 净分 ${sgn(T)}，达到 ${sgn(dir * r.entry)} 的门槛。${rule && rule.cut ? '合计风险额度不够一整笔，数量已经减小。' : ''}</p>`;
+    const verdict = no.length ? `<p class="act w"><b>按规则现在不开${sd}。</b>${no.map(esc).join('；')}。${q ? '下面是条件都满足时的仓位，只作参考。' : ''}</p>` : `<p class="act"><b>按规则可以开${sd}。</b>${esc(sym)} 超级分 ${sgn(T)}，达到 ${sgn(dir * r.entry)} 的门槛。${rule && rule.cut ? '合计风险额度不够一整笔，数量已经减小。' : ''}</p>`;
     const cell = (n, b, k, ...m) => `<div><em>${n}</em><b class="${k}">${b}</b>${m.filter(Boolean).map(x => `<small>${x}</small>`).join('')}</div>`;
     if (!q) {
       out.innerHTML = head + (manual ? '' : verdict) + `<p class="act">${ready ? '在左边填账户本金，这里会显示该开多少。' : '正在读取你保存的本金…'}</p><div class="pl3">
@@ -1114,14 +1116,14 @@ renderWhales();
     const {L, mmr, known: tier} = liqPx(dir, e, q, mar, c), early = L !== null && dir * (L - stop) >= 0;
     // 让爆仓价比止损再远 1% 开仓价所需的保证金
     const far = stop - dir * 0.01 * e, needMar = dir * (notional - far * q * (1 - dir * (mmr + r.fee)));
-    const exitNow = dir * T <= r.exit, hitStop = dir * (now - stop) <= 0, hitTp = dir * (now - tp) >= 0, hitLiq = L !== null && dir * (now - L) <= 0;
+    const exitNow = outBy(c, dir), hitStop = dir * (now - stop) <= 0, hitTp = dir * (now - tp) >= 0, hitLiq = L !== null && dir * (now - L) <= 0;
     const side = dir > 0 ? '多单' : '空单';
     const acts = [];
     if (stop <= 0 && manual) acts.push(['w', `${r.stop_atr} 倍 ATR 已经超过开仓价，这个止损价没有意义。`]);
     if (hitLiq) acts.push(['w', '按填的保证金，现价已经到了估算的爆仓价，请核对输入的数字。']);
     else if (hitStop) acts.push(['w', `现价已经越过止损价 ${p5(stop)}，按规则应该全部平仓。`]);
     else if (hitTp) acts.push(['', `现价已经到 2R，按规则应该先平一半（${+(q / 2).toPrecision(6)} ${sym}），止损移到保本价 ${p5(be)}。`.replace('2R', r.tp1_r + 'R')]);
-    if (exitNow && manual) acts.push(['w', `${sym} 现在净分 ${sgn(T)}，已经满足${side}的分数退出条件，按规则应该全部平仓。`]);
+    if (exitNow && manual) acts.push(['w', `${sym} 现在超级分 ${sgn(T)}，已经满足${side}的分数退出条件，按规则应该全部平仓。`]);
     if (early && !hitLiq) acts.push(['w', `会先爆仓：估算爆仓价 ${p5(L)} 比止损价 ${p5(stop)} 先碰到，止损起不到作用。${needMar > mar ? `保证金加到约 ${m2(needMar)}，或按比例减小仓位，止损才会先触发。` : ''}`]);
     if (v.lev && v.mar && Math.abs(v.mar / need - 1) > 0.05) acts.push(['', `按 ${v.lev} 倍杠杆，这个仓位的保证金是 ${m2(need)}，你填的是 ${m2(v.mar)}，相当于实际 ${lev.toFixed(1)} 倍。爆仓价按你填的保证金计算。`]);
     if (manual && eq && v.qty && R1 * q > r.risk * eq * 1.05) acts.push(['w', `这个数量碰到止损会亏权益的 ${pct1(R1 * q / eq)}，规则是每笔 ${pct1(r.risk)}，约 ${q3(r.risk * eq / R1)} ${sym}。`]);
@@ -1137,7 +1139,7 @@ renderWhales();
       </div>
       ${notional < 100 && !v.qty ? '<p class="lg" style="margin-top:10px">这笔金额很小。如果低于交易所的最小下单量，按规则就不开，不要为了能下单把数量放大。</p>' : ''}
       ${held && !manual ? '' : `<div class="bts"><button type="button" class="bt m" id="cc-save">${manual ? '加入我的持仓' : '已按这个开仓，加入我的持仓'}</button></div>`}
-      <h4>分数退出</h4><p style="font-size:14px">${side}在净分回到 ${r.exit} 或${dir > 0 ? '以下' : '以上'}时全部平仓，不管有没有到止盈。${esc(sym)} 现在净分 <b class="v ${vcls(T)}">${sgn(T)}</b>${exitNow ? manual ? '，已满足' : '，方向相反，不适合开' : `，还差 ${Math.abs(T - r.exit)} 分`}。</p>
+      <h4>分数退出</h4><p style="font-size:14px">${side}在超级分回到 ${r.exit} 或${dir > 0 ? '以下' : '以上'}时全部平仓，不管有没有到止盈。${esc(sym)} 现在超级分 <b class="v ${vcls(T)}">${sgn(T)}</b>${exitNow ? manual ? '，已满足' : '，方向相反，不适合开' : `，还差 ${Math.abs(T - r.exit)} 分`}。</p>
       ${manual ? `<h4>仓位情况</h4><div class="kv">
         <div><em>仓位价值</em><span>${m2(notional)}</span></div><div><em>实际杠杆</em><span>${lev.toFixed(1)} 倍</span></div>
         <div><em>保证金</em><span>${m2(mar)}${v.mar ? '' : '（按杠杆计算）'}</span></div><div><em>1R（止损距离）</em><span>${p5(R1)}（${(R1 / e * 100).toFixed(1)}%）</span></div>
@@ -1338,13 +1340,13 @@ renderWhales();
   let armed = null;
   const card = p => {
     const c = coins.find(x => x.sym === p.sym), q = px[p.sym] || (c ? {v: c.price, at: day0.getTime(), live: false} : null), now = q ? q.v : p.entry, g = pnlOf(p, now);
-    const mar = p.mar * p.qty / p.qty0, lq = liqPx(p.dir, p.entry, p.qty0, p.mar, c), T = c ? c.score.total : null, w = [];
-    if (T !== null && p.dir * T <= r.exit) w.push(`净分已经是 ${sgn(T)}，满足分数退出条件，按规则应该全部平仓。平掉后请点“已平仓”。`);
+    const mar = p.mar * p.qty / p.qty0, lq = liqPx(p.dir, p.entry, p.qty0, p.mar, c), T = c && sc(c).n >= r.min_items ? sc(c).total : null, w = [];
+    if (T !== null && p.dir * T <= r.exit) w.push(`超级分已经是 ${sgn(T)}，满足分数退出条件，按规则应该全部平仓。平掉后请点“已平仓”。`);
     if (lq.L !== null && p.dir * (lq.L - p.stop) >= 0) w.push(`估算爆仓价 ${p5(lq.L)} 会比止损 ${p5(p.stop)} 先碰到。`);
     if (!p.auto && p.dir * (now - p.stop) <= 0) w.push(`现价已经越过止损 ${p5(p.stop)}。`);
     if (!p.auto && !p.half && p.dir * (now - p.tp1) >= 0) w.push(`现价已经到 ${r.tp1_r}R，按规则应该平一半。`);
     if (p.gap) w.push(`${hm(p.gap[0])} 到 ${hm(p.gap[1])} 的行情没查到，这段时间有没有碰到止盈止损请自己核对。`);
-    if (!c) w.push('这个币已经不在 15 币名单里，没有净分。');
+    if (!c) w.push('这个币已经不在 15 币名单里，没有超级分。');
     const away = x => pc((x / now - 1) * 100), f = form && form.id === p.id ? form : null;
     return `<div class="acc" data-id="${esc(p.id)}"><div class="dh"><span><b class="sym">${cs(p.sym)}</b> ${dirTag(p.dir)}${p.half ? '<span class="tag o">已平一半</span>' : p.exits.length ? '<span class="tag o">已部分平仓</span>' : ''}</span><span class="${cls(g.net)}"><b>${sm(g.net)}</b>（${rr(g.R)}）</span></div>
       ${w.map(x => `<p class="act w">${esc(x)}</p>`).join('')}
@@ -1353,7 +1355,7 @@ renderWhales();
         <div><em>${p.half ? '保本止损' : '止损'}</em><span>${p5(p.stop)}（离现价 ${away(p.stop)}）</span></div><div><em>${r.tp1_r}R 平一半</em><span>${p.half ? '已完成' : p.tp1 > 0 ? `${p5(p.tp1)}（离现价 ${away(p.tp1)}）` : '到不了'}</span></div>
         <div><em>持仓数量</em><span>${f6(p.qty)}${p.qty < p.qty0 ? ' / 原 ' + f6(p.qty0) : ''}</span></div><div><em>仓位价值</em><span>${m2(p.qty * now)}</span></div>
         <div><em>保证金 / 杠杆</em><span>${m2(mar)} / ${(p.entry * p.qty0 / p.mar).toFixed(1)} 倍</span></div><div><em>估算爆仓价</em><span>${lq.L === null ? '不会爆仓' : p5(lq.L)}</span></div>
-        <div><em>已实现盈亏</em><span class="${p.exits.length ? cls(g.real) : ''}">${p.exits.length ? sm(g.real) : '—'}</span></div><div><em>净分</em><span>${T === null ? '—' : sgn(T)}</span></div>
+        <div><em>已实现盈亏</em><span class="${p.exits.length ? cls(g.real) : ''}">${p.exits.length ? sm(g.real) : '—'}</span></div><div><em>超级分</em><span>${T === null ? '—' : sgn(T)}</span></div>
         <div><em>加入时间</em><span>${hm(p.opened)}</span></div><div><em>自动平仓</em><span>${p.auto ? '开' : '关'}</span></div>
       </div>
       ${f ? `<div class="cf3"><label>平仓价<input data-f="px" id="hp-fpx" inputmode="decimal" value="${esc(f.px)}"></label><label>平仓数量（${esc(p.sym)}）<input data-f="qty" id="hp-fq" inputmode="decimal" value="${esc(f.qty)}"></label>
@@ -1418,7 +1420,7 @@ renderWhales();
     if (!op.length) { $('ov-mine').innerHTML = `<p class="lg">${ready ? '还没有保存的持仓。到“仓位计算器”选好币种，开仓后点“加入我的持仓”。' : esc(where)}</p>`; return; }
     const rows = op.map(p => { const q = at(p), now = q ? q.v : null; if (now === null) return {p, net: null, d: Infinity, t: '没有行情'};
       const c = coins.find(x => x.sym === p.sym), k = [[p.half ? '保本止损' : '止损', p.stop], ...(p.half || !(p.tp1 > 0) ? [] : [[r.tp1_r + 'R 止盈', p.tp1]])].map(([n, v]) => [n, Math.abs(v / now - 1) * 100]).sort((a, b) => a[1] - b[1])[0];
-      return {p, net: pnlOf(p, now).net, d: k[1], t: `离${k[0]} ${k[1].toFixed(1)}%`, x: c && p.dir * c.score.total <= r.exit}; }).sort((a, b) => a.d - b.d);
+      return {p, net: pnlOf(p, now).net, d: k[1], t: `离${k[0]} ${k[1].toFixed(1)}%`, x: c && outBy(c, p.dir)}; }).sort((a, b) => a.d - b.d);
     const sum = rows.reduce((a, x) => a + (x.net || 0), 0);
     $('ov-mine').innerHTML = `<div class="dh"><span class="big ${cls(sum)}">${sm(sum)}</span><span class="lg">${op.length} 笔，合计盈亏</span></div>
       ${(a => a ? `<p style="font-size:14px;margin-top:6px">账户权益 <b>${m2(a.eq)}</b>，比本金 <span class="${cls(a.eq - acctRec.bal)}">${a.eq >= acctRec.bal ? '+' : '−'}${pct1(a.eq / acctRec.bal - 1)}</span>；全部止损会亏本金的 <span class="${a.heat > r.max_heat * 1.0001 ? 'dn' : ''}">${pct1(a.heat)}</span></p>` : '')(acctOf())}

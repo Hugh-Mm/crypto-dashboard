@@ -103,8 +103,14 @@ def parse_mine(text):
         return None
 
 
+def super_totals(d):
+    """超级评分；有数据的条数不够超级账户的要求时不判断。"""
+    least = next(a[4] for a in paper.ACCOUNTS if a[0] == "paper_super")
+    return {x["sym"]: x["total"] for x in (d.get("super") or {}).get("rows", []) if x["n"] >= least}
+
+
 def mine_events(items, sent, totals, get_bars, now_ms):
-    """items：parse_mine 的结果；sent：{编号: 发出时间毫秒}；totals：{币: 矩阵净分}。只往回看 24 小时，每 10 分钟查一次足够衔接。"""
+    """items：parse_mine 的结果；sent：{编号: 发出时间毫秒}；totals：{币: 超级评分}，和网页计算器用同一个分。只往回看 24 小时，每 10 分钟查一次足够衔接。"""
     out, cache = [], {}
     for p in items:
         key = lambda act: f"mine:{p['id']}:{act}"
@@ -138,7 +144,7 @@ def mine_events(items, sent, totals, get_bars, now_ms):
                 half = True
         t = totals.get(p["sym"])
         if not closed and t is not None and d * t <= paper.EXIT:
-            out.append((key("分数退出"), f"{name}的净分已到 {t:+d}，满足分数退出条件，按规则全部平仓"))
+            out.append((key("分数退出"), f"{name}的超级分已到 {t:+d}，满足分数退出条件，按规则全部平仓"))
     return [e for e in out if e[0] not in sent]
 
 
@@ -188,7 +194,7 @@ def main():
         ev.insert(0, (f"sync:{syncs[0]['number']}", "同步失败：持仓内容读不出来，请在网页上重新点一次同步" if mine is None else f"已同步你的 {len(mine)} 笔持仓：{what}，开始提醒" if mine else "已停止提醒你的持仓"))
     if mine:
         with open(os.path.join(root, "data", "latest.json")) as f:
-            totals = {c["sym"]: c["score"]["total"] for c in json.load(f)["coins"] if c["score"]["n"] >= paper.MIN_ITEMS}
+            totals = super_totals(json.load(f))
         ev += mine_events(mine, sent, totals, bars, int(time.time() * 1000))
     new = [e for e in ev if e[0] not in sent]
     if new:
