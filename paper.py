@@ -22,7 +22,7 @@ ENTRY = 4                # |总分| ≥ 4 开仓
 EXIT = 0                 # 多单 ≤ 0、空单 ≥ 0 平仓
 STOP_ATR = 2.0           # 止损距离 = 2 × 日线 ATR(14)，只用已收盘的日线
 TP1_R, TP1_FRAC = 2.0, 0.5   # 盈利到 2R 平一半，止损移到保本
-RISK, MAX_HEAT = 0.01, 0.06  # 单笔 / 合计到止损的亏损占权益比例
+RISK, MAX_HEAT = 0.01, 0.08  # 单笔 / 合计到止损的亏损占权益比例
 MIN_RISK = 0.005         # 剩余风险额度不足权益 0.5% 时不再开仓
 COOL_H = 24              # 止损后同币同方向的冷却时间
 FEE, SLIP = 0.0005, 0.0002   # 每边手续费（OKX 普通用户吃单）与滑点
@@ -317,7 +317,7 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
         dist = STOP_ATR * c["atr"]
         risk = min(RISK * eq, MAX_HEAT * eq - heat(st))
         if risk < MIN_RISK * eq:
-            row["state"] = "合计风险已到 6% 上限，不开仓"
+            row["state"] = f"合计风险已到 {MAX_HEAT:.0%} 上限，不开仓"
             continue
         if dist >= px:
             row["state"] = "波动过大，止损距离超过价格，不开仓"

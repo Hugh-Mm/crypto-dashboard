@@ -113,8 +113,9 @@ class T(unittest.TestCase):
     def test_heat_cap(self):
         cs = [coin(f"C{i}") for i in range(10)]
         st, v = step(None, cs, T0)
-        self.assertEqual(len(v["positions"]), 6)
-        self.assertLessEqual(v["heat_pct"], 6.0001 * 1.001)
+        self.assertEqual(len(v["positions"]), 8)
+        self.assertLessEqual(v["heat_pct"], 8.0001 * 1.001)
+        self.assertIn("8% 上限", v["signals"][9]["state"])
         self.audit(st, v)
 
     def test_leverage_cap(self):
