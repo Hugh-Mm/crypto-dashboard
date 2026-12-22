@@ -328,6 +328,8 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   </section>
 
   <section id="v-paper" hidden>
+    <div class="seg" id="pp-seg" role="group" aria-label="账户"><button type="button" data-p="paper">矩阵账户</button><button type="button" data-p="paper_combo">组合账户</button></div>
+    <p class="lg" id="pp-lede" style="margin:10px 0"></p>
     <div id="pp-warn"></div>
     <div class="kpis wk" id="pp-kpi" style="margin-top:0"></div>
     <div class="panel" style="margin-top:16px"><div class="ph"><h2>当前持仓</h2><span class="hint">模拟盘，不下真实订单 · 成交价取 OKX 永续</span></div><div id="pp-pos"></div></div>
@@ -526,6 +528,7 @@ $('kpis').innerHTML = kpis.map(k => `<div class="kpi"><span>${esc(k[0])}</span><
     const near = P.positions.flatMap(p => [{p, k: p.tp1_done ? '保本止损' : '止损', d: Math.abs(p.stop / p.last - 1) * 100}, ...(p.tp1_done ? [] : [{p, k: '2R 止盈', d: Math.abs(p.tp1 / p.last - 1) * 100}])]).sort((a, b) => a.d - b.d)[0];
     $('ov-paper').innerHTML = `<div class="dh"><span class="big">$${P.equity.toLocaleString('en-US', {maximumFractionDigits: 0})}</span><span class="${cls(P.pnl)}"><b>${d2(P.pnl)}</b>（${pc(P.pnl_pct, 2)}）</span></div>
       <p class="lg">${P.positions.length} 笔持仓${P.n_closed ? `，已平仓 ${P.n_closed} 笔、${P.wins} 笔盈利` : '，还没有平仓记录'}${near ? `。最近的触发价：${esc(near.p.sym)} ${near.k}，还差 ${near.d.toFixed(1)}%` : ''}</p>
+      ${D.paper_combo ? `<p class="lg">以上是矩阵账户。组合账户 <b class="${cls(D.paper_combo.pnl)}">${d2(D.paper_combo.pnl)}</b>（${pc(D.paper_combo.pnl_pct, 2)}），${D.paper_combo.positions.length} 笔持仓${D.paper_combo.positions.length ? '：' + D.paper_combo.positions.map(p => esc(p.sym) + (p.dir > 0 ? ' 多' : ' 空')).join('，') : ''}</p>` : ''}
       <div class="pt">${P.positions.map(p => `<div><span><b>${esc(p.sym)}</b> <span class="${p.dir > 0 ? 'up' : 'dn'}">${p.dir > 0 ? '做多' : '做空'}</span>${p.tp1_done ? '（已平一半）' : ''}</span><span class="${cls(p.net)}">${d2(p.net)}</span></div>`).join('')}</div>`;
   }
 }
@@ -609,12 +612,12 @@ const renderDetail = () => {
   else {
     const mt = t => { const w = Math.min(Math.abs(t), 15) / 15 * 50; return `<span class="meter"><i style="left:${t >= 0 ? 50 : 50 - w}%;width:${w}%;background:${t >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span>`; };
     const vc = r => r.dir > 0 ? 'b' : r.dir < 0 ? 's' : '';
-    $('sptable').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th class="l">超级分</th><th class="c">多 / 空</th><th class="l">结论</th>${X.groups.map(g => `<th class="c">${esc(g.name)}</th>`).join('')}<th>矩阵总分</th><th class="l">附加参考</th></tr></thead><tbody>${X.rows.map(r => `<tr data-sp="${esc(r.sym)}" tabindex="0" style="cursor:pointer"><td><span class="sym">${esc(r.sym)}</span>${r.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</td><td>${price(r.price)}</td><td class="l"><span class="tot">${mt(r.total)}<b class="v ${vc(r)}">${sgn(r.total)}</b></span></td><td style="text-align:center"><b class="up" style="font-weight:600">${r.bull}</b> / <b class="dn" style="font-weight:600">${r.bear}</b></td><td class="l"><span class="pill ${chipCls(r.dir)}">${esc(r.verdict)}</span>${r.split ? `<small class="lc">趋势${r.lean > 0 ? '偏多' : r.lean < 0 ? '偏空' : '不明'}</small>` : ''}</td>${X.groups.map(g => { const v = r.groups[g.key]; return `<td class="c"><span class="${chipCls(v)}">${sgn(v)}</span></td>`; }).join('')}<td>${sgn(r.matrix)}</td><td class="l">${Object.entries(r.extra).map(([k, v]) => `${esc(k)} ${sgn(v)}`).join('，') || '—'}</td></tr>`).join('')}</tbody>`;
-    $('sp-note').textContent = `从强到弱排列。每组 3 条，每条 +1 / 0 / −1，直接相加。±${X.lean} 以上偏多或偏空，±${X.strong} 以上为强信号；多空两边都有 3 分以上、合计又没到 ±${X.lean} 时标为“分歧”，这时看趋势和均线偏哪边。期权和机构持仓只有 BTC、ETH 有，不计分。这一页只展示，不影响评分矩阵和纸上交易。`;
+    $('sptable').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th class="l">超级分</th><th class="c">多 / 空</th><th class="l">结论</th>${X.groups.map(g => `<th class="c">${esc(g.name)}</th>`).join('')}<th>矩阵总分</th><th>关键组合</th><th class="l">附加参考</th></tr></thead><tbody>${X.rows.map(r => `<tr data-sp="${esc(r.sym)}" tabindex="0" style="cursor:pointer"><td><span class="sym">${esc(r.sym)}</span>${r.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</td><td>${price(r.price)}</td><td class="l"><span class="tot">${mt(r.total)}<b class="v ${vc(r)}">${sgn(r.total)}</b></span></td><td style="text-align:center"><b class="up" style="font-weight:600">${r.bull}</b> / <b class="dn" style="font-weight:600">${r.bear}</b></td><td class="l"><span class="pill ${chipCls(r.dir)}">${esc(r.verdict)}</span>${r.split ? `<small class="lc">趋势${r.lean > 0 ? '偏多' : r.lean < 0 ? '偏空' : '不明'}</small>` : ''}</td>${X.groups.map(g => { const v = r.groups[g.key]; return `<td class="c"><span class="${chipCls(v)}">${sgn(v)}</span></td>`; }).join('')}<td>${sgn(r.matrix)}</td><td>${num(r.combo) ? `<b class="v ${r.combo >= X.combo_entry ? 'b' : r.combo <= -X.combo_entry ? 's' : ''}">${sgn(r.combo)}</b>` : '—'}</td><td class="l">${Object.entries(r.extra).map(([k, v]) => `${esc(k)} ${sgn(v)}`).join('，') || '—'}</td></tr>`).join('')}</tbody>`;
+    $('sp-note').textContent = `从强到弱排列。每组 3 条，每条 +1 / 0 / −1，直接相加。±${X.lean} 以上偏多或偏空，±${X.strong} 以上为强信号；多空两边都有 3 分以上、合计又没到 ±${X.lean} 时标为“分歧”，这时看趋势和均线偏哪边。关键组合是均线、持仓量、资金费率、散户多空比 4 项合计，±${X.combo_entry} 有信号，是历史检验里最稳的搭配。期权和机构持仓只有 BTC、ETH 有，不计分。这一页只展示，不影响评分矩阵和纸上交易。`;
     const det = () => {
       const r = X.rows.find(x => x.sym === cur) || X.rows[0]; cur = r.sym;
       $('spdetail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${esc(r.sym)}</span><span class="nm">15 条明细</span></div><span class="big ${cls(r.dir)}">${esc(r.verdict)} ${sgn(r.total)}</span></div>${r.n < 15 ? `<p class="lg">有 ${15 - r.n} 条没有数据，按 0 计。</p>` : ''}` +
-        X.groups.map(g => `<div class="gr"><span>${esc(g.name)}</span><span class="${cls(r.groups[g.key])}">${sgn(r.groups[g.key])}</span></div><ul class="why cw">${g.items.map(i => `<li><span class="ck ${chipCls(r.items[i.key])}">${chipTxt(r.items[i.key])}</span><b>${esc(i.name)}</b><span>${esc(r.why[i.key] || '无数据')}${{key: '<span class="tag o">关键</span>', weak: '<span class="tag">历史上没用</span>', none: '<span class="tag">未检验</span>'}[i.proof] || ''}</span></li>`).join('')}</ul>`).join('');
+        X.groups.map(g => `<div class="gr"><span>${esc(g.name)}</span><span class="${cls(r.groups[g.key])}">${sgn(r.groups[g.key])}</span></div><ul class="why cw">${g.items.map(i => `<li><span class="ck ${chipCls(r.items[i.key])}">${chipTxt(r.items[i.key])}</span><b>${esc(i.name)}</b><span>${esc(r.why[i.key] || '无数据')}${{key: '<span class="tag o">关键</span>', pair: '<span class="tag">搭配均线有用</span>', weak: '<span class="tag">历史上没用</span>', none: '<span class="tag">未检验</span>'}[i.proof] || ''}</span></li>`).join('')}</ul>`).join('');
       document.querySelectorAll('#sptable tr[data-sp]').forEach(t => t.classList.toggle('sel', t.dataset.sp === cur));
     };
     const pk = e => { if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return; const t = e.target.closest('tr[data-sp]'); if (!t) return; e.preventDefault(); cur = t.dataset.sp; det(); const y = $('spdetail').getBoundingClientRect().top; if (y > innerHeight - 160 || y < 0) $('spdetail').scrollIntoView({block: 'start'}); };
@@ -624,11 +627,11 @@ const renderDetail = () => {
     const E = Object.entries(X.eval).filter(([, e]) => e.n);
     $('sp-live').innerHTML = E.length ? E.map(([h, e]) => `<h4>之后 ${h} 天（${e.n} 个样本，平均涨跌 ${pc(e.avg)}）</h4><table class="ct"><thead><tr><th></th><th>方向对的比例</th><th>偏多后</th><th>偏空后</th><th>相关</th></tr></thead><tbody>${[['超级分', e.super], ['矩阵总分', e.matrix]].map(([n, z]) => `<tr><td>${n}</td><td>${num(z.hit) ? z.hit.toFixed(0) + '%' : '—'}</td><td>${pc(z.bull_avg)}<small class="lc">${z.bull_n} 次</small></td><td>${pc(z.bear_avg)}<small class="lc">${z.bear_n} 次</small></td><td>${c3(z.corr)}</td></tr>`).join('')}</tbody></table>`).join('') + '<p class="lg" style="margin-top:8px">样本互相重叠，要积累约 4 周才有参考价值。</p>'
       : `<p style="font-size:14px">已记录 ${X.runs} 次更新（${days.toFixed(1)} 天）。满 3 天后开始和矩阵总分对比，看谁对之后 3 天、7 天的涨跌判断更准。</p>`;
-    const BT = [['均线', '关键', 196, 67, 129, 1.20], ['RSI（50 分界）', '关键', 193, 85, 107, 1.20], ['价格与 EMA50', '关键', 174, 67, 107, 1.06], ['散户多空比（反向）', '关键', 107, 33, 74, 1.38], ['强度', '有帮助', 96, 62, 33, 0.80], ['周线突破', '有帮助', 79, 20, 59, 0.77], ['锚定均价', '有帮助', 72, 29, 42, 0.59], ['多空成本', '有帮助', 59, 42, 16, 0.44], ['价位突破', '有帮助', 53, 69, -16, 0.47], ['持仓量', '有帮助', 39, 31, 8, 0.69], ['现货 CVD', '不稳定', 31, -42, 73, 0.29], ['资金费率', '没用', -10, -39, 29, -0.17], ['空间', '没用', -78, -52, -26, -1.12]];
+    const BT = [['均线', '关键', 196, 67, 129, 1.20], ['RSI（50 分界）', '关键', 193, 85, 107, 1.20], ['价格与 EMA50', '关键', 174, 67, 107, 1.06], ['散户多空比（反向）', '关键', 107, 33, 74, 1.38], ['强度', '有帮助', 96, 62, 33, 0.80], ['周线突破', '有帮助', 79, 20, 59, 0.77], ['锚定均价', '有帮助', 72, 29, 42, 0.59], ['多空成本', '有帮助', 59, 42, 16, 0.44], ['价位突破', '有帮助', 53, 69, -16, 0.47], ['持仓量', '有帮助', 39, 31, 8, 0.69], ['现货 CVD', '不稳定', 31, -42, 73, 0.29], ['资金费率', '搭配用', -10, -39, 29, -0.17], ['空间', '没用', -78, -52, -26, -1.12]];
     const g0 = v => `<td class="${cls(v)}">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}%</td>`;
     $('sp-bt').innerHTML = `<p style="font-size:14px">2023 年 10 月到 2026 年 12 月，9 个币。每条标准单独使用，每天按它的方向持有一天，涨跌直接相加，已扣手续费。</p>
       <div class="scroll sm"><table style="margin-top:8px"><thead><tr><th>标准</th><th class="l">结论</th><th>累计</th><th>前段</th><th>后段</th><th title="收益和波动的比值，越高越稳">夏普</th></tr></thead><tbody>${BT.map(x => `<tr><td>${x[0]}</td><td class="l"><span class="tag ${x[1] === '关键' ? 'o' : ''}" style="margin:0">${x[1]}</span></td>${g0(x[2])}${g0(x[3])}${g0(x[4])}<td>${x[5].toFixed(2)}</td></tr>`).join('')}<tr><td>一直持有</td><td></td>${g0(159)}${g0(154)}${g0(6)}<td>0.78</td></tr></tbody></table></div>
-      <ul class="notes"><li>均线、EMA50、RSI 说的基本是同一件事（趋势），散户多空比和它们几乎不相关，所以真正独立的有效信息是两类：<b>跟趋势、和散户反着做</b>。</li><li>评分矩阵（可还原的 8 条，±4 开仓）夏普 1.79，超级评分（可还原的 13 条）只有 1.07：标准多了反而稀释了关键信号。</li><li>前段到 2025 年 4 月，后段从 2025 年 5 月开始。</li><li>币是按今天的名单选的，结果会偏好看；没算资金费。链上大户没有历史数据；宏观只测了几个分项，都没有明显作用。</li></ul>`;
+      <ul class="notes"><li>均线、EMA50、RSI 说的基本是同一件事（趋势），散户多空比和它们几乎不相关，所以真正独立的有效信息是两类：<b>跟趋势、和散户反着做</b>。</li><li>评分矩阵（可还原的 8 条，±4 开仓）夏普 1.79，超级评分（可还原的 13 条）只有 1.07：标准多了反而稀释了关键信号。</li><li><b>最稳的搭配是均线 + 持仓量 + 资金费率 + 散户多空比，合计 ±2</b>：夏普 2.2～2.4。均线方向和后三项一致时，每个币平均每天赚 0.56%；不一致时亏 0.06%。资金费率单独用没有效果，用来过滤拥挤才有用。</li><li>前段到 2025 年 4 月，后段从 2025 年 5 月开始。</li><li>币是按今天的名单选的，结果会偏好看；这些组合是从一万多种里挑出来的，也有运气成分，所以另开了一个纸上账户实测。多空比只检验过币安的数据。链上大户没有历史数据；宏观只测了几个分项，都没有明显作用。</li></ul>`;
   }
 }
 
@@ -803,12 +806,18 @@ renderWhales();
 
 // ---- 纸上交易 ----
 {
-  const P = D.paper, m2 = v => !num(v) ? '—' : '$' + Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2, minimumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2});
+  const m2 = v => !num(v) ? '—' : '$' + Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2, minimumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2});
   const sm = v => !num(v) ? '—' : (v >= 0 ? '+' : '−') + m2(v), rr = v => !num(v) ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + 'R';
   const px = v => !num(v) ? '—' : v >= 1000 ? Math.round(v).toLocaleString('en-US') : v >= 1 ? v.toFixed(2) : v.toPrecision(4);
   const bj = t => { const d = new Date(t.replace(' ', 'T') + ':00Z').getTime() + 8 * 3600000, x = new Date(d).toISOString(); return x.slice(5, 10) + ' ' + x.slice(11, 16); };
   const sd = d => `<b class="${d > 0 ? 'up' : 'dn'}" style="font-weight:600">${d > 0 ? '做多' : '做空'}</b>`;
-  if (!P) $('pp-kpi').innerHTML = '<p>本次更新没有算出纸上交易结果，账户状态保持不变，下次会补查。</p>';
+  let acct = store.get('cd-paper') === 'paper_combo' ? 'paper_combo' : 'paper';
+  const draw = () => {
+  const P = D[acct], cb = acct === 'paper_combo', A = D.paper, B = D.paper_combo;
+  document.querySelectorAll('#pp-seg button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.p === acct)));
+  $('pp-lede').innerHTML = (cb ? '只看 4 项：均线、持仓量、资金费率、散户多空比，合计 ±2 开仓。均线定方向，另外三项看有没有拥挤。' : '看评分矩阵 9 项总分，±4 开仓。') + '两个账户其他规则完全一样，用来比较哪套信号更赚钱。' + (A && B ? `现在矩阵账户 <span class="${cls(A.pnl)}">${pc(A.pnl_pct, 2)}</span>，组合账户 <span class="${cls(B.pnl)}">${pc(B.pnl_pct, 2)}</span>。` : '');
+  fixedCharts.splice(0, fixedCharts.length, ...fixedCharts.filter(x => x[0] !== 'ch-paper'));
+  if (!P) { ['pp-warn', 'pp-pos', 'pp-closed', 'pp-sig', 'pp-log', 'pp-rules', 'ch-paper'].forEach(x => { $(x).innerHTML = ''; }); $('pp-kpi').innerHTML = '<p>这个账户本次没有结果，状态保持不变，下次会补查。</p>'; }
   else {
     const r = P.rules, empty = t => `<p class="lg">${t}</p>`;
     $('pp-warn').innerHTML = P.warn.length ? `<div class="panel" style="margin-bottom:16px;border-color:var(--org)"><b>本次有数据没取到：</b>${esc(P.warn.join('；'))}</div>` : '';
@@ -841,7 +850,7 @@ renderWhales();
     $('pp-log').innerHTML = P.log.map(l => `<li><span class="lg">${bj(l.t)}</span> <b>${esc(l.sym)} ${esc(l.act)}</b> ${px(l.price)}${num(l.pnl) ? ` <span class="${cls(l.pnl)}">${sm(l.pnl)}</span>` : ''}<small class="lc">${esc(l.note)}</small></li>`).join('') || '<li class="lg">还没有操作。</li>';
     $('pp-rules').innerHTML = [
       `起始资金 ${m2(P.start_equity)}，全仓模式，只做核心 10 币，每个币同时最多一笔。`,
-      `开仓：总分 ≤ −${r.entry} 开空，≥ +${r.entry} 开多，每次更新（8 小时）检查一次。分数绝对值大的优先，同分按市值。`,
+      `开仓：${cb ? '4 项合计' : '总分'} ≤ −${r.entry} 开空，≥ +${r.entry} 开多，每次更新（8 小时）检查一次。分数绝对值大的优先，同分按市值。`,
       `止损：开仓价 ± ${r.stop_atr} 倍日线 ATR（14 天平均波幅），这段距离叫 1R。止损只往有利方向移。`,
       `止盈：盈利到 ${r.tp1_r}R 先平一半，止损移到保本价；剩下的等分数退出。`,
       `分数退出：空单总分回到 0 或以上、多单回到 0 或以下时全部平仓。`,
@@ -849,9 +858,13 @@ renderWhales();
       `止损后，同一个币同方向 ${r.cool_h} 小时内不再开仓。`,
       `两次更新之间用 OKX 5 分钟 K 线补查止损止盈；同一根 K 线两边都碰到时按止损算，开盘已越过止损时按开盘价成交。`,
       `成本：每边手续费 ${(r.fee * 100).toFixed(2)}% + 滑点 ${(r.slip * 100).toFixed(2)}%，资金费按 OKX 实际结算费率计。`,
-      `9 项评分拿到的少于 7 项时，不开仓也不按分数平仓。`,
+      cb ? `4 项里有一项没数据，就不开仓也不按分数平仓。` : `9 项评分拿到的少于 7 项时，不开仓也不按分数平仓。`,
       `模拟结果不代表实盘表现，不构成投资建议。`].map(x => `<li>${x}</li>`).join('');
   }
+  drawCharts();
+  };
+  $('pp-seg').addEventListener('click', e => { const x = e.target.closest('button'); if (!x) return; acct = x.dataset.p; store.set('cd-paper', acct); draw(); });
+  draw();
 }
 
 // ---- 仓位计算器：用纸上交易的退出规则 ----

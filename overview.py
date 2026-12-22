@@ -115,12 +115,14 @@ def changes(prev, d, now_boards):
         y = (ma.get("commodities") or {}).get(k)
         if x and y and x["dir"] != y["dir"]:
             add("market", x["dir"] - y["dir"], f"{x['name']}：{y['verdict']} → {x['verdict']}")
-    pa, pb = prev.get("paper"), d.get("paper")
-    if pb:
+    for key, acct in (("paper", "矩阵账户"), ("paper_combo", "组合账户")):
+        pa, pb = prev.get(key), d.get(key)
+        if not pb:
+            continue
         since = (pa or {}).get("updated") or prev["generated_utc"]
         for l in pb["log"]:
             if l["t"] > since:
-                add("paper", 0 if l["pnl"] is None else (l["pnl"] > 0) - (l["pnl"] < 0), f"纸上交易：{l['sym']} {l['act']}", f"价格 {l['price']:.6g}" + ("" if l["pnl"] is None else f"，盈亏 {'+' if l['pnl'] >= 0 else '−'}${abs(l['pnl']):.2f}"))
+                add("paper", 0 if l["pnl"] is None else (l["pnl"] > 0) - (l["pnl"] < 0), f"{acct}：{l['sym']} {l['act']}", f"价格 {l['price']:.6g}" + ("" if l["pnl"] is None else f"，盈亏 {'+' if l['pnl'] >= 0 else '−'}${abs(l['pnl']):.2f}"))
     return out
 
 

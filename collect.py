@@ -706,10 +706,11 @@ def score(m, rsi_mid=True):
             why["ma"] += f"；长期 MA50/MA200 {'金叉' if rg == 'golden' else '死叉'}中" + (f"，已 {d} 天" if d is not None else f"，至少 {m.get('cross_50_200_min')} 天")
     lp, src = ag.get("ls_pctile"), nm("ls_src") + (" 平均" if len(ag.get("ls_src") or []) > 1 else "")
     if lp is not None:
-        if lp >= 85:
-            s["ls"], why["ls"] = -1, f"散户多空比处于 30 天高位（散户极度偏多，{src}）"
-        elif lp <= 15:
-            s["ls"], why["ls"] = 1, f"散户多空比处于 30 天低位（散户偏空，{src}）"
+        # 三家平均后很难到极端值，所以用 75 / 25；历史检验里 70/30 到 85/15 的效果接近
+        if lp >= 75:
+            s["ls"], why["ls"] = -1, f"散户多空比处于 30 天第 {lp:.0f} 百分位（散户偏多，反着看；{src}）"
+        elif lp <= 25:
+            s["ls"], why["ls"] = 1, f"散户多空比处于 30 天第 {lp:.0f} 百分位（散户偏空，反着看；{src}）"
         else:
             s["ls"], why["ls"] = 0, f"散户多空比处于第 {lp:.0f} 百分位（{src}）"
     wk = m.get("weekly")
@@ -1016,7 +1017,12 @@ def main():
     pst, pview = safe(lambda: paper.run(paper.load(pstate), pin, int(time.time() * 1000),
                                         lambda s, t: paper.okx_bars(okx, s, t), lambda s, t: paper.okx_funding(okx, s, t)),
                       (None, None), "paper trading")
-    for w in (pview or {}).get("warn", []):
+    cstate = os.path.join(STATE, "paper_combo.json")
+    cin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": t, "n": n} for c in coins for t, n in [paper.combo(c["score"]["items"])]]
+    cst, cview = safe(lambda: paper.run(paper.load(cstate), cin, int(time.time() * 1000),
+                                        lambda s, t: paper.okx_bars(okx, s, t), lambda s, t: paper.okx_funding(okx, s, t),
+                                        entry=paper.COMBO_ENTRY, min_items=paper.COMBO_MIN), (None, None), "paper trading combo")
+    for w in (pview or {}).get("warn", []) + (cview or {}).get("warn", []):
         log("  [paper] " + w)
 
     ranking = sorted(info.values(), key=lambda e: e["rank30"])
@@ -1034,6 +1040,7 @@ def main():
         "market": mkt,
         "tracking": tracking,
         "paper": pview,
+        "paper_combo": cview,
         "elapsed_s": round(time.time() - t0),
     }
     out["overview"] = safe(lambda: overview.build(load_json(os.path.join(DATA, "latest.json"), None), out, now), None, "overview")
@@ -1044,6 +1051,8 @@ def main():
             json.dump(srec, f, separators=(",", ":"))
     if pst:  # 和页面数据一起保存；中途出错时账户状态不变，下次从上次检查的时间补查
         save_json(pstate, pst)
+    if cst:
+        save_json(cstate, cst)
     with open(os.path.join(DATA, "bars.json"), "w") as f:   # 单独存，不进每日历史
         json.dump({k: v for k, v in bars.items() if v}, f, separators=(",", ":"))
     save_json(os.path.join(DATA, "latest.json"), out)

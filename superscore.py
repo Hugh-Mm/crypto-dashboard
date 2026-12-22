@@ -4,6 +4,7 @@
 data/super_log.json，3 天和 7 天后和实际涨跌对照。
 """
 import math, time
+import paper
 
 GROUPS = [("trend", "趋势", ["trend", "ma", "week"]), ("flow", "资金动能", ["rsi", "cvd", "oi"]), ("mood", "情绪环境", ["funding", "ls", "macro"]),
           ("place", "位置", ["space", "power", "brk"]), ("big", "大资金", ["whale", "cost", "avwap"])]
@@ -11,9 +12,9 @@ NAMES = {"trend": "价格与 EMA50", "ma": "均线", "week": "周线突破", "rs
          "macro": "宏观", "space": "空间", "power": "强度", "brk": "突破", "whale": "链上大户", "cost": "多空成本", "avwap": "锚定均价"}
 LEAN, STRONG, MIN_ITEMS = 5, 8, 12       # 少于 12 条有数据时不给结论
 SPLIT = 3                                # 多空两边都至少 3 分、合计又没到 ±5 时标为“分歧”
-# 历史检验（2023-10 至 2026-12，9 个币）：key 关键，help 有帮助但靠少数大行情或不够显著，weak 没有判断力，none 没有历史数据
+# 历史检验（2023-10 至 2026-12，9 个币）：key 关键，help 有帮助但靠少数大行情或不够显著，weak 没有判断力，pair 单独没用、和均线搭配有用，none 没有历史数据
 PROOF = {"trend": "key", "ma": "key", "rsi": "key", "ls": "key", "power": "help", "avwap": "help", "week": "help", "oi": "help", "cost": "help", "brk": "help",
-         "cvd": "help", "space": "weak", "funding": "weak", "macro": "none", "whale": "none"}
+         "cvd": "help", "space": "weak", "funding": "pair", "macro": "none", "whale": "none"}
 HORIZONS = (3, 7)
 KEEP_DAYS = 200
 
@@ -37,7 +38,8 @@ def row(c, m):
     split = ok and min(bull, bear) >= SPLIT and abs(t) < LEAN
     td = it.get("trend", 0) + it.get("ma", 0)          # 分歧时看趋势和均线
     lean = (td > 0) - (td < 0)
-    return {"sym": c["sym"], "tier": c["tier"], "price": c["price"], "total": t, "n": len(it), "verdict": ("分歧" if split else verdict(t)) if ok else "数据不全",
+    cb, cn = paper.combo(c["score"]["items"])
+    return {"combo": cb if cn >= paper.COMBO_MIN else None, "sym": c["sym"], "tier": c["tier"], "price": c["price"], "total": t, "n": len(it), "verdict": ("分歧" if split else verdict(t)) if ok else "数据不全",
             "bull": bull, "bear": bear, "split": split, "lean": lean,
             "dir": (1 if t >= LEAN else -1 if t <= -LEAN else 0) if ok else 0, "items": it, "why": {k: why.get(k, "") for k in it},
             "groups": {g: sum(it.get(k, 0) for k in ks) for g, _, ks in GROUPS}, "matrix": c["score"]["total"], "extra": extra}
@@ -82,4 +84,4 @@ def build(d, log, now=None):
     log = [r for r in log or [] if r["ts"] > now - KEEP_DAYS * 86400]
     log.append({"ts": now, "r": {r["sym"]: [r["total"], r["matrix"], r["price"]] for r in rows if r["n"] >= MIN_ITEMS}})
     return {"rows": rows, "groups": [{"key": k, "name": n, "items": [{"key": x, "name": NAMES[x], "proof": PROOF[x]} for x in ks]} for k, n, ks in GROUPS],
-            "lean": LEAN, "strong": STRONG, "since": log[0]["ts"], "runs": len(log), "eval": evaluate(log)}, log
+            "lean": LEAN, "strong": STRONG, "combo_entry": paper.COMBO_ENTRY, "since": log[0]["ts"], "runs": len(log), "eval": evaluate(log)}, log

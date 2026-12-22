@@ -4,7 +4,10 @@
   1) 用 OKX 永续 5 分钟 K 线补查上次检查以来有没有碰到止损 / 止盈，并按实际结算的费率计资金费
   2) 分数退出：空单总分回到 0 或以上、多单回到 0 或以下时平仓
   3) 新开仓：总分 ≤ −4 开空，≥ +4 开多
-账户状态存 state/paper.json（全部成交记录都在里面），页面用的数据由 run() 返回。
+两个账户同时跑，只有开仓信号不同，其余规则一样：
+  A 评分矩阵：9 项总分，±4 开仓（state/paper.json）
+  B 关键组合：均线 + 持仓量 + 资金费率 + 散户多空比，±2 开仓（state/paper_combo.json）
+状态文件里有全部成交记录，页面用的数据由 run() 返回。
 """
 import datetime as dt, json, math, os
 
@@ -19,6 +22,8 @@ MIN_RISK = 0.005         # 剩余风险额度不足权益 0.5% 时不再开仓
 COOL_H = 24              # 止损后同币同方向的冷却时间
 FEE, SLIP = 0.0005, 0.0002   # 每边手续费（OKX 普通用户吃单）与滑点
 MIN_ITEMS = 7            # 9 项里拿到的少于 7 项时，这个币不开仓、也不按分数平仓
+COMBO = ("ma", "oi", "funding", "ls")   # 关键组合：均线定方向，另外三项看拥挤和持仓
+COMBO_ENTRY, COMBO_MIN = 2, 4
 BAR = 300_000            # 5 分钟
 COST = FEE + SLIP
 
@@ -140,7 +145,13 @@ def heat(st):
     return sum(max(0.0, p["dir"] * (p["entry"] - p["stop"]) * p["qty"]) for p in st["positions"].values())
 
 
-def run(st, coins, now, get_bars, get_funding):
+def combo(items):
+    """关键组合的合计分和有数据的项数。"""
+    v = [items[k] for k in COMBO if items.get(k) is not None]
+    return sum(v), len(v)
+
+
+def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS):
     """coins：[{sym, tier, atr, total, n}]。返回 (新状态, 页面数据)。"""
     st = st or new_state(now)
     warn, last, by = [], {}, {c["sym"]: c for c in coins}
@@ -177,7 +188,7 @@ def run(st, coins, now, get_bars, get_funding):
         why = None
         if c is None:
             why = "移出 15 币名单"
-        elif c["n"] >= MIN_ITEMS:
+        elif c["n"] >= min_items:
             p["score"] = c["total"]
             if p["dir"] * c["total"] <= EXIT:
                 why = "分数退出"
@@ -196,16 +207,16 @@ def run(st, coins, now, get_bars, get_funding):
     signals = {}
     for c in sorted(core, key=lambda c: -abs(c["total"])):
         sym, s = c["sym"], c["total"]
-        d = 1 if s >= ENTRY else -1 if s <= -ENTRY else 0
+        d = 1 if s >= entry else -1 if s <= -entry else 0
         row = signals[sym] = {"sym": sym, "total": s, "dir": d, "state": "", "opened": False}
         if sym in st["positions"]:
             q = st["positions"][sym]
             row["state"] = "持有多单" if q["dir"] > 0 else "持有空单"
             continue
         if not d:
-            row["state"] = "分数未到 ±4"
+            row["state"] = f"分数未到 ±{entry}"
             continue
-        if c["n"] < MIN_ITEMS:
+        if c["n"] < min_items:
             row["state"] = f"只拿到 {c['n']} 项评分，不开仓"
             continue
         if sym not in last or not c["atr"]:
@@ -246,10 +257,10 @@ def run(st, coins, now, get_bars, get_funding):
     st["max_dd"] = max(st["max_dd"], 1 - eq / st["peak"])
     st["curve"].append({"t": iso(now), "equity": round(eq, 2), "balance": round(st["balance"], 2)})
     st["updated"] = iso(now)
-    return st, view(st, eq, [signals[c["sym"]] for c in core], warn)
+    return st, view(st, eq, [signals[c["sym"]] for c in core], warn, entry, min_items)
 
 
-def view(st, eq, signals, warn):
+def view(st, eq, signals, warn, entry=ENTRY, min_items=MIN_ITEMS):
     pos = []
     for p in sorted(st["positions"].values(), key=lambda p: p["opened_ms"]):
         up = p["dir"] * (p["last"] - p["entry"]) * p["qty"]
@@ -274,5 +285,5 @@ def view(st, eq, signals, warn):
         "pf": sum(win) / -sum(los) if los and sum(los) < 0 else None, "side": side,
         "positions": pos, "closed": sorted(cl, key=lambda c: c["closed"])[::-1][:50],
         "log": sorted(st["log"], key=lambda x: x["t"])[::-1][:20], "curve": st["curve"][-730:], "signals": signals, "warn": warn,
-        "rules": {"entry": ENTRY, "exit": EXIT, "stop_atr": STOP_ATR, "tp1_r": TP1_R, "risk": RISK, "max_heat": MAX_HEAT, "max_lev": MAX_LEV,
+        "rules": {"entry": entry, "min_items": min_items, "exit": EXIT, "stop_atr": STOP_ATR, "tp1_r": TP1_R, "risk": RISK, "max_heat": MAX_HEAT, "max_lev": MAX_LEV,
                   "cool_h": COOL_H, "fee": FEE, "slip": SLIP}}

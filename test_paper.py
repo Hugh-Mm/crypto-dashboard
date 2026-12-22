@@ -134,6 +134,14 @@ class T(unittest.TestCase):
         _, v = step(st, [coin("ETH", 0)], T0 + 12 * H, [(100, 100, 100, 100)])
         self.assertEqual(v["closed"][0]["why"], "移出 15 币名单")
 
+    def test_combo_account(self):
+        self.assertEqual(P.combo({"ma": -1, "oi": 0, "funding": 0, "ls": -1, "trend": -1}), (-2, 4))
+        self.assertEqual(P.combo({"ma": 1, "ls": None}), (1, 1))
+        gb = lambda s, since: bars(T0, (), 100.0)
+        st, v = P.run(None, [coin(total=-2, n=4), coin("ETH", -1, n=4), coin("SOL", 2, n=3)], T0, gb, lambda s, t: [], entry=2, min_items=4)
+        self.assertEqual([(p["sym"], p["dir"]) for p in v["positions"]], [("BTC", -1)])
+        self.assertEqual((v["rules"]["entry"], v["signals"][1]["state"]), (2, "分数未到 ±2"))
+
     def test_atr_ignores_today(self):
         d = 86_400_000
         k = [{"t": i * d, "h": 102, "l": 98, "c": 100} for i in range(20)] + [{"t": 20 * d, "h": 100, "l": 100, "c": 100}]
