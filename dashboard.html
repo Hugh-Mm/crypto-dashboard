@@ -193,6 +193,8 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 .cf3 input{font:500 16px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
 .cf3 .bts{grid-column:1/-1;margin:0}
 .sm .bt{padding:6px 10px;min-height:36px;font-size:13px}
+#sptable td,#sptable th{padding:9px 10px}#sptable th.c,#sptable td.c{width:auto}#sptable td.c span{min-width:44px}#sptable .meter{width:90px;height:8px}
+.gr{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 2px;font-weight:600;font-size:14px}
 #v-matrix .verdict{max-width:360px;margin-bottom:14px;border:1px solid var(--line)}#v-matrix .verdict span{background:var(--soft)}
 .wk .kpi .up{color:var(--up)}.wk .kpi .dn{color:var(--dn)}
 .go{font:500 13px Inter,"PingFang SC",sans-serif;color:var(--mute);background:none;border:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 0;margin:-8px 0}
@@ -237,6 +239,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 <nav class="tabs" aria-label="视图"><div class="wrap" role="tablist" id="tabs">
   <button role="tab" data-v="overview" id="t-overview">总览</button>
   <button role="tab" data-v="matrix" id="t-matrix">评分矩阵</button>
+  <button role="tab" data-v="super" id="t-super">超级评分</button>
   <button role="tab" data-v="levels" id="t-levels">支撑压力</button>
   <button role="tab" data-v="options" id="t-options">期权</button>
   <button role="tab" data-v="cftc" id="t-cftc">机构持仓</button>
@@ -273,6 +276,21 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
         <div class="legend"><span><i style="background:var(--upbg);outline:1px solid var(--up)"></i>+1 偏多</span><span><i style="background:var(--soft);outline:1px solid var(--mute)"></i>0 中性</span><span><i style="background:var(--dnbg);outline:1px solid var(--dn)"></i>−1 偏空</span><span>持仓、费率、CVD、散户多空比均为多家交易所合并 · 周线看已收盘的上周 · 大户为 Hyperliquid 两个盈利榜入选账户合并</span></div>
       </div>
       <div class="panel" id="detail"></div>
+    </div>
+  </section>
+
+  <section id="v-super" hidden>
+    <div class="stack">
+      <div class="panel"><div class="ph"><h2>超级评分</h2><span class="hint">15 条共用标准，满分 ±15 · 点一行看明细</span></div>
+        <div class="scroll"><table class="mx" id="sptable"></table></div>
+        <p class="lg" id="sp-note" style="margin-top:8px"></p></div>
+      <div class="two">
+        <div class="panel" id="spdetail"></div>
+        <div class="stack">
+          <div class="panel"><h2>实时成绩</h2><div id="sp-live" style="margin-top:8px"></div></div>
+          <div class="panel"><h2>历史检验</h2><div id="sp-bt" style="margin-top:8px"></div></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -582,6 +600,34 @@ const renderDetail = () => {
   document.querySelectorAll('tr[data-sym]').forEach(tr => tr.classList.toggle('sel', tr.dataset.sym === sel));
   drawCharts();
 };
+
+// ---- 超级评分 ----
+{
+  const X = D.super; let cur = 'BTC';
+  if (!X) $('sptable').innerHTML = '<tbody><tr><td>本次没有算出超级评分。</td></tr></tbody>';
+  else {
+    const mt = t => { const w = Math.min(Math.abs(t), 15) / 15 * 50; return `<span class="meter"><i style="left:${t >= 0 ? 50 : 50 - w}%;width:${w}%;background:${t >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span>`; };
+    const vc = r => r.dir > 0 ? 'b' : r.dir < 0 ? 's' : '';
+    $('sptable').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th class="l">超级分</th><th class="l">结论</th>${X.groups.map(g => `<th class="c">${esc(g.name)}</th>`).join('')}<th>矩阵总分</th><th class="l">附加参考</th></tr></thead><tbody>${X.rows.map(r => `<tr data-sp="${esc(r.sym)}" tabindex="0" style="cursor:pointer"><td><span class="sym">${esc(r.sym)}</span>${r.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</td><td>${price(r.price)}</td><td class="l"><span class="tot">${mt(r.total)}<b class="v ${vc(r)}">${sgn(r.total)}</b></span></td><td class="l"><span class="pill ${chipCls(r.dir)}">${esc(r.verdict)}</span></td>${X.groups.map(g => { const v = r.groups[g.key]; return `<td class="c"><span class="${chipCls(v)}">${sgn(v)}</span></td>`; }).join('')}<td>${sgn(r.matrix)}</td><td class="l">${Object.entries(r.extra).map(([k, v]) => `${esc(k)} ${sgn(v)}`).join('，') || '—'}</td></tr>`).join('')}</tbody>`;
+    $('sp-note').textContent = `从强到弱排列。每组 3 条，每条 +1 / 0 / −1，直接相加。±${X.lean} 以上偏多或偏空，±${X.strong} 以上为强信号。期权和机构持仓只有 BTC、ETH 有，不计分。这一页只展示，不影响评分矩阵和纸上交易。`;
+    const det = () => {
+      const r = X.rows.find(x => x.sym === cur) || X.rows[0]; cur = r.sym;
+      $('spdetail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${esc(r.sym)}</span><span class="nm">15 条明细</span></div><span class="big ${cls(r.dir)}">${esc(r.verdict)} ${sgn(r.total)}</span></div>${r.n < 15 ? `<p class="lg">有 ${15 - r.n} 条没有数据，按 0 计。</p>` : ''}` +
+        X.groups.map(g => `<div class="gr"><span>${esc(g.name)}</span><span class="${cls(r.groups[g.key])}">${sgn(r.groups[g.key])}</span></div><ul class="why cw">${g.items.map(i => `<li><span class="ck ${chipCls(r.items[i.key])}">${chipTxt(r.items[i.key])}</span><b>${esc(i.name)}</b><span>${esc(r.why[i.key] || '无数据')}</span></li>`).join('')}</ul>`).join('');
+      document.querySelectorAll('#sptable tr[data-sp]').forEach(t => t.classList.toggle('sel', t.dataset.sp === cur));
+    };
+    const pk = e => { if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return; const t = e.target.closest('tr[data-sp]'); if (!t) return; e.preventDefault(); cur = t.dataset.sp; det(); const y = $('spdetail').getBoundingClientRect().top; if (y > innerHeight - 160 || y < 0) $('spdetail').scrollIntoView({block: 'start'}); };
+    $('sptable').addEventListener('click', pk); $('sptable').addEventListener('keydown', pk);
+    det();
+    const c3 = v => num(v) ? (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) : '—', days = Math.max(0, (day0.getTime() / 1000 - X.since) / 86400);
+    const E = Object.entries(X.eval).filter(([, e]) => e.n);
+    $('sp-live').innerHTML = E.length ? E.map(([h, e]) => `<h4>之后 ${h} 天（${e.n} 个样本，平均涨跌 ${pc(e.avg)}）</h4><table class="ct"><thead><tr><th></th><th>方向对的比例</th><th>偏多后</th><th>偏空后</th><th>相关</th></tr></thead><tbody>${[['超级分', e.super], ['矩阵总分', e.matrix]].map(([n, z]) => `<tr><td>${n}</td><td>${num(z.hit) ? z.hit.toFixed(0) + '%' : '—'}</td><td>${pc(z.bull_avg)}<small class="lc">${z.bull_n} 次</small></td><td>${pc(z.bear_avg)}<small class="lc">${z.bear_n} 次</small></td><td>${c3(z.corr)}</td></tr>`).join('')}</tbody></table>`).join('') + '<p class="lg" style="margin-top:8px">样本互相重叠，要积累约 4 周才有参考价值。</p>'
+      : `<p style="font-size:14px">已记录 ${X.runs} 次更新（${days.toFixed(1)} 天）。满 3 天后开始和矩阵总分对比，看谁对之后 3 天、7 天的涨跌判断更准。</p>`;
+    $('sp-bt').innerHTML = `<p style="font-size:14px">2023 年 10 月到 2026 年 12 月，9 个币，每天一次。15 条里只有 9 条能用历史 K 线还原。</p>
+      <table class="ct" style="margin-top:8px"><thead><tr><th>之后 7 天</th><th>偏多后平均</th><th>偏空后平均</th><th>相关</th></tr></thead><tbody><tr><td>超级评分（9 条）</td><td class="up">+2.6%</td><td>0.0%</td><td>+0.09</td></tr><tr><td>评分矩阵（5 条）</td><td class="up">+2.3%</td><td>−0.3%</td><td>+0.09</td></tr><tr><td>什么都不看</td><td>+1.0%</td><td>+1.0%</td><td>—</td></tr></tbody></table>
+      <ul class="notes"><li>偏多时之后的涨幅明显高于平均，偏空时只是不涨，并没有明显下跌，所以做空信号要更谨慎。</li><li>方向对的比例只有约一半，优势来自涨的时候涨得更多。</li><li>最有用的是趋势、均线、锚定均价和强度；“空间”和 RSI 几乎没有判断力。</li><li>币是按今天的名单选的，结果会偏好看；资金费率、持仓量、多空比、大户、多空成本、宏观没有历史数据，没有检验。</li></ul>`;
+  }
+}
 
 // ---- 支撑压力 ----
 const zr = z => `${price(z.lo)}–${price(z.hi)}`;
@@ -1208,7 +1254,7 @@ renderWhales();
 $('foot').textContent = `生成于 ${D.generated_utc} UTC，采集用时 ${D.elapsed_s} 秒。数据来自 CoinGecko、币安（现货镜像与公开数据仓库）、OKX、Gate、Hyperliquid、Coinbase、Deribit、CFTC、FRED、美联储官网、Kalshi、alternative.me 的公开接口。`;
 
 // ---- 交互 ----
-const views = ['overview', 'matrix', 'levels', 'options', 'cftc', 'whales', 'paper', 'calc', 'market', 'rules'];
+const views = ['overview', 'matrix', 'super', 'levels', 'options', 'cftc', 'whales', 'paper', 'calc', 'market', 'rules'];
 const show = v => {
   if (!views.includes(v)) v = 'overview';
   views.forEach(x => { $('v-' + x).hidden = x !== v; $('t-' + x).setAttribute('aria-selected', String(x === v)); });
