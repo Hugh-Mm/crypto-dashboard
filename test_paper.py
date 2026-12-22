@@ -228,6 +228,21 @@ class T(unittest.TestCase):
         _, v = P.run(st, cs, T0 + 8 * H, lambda s, t: bars(t if t is not None else T0, [(100, 100, 100, 100)], 100.0), lambda s, t: [], 5, 12, **P.OPTS["paper_five"])
         self.assertEqual({p["sym"] for p in v["positions"]}, {"C8", "C7", "C6", "C5", "C4"})
 
+    def test_boosted_combo_account(self):
+        cs = [coin(f"C{i}", -2, n=4) for i in range(10)]
+        _, v = P.run(None, cs, T0, lambda s, since: bars(T0, (), 100.0), lambda s, t: [], P.COMBO_ENTRY, P.COMBO_MIN, **P.OPTS["paper_c5"])
+        self.assertEqual((len(v["positions"]), v["start_equity"], v["rules"]["risk"]), (10, 313.42, 0.05))       # 不限仓数、不受 8% 合计上限
+        self.assertGreater(v["heat_pct"], 45)
+        self.assertLessEqual(v["lev"], P.MAX_LEV + 0.01)
+
+    def test_compare_late_account(self):
+        c = lambda *p: {"curve": [{"t": t, "equity": e} for t, e in p], "closed": [], "positions": {}}
+        r = P.compare({"paper_five": c(("2026-12-22 16:36", 100), ("2026-12-23 00:05", 110)), "paper": c(("2026-12-22 08:00", 50), ("2026-12-22 16:36", 100), ("2026-12-23 00:05", 90)), "paper_c5": c(("2026-12-23 00:05", 313))})
+        x = {q["key"]: q for q in r["rows"]}
+        self.assertEqual((r["since"], r["runs"]), ("2026-12-22 16:36", 2))
+        self.assertEqual((round(x["paper_five"]["ret"]), round(x["paper"]["ret"]), x["paper_c5"]["ret"], x["paper_c5"]["since"]), (10, -10, 0, "2026-12-23 00:05"))
+        self.assertNotIn("since", x["paper"])
+
     def test_with_btc(self):
         gb, go = lambda s, since: bars(T0, (), 100.0), lambda t: [{**coin("BTC", -6, n=15), "rank": 1, "trend": t}, {**coin("ETH", 6, n=15), "rank": 2, "trend": 1}]
         f = lambda t: P.run(None, go(t), T0, gb, lambda s, x: [], 5, 12, **P.OPTS["paper_five"])[1]

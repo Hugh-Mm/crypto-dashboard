@@ -22232,6 +22232,16 @@
     "n": 0,
     "wins": 0,
     "open": 5
+   },
+   {
+    "key": "paper_c5",
+    "name": "组合加码",
+    "ret": 0.0,
+    "dd": 0.0,
+    "n": 0,
+    "wins": 0,
+    "open": 1,
+    "since": "2026-12-22 18:17"
    }
   ]
  },
@@ -23269,5 +23279,172 @@
     "tab": "market"
    }
   ]
+ },
+ "paper_c5": {
+  "started": "2026-12-22 18:17",
+  "updated": "2026-12-22 18:17",
+  "start_equity": 313.42,
+  "equity": 313.3644657931278,
+  "balance": 313.3644657931278,
+  "pnl": -0.05553420687220978,
+  "pnl_pct": -0.0177187821045921,
+  "realized": 0,
+  "open_net": -0.05553420687221758,
+  "max_dd": 0.0177187821045921,
+  "gross": 79.33458124602511,
+  "lev": 0.25317031733393475,
+  "margin": 15.866916249205023,
+  "heat": 15.670999999999996,
+  "heat_pct": 5.0008860961106665,
+  "n_closed": 0,
+  "n_frozen": 0,
+  "wins": 0,
+  "avg_r": null,
+  "pf": null,
+  "side": {
+   "long": {
+    "n": 0,
+    "wins": 0,
+    "pnl": 0
+   },
+   "short": {
+    "n": 0,
+    "wins": 0,
+    "pnl": 0
+   }
+  },
+  "positions": [
+   {
+    "id": 1,
+    "sym": "ZEC",
+    "dir": -1,
+    "opened": "2026-12-22 18:17",
+    "entry": 591.33,
+    "last": 591.33,
+    "stop": 708.1357142857144,
+    "stop0": 708.1357142857144,
+    "tp1": 357.71857142857135,
+    "tp1_done": false,
+    "risk": 15.671,
+    "fees": 0.05553420687221758,
+    "funding": 0.0,
+    "score_in": -3,
+    "score": -3,
+    "atr": 58.40285714285717,
+    "notional": 79.33458124602511,
+    "margin": 15.866916249205023,
+    "upnl": -0.0,
+    "net": -0.05553420687221758,
+    "r": -0.0035437564209187403
+   }
+  ],
+  "closed": [],
+  "log": [
+   {
+    "t": "2026-12-22 18:17",
+    "sym": "ZEC",
+    "act": "开空",
+    "price": 591.33,
+    "note": "净分 -3，止损 708.136",
+    "pnl": null,
+    "pid": 1
+   }
+  ],
+  "curve": [
+   {
+    "t": "2026-12-22 18:17",
+    "equity": 313.36,
+    "balance": 313.36
+   }
+  ],
+  "signals": [
+   {
+    "sym": "BTC",
+    "total": -1,
+    "dir": 0,
+    "state": "分数未到 ±2",
+    "opened": false
+   },
+   {
+    "sym": "ETH",
+    "total": -1,
+    "dir": 0,
+    "state": "分数未到 ±2",
+    "opened": false
+   },
+   {
+    "sym": "BNB",
+    "total": 0,
+    "dir": 0,
+    "state": "分数未到 ±2",
+    "opened": false
+   },
+   {
+    "sym": "XRP",
+    "total": -1,
+    "dir": 0,
+    "state": "分数未到 ±2",
+    "opened": false
+   },
+   {
+    "sym": "SOL",
+    "total": -1,
+    "dir": 0,
+    "state": "分数未到 ±2",
+    "opened": false
+   },
+   {
+    "sym": "HYPE",
+    "total": -1,
+    "dir": 0,
+    "state": "分数未到 ±2",
+    "opened": false
+   },
+   {
+    "sym": "ZEC",
+    "total": -3,
+    "dir": -1,
+    "state": "本次开空",
+    "opened": true
+   },
+   {
+    "sym": "DOGE",
+    "total": -1,
+    "dir": 0,
+    "state": "分数未到 ±2",
+    "opened": false
+   },
+   {
+    "sym": "LINK",
+    "total": -1,
+    "dir": 0,
+    "state": "分数未到 ±2",
+    "opened": false
+   },
+   {
+    "sym": "ADA",
+    "total": 0,
+    "dir": 0,
+    "state": "分数未到 ±2",
+    "opened": false
+   }
+  ],
+  "warn": [],
+  "rules": {
+   "entry": 2,
+   "min_items": 4,
+   "exit": 0,
+   "stop_atr": 2.0,
+   "tp1_r": 2.0,
+   "risk": 0.05,
+   "max_heat": 9.0,
+   "max_lev": 5.0,
+   "cool_h": 24,
+   "fee": 0.0005,
+   "slip": 0.0002,
+   "side": null,
+   "max_pos": null,
+   "with_btc": false
+  }
  }
 }

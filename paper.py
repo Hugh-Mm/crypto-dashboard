@@ -14,6 +14,7 @@
   F 限时止盈：信号和规则同 C，另加：满 7 天没到 2R 平一半，满 14 天没到全平（state/paper_714.json）
   G 强弱分工：信号和规则同 A，但只做多市值排名前 5、只做空后 5，每笔风险 1.5%（state/paper_sw.json）
   H 五仓策略：信号和退出同 C，但最多 5 仓、每笔风险 1.5%、按市值先后开、只开和 BTC 趋势同方向的，和网页仓位计算器的规则一样（state/paper_five.json）
+  I 组合加码：信号同 B，每笔风险 5%，不设合计风险上限、不限仓数，起始 $313.42；只做实验，看高风险能不能撑住（state/paper_c5.json）
 状态文件里有全部成交记录，页面用的数据由 run() 返回。
 """
 import datetime as dt, json, math, os
@@ -34,11 +35,12 @@ COMBO_ENTRY, COMBO_MIN = 2, 4
 ACCOUNTS = [("paper", "paper.json", "矩阵账户", ENTRY, MIN_ITEMS), ("paper_combo", "paper_combo.json", "组合账户", COMBO_ENTRY, COMBO_MIN),
             ("paper_super", "paper_super.json", "超级账户", 5, 10), ("paper_whale", "paper_whale.json", "鲸鱼策略", ENTRY, MIN_ITEMS),
             ("paper_10d", "paper_10d.json", "十天止亏", ENTRY, MIN_ITEMS), ("paper_714", "paper_714.json", "限时止盈", 5, 10),
-            ("paper_sw", "paper_sw.json", "强弱分工", ENTRY, MIN_ITEMS), ("paper_five", "paper_five.json", "五仓策略", 5, 10)]
+            ("paper_sw", "paper_sw.json", "强弱分工", ENTRY, MIN_ITEMS), ("paper_five", "paper_five.json", "五仓策略", 5, 10),
+            ("paper_c5", "paper_c5.json", "组合加码", COMBO_ENTRY, COMBO_MIN)]
 MAIN = "paper_five"       # 只以它为准：手机推送和总览只报它，其他账户当参考
 # 规则冻结：期间只修错，不改 MAIN 的开仓、退出、仓位规则和超级评分的条目；test_freeze.py 会核对
 FREEZE = {"since": "2026-12-22 17:36", "until": "2027-06-22", "goal": 200}
-SIGNAL = {"paper_whale": "paper", "paper_10d": "paper", "paper_714": "paper_super", "paper_sw": "paper", "paper_five": "paper_super"}   # 信号和哪个账户相同
+SIGNAL = {"paper_whale": "paper", "paper_10d": "paper", "paper_714": "paper_super", "paper_sw": "paper", "paper_five": "paper_super", "paper_c5": "paper_combo"}   # 信号和哪个账户相同
 # 到期规则，只对还没到 2R 的仓位：(满几天, 只平亏损的, 平掉现有仓位的比例, 原因)。到期全平后，等信号消失过一次才再开同方向
 LIMITS = {"paper_10d": ((10, True, 1.0, "满 10 天还亏"),),
           "paper_714": ((7, False, 0.5, "满 7 天平一半"), (14, False, 1.0, "满 14 天没到 2R"))}
@@ -50,7 +52,8 @@ BAR = 300_000            # 5 分钟
 COST = FEE + SLIP
 
 
-OPTS = {**{k: {"limits": v} for k, v in LIMITS.items()}, "paper_sw": {"side": True, "risk": 0.015}, "paper_five": {"max_pos": 5, "risk": 0.015, "start": 313.42, "with_btc": True}}   # 传给 run() 的额外参数
+OPTS = {**{k: {"limits": v} for k, v in LIMITS.items()}, "paper_sw": {"side": True, "risk": 0.015}, "paper_five": {"max_pos": 5, "risk": 0.015, "start": 313.42, "with_btc": True},
+        "paper_c5": {"risk": 0.05, "start": 313.42, "max_heat": 9.0}}   # 传给 run() 的额外参数
 
 
 def iso(ms):
@@ -239,8 +242,8 @@ def time_limits(st, p, limits, now):
     return False
 
 
-def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS, limits=(), side=False, risk=RISK, max_pos=None, start=START_EQUITY, with_btc=False):
-    """coins：[{sym, tier, atr, total, n, rank}]。side：只做多排名前一半、只做空后一半。risk：每笔风险。max_pos：最多几仓，设了就按市值排名先后开。start：新开账户时的起始资金。with_btc：只开和 BTC 趋势（coins 里的 trend，价格对 EMA50）同方向的仓。返回 (新状态, 页面数据)。"""
+def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS, limits=(), side=False, risk=RISK, max_pos=None, start=START_EQUITY, with_btc=False, max_heat=MAX_HEAT):
+    """coins：[{sym, tier, atr, total, n, rank}]。side：只做多排名前一半、只做空后一半。risk：每笔风险。max_pos：最多几仓，设了就按市值排名先后开。start：新开账户时的起始资金。with_btc：只开和 BTC 趋势（coins 里的 trend，价格对 EMA50）同方向的仓。max_heat：合计风险上限。返回 (新状态, 页面数据)。"""
     each = risk
     st = st or new_state(now, start)
     warn, last, by = [], {}, {c["sym"]: c for c in coins}
@@ -336,9 +339,9 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
             continue
         eq, px = equity(), last[sym]
         dist = STOP_ATR * c["atr"]
-        risk = min(each * eq, MAX_HEAT * eq - heat(st))
+        risk = min(each * eq, max_heat * eq - heat(st))
         if risk < each / 2 * eq:                 # 剩余额度不够半笔就不开
-            row["state"] = f"合计风险已到 {MAX_HEAT:.0%} 上限，不开仓"
+            row["state"] = f"合计风险已到 {max_heat:.0%} 上限，不开仓"
             continue
         if dist >= px:
             row["state"] = "波动过大，止损距离超过价格，不开仓"
@@ -366,7 +369,7 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
     st["curve"].append({"t": iso(now), "equity": round(eq, 2), "balance": round(st["balance"], 2)})
     st["updated"] = iso(now)
     v = view(st, eq, [signals[c["sym"]] for c in core], warn, entry, min_items)
-    v["rules"].update(risk=each, side=half if side else None, max_pos=max_pos, with_btc=with_btc)
+    v["rules"].update(risk=each, side=half if side else None, max_pos=max_pos, with_btc=with_btc, max_heat=max_heat)
     if limits:
         v["rules"]["limits"] = [{"days": x[0], "losing": x[1], "frac": x[2]} for x in limits]
         for q in v["positions"]:                 # 下一个到期时间
@@ -488,24 +491,28 @@ def run_whale(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_
 
 
 def compare(states):
-    """从最晚开始的那个账户的第一次记录起，比较各账户的收益；states：{键: 状态}。"""
+    """同一起点比较各账户的收益；states：{键: 状态}。起点是 MAIN 开始的时间（没有 MAIN 时用最晚开始的），之后才加入的账户从自己的第一次记录算起，标出 since。"""
     if len(states) < 2 or not all(s and s["curve"] for s in states.values()):
         return None
     ms = lambda t: dt.datetime.strptime(t, "%Y-%m-%d %H:%M").timestamp()
-    t0 = max(s["curve"][0]["t"] for s in states.values())
-    rows = []
+    t0 = states[MAIN]["curve"][0]["t"] if MAIN in states else max(s["curve"][0]["t"] for s in states.values())
+    rows, runs = [], []
     for key, _, name, *_ in ACCOUNTS:
         s = states.get(key)
         if not s:
             continue
-        i = min(range(len(s["curve"])), key=lambda i: abs(ms(s["curve"][i]["t"]) - ms(t0)))   # 同一次更新里各账户只差几秒到几分钟
+        late = ms(s["curve"][0]["t"]) - ms(t0) > 1800                # 同一次更新里各账户只差几秒到几分钟
+        i = 0 if late else min(range(len(s["curve"])), key=lambda i: abs(ms(s["curve"][i]["t"]) - ms(t0)))
         c, base, peak, dd = s["curve"][i:], s["curve"][i]["equity"], 0.0, 0.0
         for p in c:
             peak = max(peak, p["equity"])
             dd = max(dd, 1 - p["equity"] / peak)
         cl = [x for x in s["closed"] if x["closed"] > s["curve"][i]["t"]]
-        rows.append({"key": key, "name": name, "ret": (c[-1]["equity"] / base - 1) * 100, "dd": dd * 100, "n": len(cl), "wins": sum(x["pnl"] > 0 for x in cl), "open": len(s["positions"]), "k": len(c)})
-    return {"since": t0, "runs": min(r.pop("k") for r in rows), "rows": rows}
+        if not late:
+            runs.append(len(c))
+        rows.append({"key": key, "name": name, "ret": (c[-1]["equity"] / base - 1) * 100, "dd": dd * 100, "n": len(cl), "wins": sum(x["pnl"] > 0 for x in cl), "open": len(s["positions"]),
+                     **({"since": s["curve"][0]["t"]} if late else {})})
+    return {"since": t0, "runs": min(runs), "rows": rows}
 
 
 def view(st, eq, signals, warn, entry=ENTRY, min_items=MIN_ITEMS):
