@@ -214,6 +214,18 @@ class T(unittest.TestCase):
         _, v = P.run(st, cs, T0 + 8 * H, lambda s, t: bars(t if t is not None else T0, [(100, 100, 100, 100)], 100.0), lambda s, t: [], **P.OPTS["paper_sw"])
         self.assertTrue({"C8", "C6", "C3", "C1"} <= {p["sym"] for p in v["positions"]})
 
+    def test_five_account(self):
+        cs = [{**coin(f"C{i}", -9 if i == 0 else -5, n=15), "rank": 10 - i} for i in range(10)]     # C9 市值第 1；C0 分数最强但市值最小
+        gb = lambda s, since: bars(T0, (), 100.0)
+        st, v = P.run(None, cs, T0, gb, lambda s, t: [], 5, 12, **P.OPTS["paper_five"])
+        self.assertEqual({p["sym"] for p in v["positions"]}, {"C9", "C8", "C7", "C6", "C5"})
+        self.assertAlmostEqual(v["positions"][0]["risk"], 300, 0)
+        self.assertEqual({s["sym"]: s["state"] for s in v["signals"]}["C0"], "已满 5 仓，不开仓")
+        self.assertEqual((v["rules"]["max_pos"], v["rules"]["risk"], v["rules"]["entry"]), (5, 0.015, 5))
+        next(c for c in cs if c["sym"] == "C9")["total"] = 0                                        # 平掉一仓，补上排名下一个
+        _, v = P.run(st, cs, T0 + 8 * H, lambda s, t: bars(t if t is not None else T0, [(100, 100, 100, 100)], 100.0), lambda s, t: [], 5, 12, **P.OPTS["paper_five"])
+        self.assertEqual({p["sym"] for p in v["positions"]}, {"C8", "C7", "C6", "C5", "C4"})
+
     # ---------- 鲸鱼策略 ----------
     def whale(self, st, coins, now, rows=(), last=100.0, funding=()):
         st = copy.deepcopy(st)

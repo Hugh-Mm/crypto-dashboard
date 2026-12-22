@@ -413,7 +413,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   </section>
 
   <section id="v-paper" hidden>
-    <div class="seg" id="pp-seg" role="group" aria-label="账户"><button type="button" data-p="paper">矩阵账户</button><button type="button" data-p="paper_combo">组合账户</button><button type="button" data-p="paper_super">超级账户</button><button type="button" data-p="paper_whale">鲸鱼策略</button><button type="button" data-p="paper_10d">十天止亏</button><button type="button" data-p="paper_714">限时止盈</button><button type="button" data-p="paper_sw">强弱分工</button></div>
+    <div class="seg" id="pp-seg" role="group" aria-label="账户"><button type="button" data-p="paper">矩阵账户</button><button type="button" data-p="paper_combo">组合账户</button><button type="button" data-p="paper_super">超级账户</button><button type="button" data-p="paper_whale">鲸鱼策略</button><button type="button" data-p="paper_10d">十天止亏</button><button type="button" data-p="paper_714">限时止盈</button><button type="button" data-p="paper_sw">强弱分工</button><button type="button" data-p="paper_five">五仓策略</button></div>
     <p class="lg" id="pp-lede" style="margin:10px 0"></p>
     <div class="panel" id="pp-cmp" style="margin-bottom:16px" hidden></div>
     <div id="pp-warn"></div>
@@ -586,7 +586,7 @@ $('kpis').innerHTML = kpis.map(k => `<div class="kpi"><span>${esc(k[0])}</span><
     $('ov-focus').innerHTML = O.focus.map(f => `<li>${pill(f.dir, f.dir > 0 ? '偏多' : f.dir < 0 ? '偏空' : '等待')}<span><button type="button" class="ln" data-go="${f.tag.startsWith('靠近') ? 'levels' : 'matrix'}" data-coin="${esc(f.sym)}">${cs(f.sym)}：${esc(f.tag)}</button><small>${esc(f.text)}</small></span></li>`).join('') || '<li style="display:block" class="lg">现在没有特别突出的币。</li>';
     $('ov-ev').innerHTML = O.events.map(e => `<li><span>${bjt(e.utc, e.timed)}</span><span><button type="button" class="ln" data-go="${esc(e.tab)}">${esc(e.title)}</button><small>${esc(e.text)}</small></span></li>`).join('') || '<li style="display:block" class="lg">近期没有已知事件。</li>';
   }
-  const d2 = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(2), AC = [['paper', '矩阵账户', '矩阵'], ['paper_combo', '组合账户', '组合'], ['paper_super', '超级账户', '超级'], ['paper_whale', '鲸鱼策略', '鲸鱼'], ['paper_10d', '十天止亏', '十天'], ['paper_714', '限时止盈', '限时'], ['paper_sw', '强弱分工', '强弱']].filter(x => D[x[0]]);
+  const d2 = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(0), AC = [['paper_five', '五仓策略', '五仓'], ['paper', '矩阵账户', '矩阵'], ['paper_combo', '组合账户', '组合'], ['paper_super', '超级账户', '超级'], ['paper_whale', '鲸鱼策略', '鲸鱼'], ['paper_10d', '十天止亏', '十天'], ['paper_714', '限时止盈', '限时'], ['paper_sw', '强弱分工', '强弱']].filter(x => D[x[0]]);
   if (!AC.length) $('ov-paper').innerHTML = '<p class="lg">本次没有算出纸上交易结果。</p>';
   else {
     const all = AC.flatMap(([k, , n]) => D[k].positions.map(p => ({...p, n}))), syms = pin([...new Set(all.map(p => p.sym))], y => y);
@@ -919,7 +919,7 @@ renderWhales();
   const px = v => !num(v) ? '—' : v >= 1000 ? Math.round(v).toLocaleString('en-US') : v >= 1 ? v.toFixed(2) : v.toPrecision(4);
   const bj = t => { const d = new Date(t.replace(' ', 'T') + ':00Z').getTime() + 8 * 3600000, x = new Date(d).toISOString(); return x.slice(5, 10) + ' ' + x.slice(11, 16); };
   const sd = d => `<b class="${d > 0 ? 'up' : 'dn'}" style="font-weight:600">${d > 0 ? '做多' : '做空'}</b>`;
-  let acct = ['paper_combo', 'paper_super', 'paper_whale', 'paper_10d', 'paper_714', 'paper_sw'].includes(store.get('cd-paper')) ? store.get('cd-paper') : 'paper';
+  let acct = ['paper_combo', 'paper_super', 'paper_whale', 'paper_10d', 'paper_714', 'paper_sw', 'paper_five'].includes(store.get('cd-paper')) ? store.get('cd-paper') : 'paper';
   const C = D.paper_cmp;
   if (C && C.rows.length > 1) {
     $('pp-cmp').hidden = false;
@@ -927,9 +927,9 @@ renderWhales();
     $('pp-cmp').innerHTML = `<div class="ph"><h2>同一起点比收益</h2><span class="hint">从北京时间 ${bj(C.since)} 算起</span></div><table class="ct"><thead><tr><th>账户</th><th>收益</th><th>最大回撤</th><th>已平仓</th><th>胜率</th></tr></thead><tbody>${C.rows.map(x => `<tr><td>${esc(x.name)}${C.runs > 1 && x.ret === best ? '<span class="tag o">领先</span>' : ''}</td><td class="${cls(x.ret)}"><b>${pc(x.ret, 2)}</b></td><td>${x.dd.toFixed(1)}%</td><td>${x.n} 笔</td><td>${x.n ? (x.wins / x.n * 100).toFixed(0) + '%' : '—'}</td></tr>`).join('')}</tbody></table><p class="lg" style="margin-top:8px">账户之间信号有重叠，短期差距大多是运气。鲸鱼策略的仓位大得多，涨跌幅度也会大得多，要连回撤一起看。至少看 4～8 周、每个账户平仓 30 笔以上再下结论。</p>`;
   }
   const draw = () => {
-  const P = D[acct], cb = acct === 'paper_combo', sp = acct === 'paper_super' || acct === 'paper_714', wl = acct === 'paper_whale', lm = ((D[acct] || {}).rules || {}).limits;
+  const P = D[acct], cb = acct === 'paper_combo', sp = ['paper_super', 'paper_714', 'paper_five'].includes(acct), wl = acct === 'paper_whale', lm = ((D[acct] || {}).rules || {}).limits;
   document.querySelectorAll('#pp-seg button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.p === acct)));
-  $('pp-lede').innerHTML = wl ? '信号和矩阵账户完全相同，只换成 Hyperliquid 大户的打法：重仓、集中在 BTC 和 ETH、反弹再加仓、不设止损、拿到信号消失。用来比较打法本身。历史回放赚得多，但账户曾从最高点回撤 84%。' : acct === 'paper_sw' ? '信号和退出规则与矩阵账户完全相同，但只做多市值排名前 5 的币、只做空后 5 的币，每笔风险 1.5%。用来检验“空弱多强”是不是更稳。' : acct === 'paper_10d' ? '信号和规则与矩阵账户完全相同，只多一条：开仓满 10 天、还没到过 2R 而且在亏的单子直接平掉。和矩阵账户比，就能看出这条规则有没有用。' : acct === 'paper_714' ? '信号和规则与超级账户完全相同，只多两条：满 7 天没到 2R 先平一半，满 14 天还没到就全平。和超级账户比，就能看出限时有没有用。' : (sp ? '看超级评分 15 条共用标准，多空相差 5 条开仓。' : cb ? '只看 4 项：均线、持仓量、资金费率、散户多空比，多空相差 2 条开仓。均线定方向，另外三项看有没有拥挤。' : '看评分矩阵 9 条标准，多空相差 4 条开仓。') + '矩阵、组合、超级三个账户其他规则完全一样，用来比较哪套信号更赚钱。';
+  $('pp-lede').innerHTML = wl ? '信号和矩阵账户完全相同，只换成 Hyperliquid 大户的打法：重仓、集中在 BTC 和 ETH、反弹再加仓、不设止损、拿到信号消失。用来比较打法本身。历史回放赚得多，但账户曾从最高点回撤 84%。' : acct === 'paper_sw' ? '信号和退出规则与矩阵账户完全相同，但只做多市值排名前 5 的币、只做空后 5 的币，每笔风险 1.5%。用来检验“空弱多强”是不是更稳。' : acct === 'paper_five' ? '和仓位计算器的规则一样：超级评分到 ±5 开仓，最多 5 仓，每笔风险 1.5%。用来对照你手动做单的结果，也给以后自动交易作参考。' : acct === 'paper_10d' ? '信号和规则与矩阵账户完全相同，只多一条：开仓满 10 天、还没到过 2R 而且在亏的单子直接平掉。和矩阵账户比，就能看出这条规则有没有用。' : acct === 'paper_714' ? '信号和规则与超级账户完全相同，只多两条：满 7 天没到 2R 先平一半，满 14 天还没到就全平。和超级账户比，就能看出限时有没有用。' : (sp ? '看超级评分 15 条共用标准，多空相差 5 条开仓。' : cb ? '只看 4 项：均线、持仓量、资金费率、散户多空比，多空相差 2 条开仓。均线定方向，另外三项看有没有拥挤。' : '看评分矩阵 9 条标准，多空相差 4 条开仓。') + '矩阵、组合、超级三个账户其他规则完全一样，用来比较哪套信号更赚钱。';
   fixedCharts.splice(0, fixedCharts.length, ...fixedCharts.filter(x => x[0] !== 'ch-paper'));
   if (!P) { ['pp-warn', 'pp-pos', 'pp-closed', 'pp-sig', 'pp-log', 'pp-rules', 'ch-paper'].forEach(x => { $(x).innerHTML = ''; }); $('pp-kpi').innerHTML = '<p>这个账户本次没有结果，状态保持不变，下次会补查。</p>'; }
   else {
@@ -983,11 +983,12 @@ renderWhales();
       `成本：每边手续费 ${(r.fee * 100).toFixed(2)}% + 滑点 ${(r.slip * 100).toFixed(2)}%，资金费按 OKX 实际结算费率计。`,
       `模拟结果不代表实盘表现，不构成投资建议。`] : [
       `起始资金 ${m2(P.start_equity)}，全仓模式，只做核心 10 币，每个币同时最多一笔。`,
-      `开仓：净分 ≤ −${r.entry} 开空，≥ +${r.entry} 开多，每次更新（8 小时）检查一次。分数绝对值大的优先，同分按市值。`,
+      `开仓：净分 ≤ −${r.entry} 开空，≥ +${r.entry} 开多，每次更新（8 小时）检查一次。${r.max_pos ? '达标的按市值从大到小开。' : '分数绝对值大的优先，同分按市值。'}`,
+      ...(r.max_pos ? [`同时最多 ${r.max_pos} 仓，平了一半的也算一仓；满了就等平掉一仓再开，不换仓。`, '历史回放（每月按当时成交额前 10 名，含资金费，2023 年 10 月起，本金 $304，取 36 次中间值）：+187%、回撤 20%。只还原了 15 条里的 13 条。'] : []),
       `止损：开仓价 ± ${r.stop_atr} 倍日线 ATR（14 天平均波幅），这段距离叫 1R。止损只往有利方向移。`,
       `止盈：盈利到 ${r.tp1_r}R 先平一半，止损移到保本价；剩下的等分数退出。`,
       `分数退出（净分 = 多的条数 − 空的条数）：空单净分回到 0 或以上、多单回到 0 或以下时全部平仓。`,
-      `仓位：每笔到止损最多亏权益的 ${r.risk * 100}%，全部持仓合计最多 ${r.max_heat * 100}%；总仓位不超过权益的 ${r.max_lev} 倍。`,
+      `仓位：每笔到止损最多亏权益的 ${+(r.risk * 100).toFixed(2)}%，全部持仓合计最多 ${r.max_heat * 100}%；总仓位不超过权益的 ${r.max_lev} 倍。`,
       ...(r.side ? [`只做多市值排名前 ${r.side} 名、只做空后 ${r.side} 名（按 30 天平均市值，只管开仓，开了以后排名变化不影响）。`, '历史回放（每月按当时成交额前 10 名，含资金费，取 12 次中间值）：+170%、回撤 17%，矩阵账户同口径 +142%、24%。但用今天的名单回放结论相反，因为后排的 ZEC、HYPE 后来大涨，这条规则不会做多它们。'] : []),
       ...(lm ? [`到期规则（只管没到过 2R 的单子）：${lm.map(x => `满 ${x.days} 天${x.losing ? '还在亏就全平' : x.frac === 1 ? '还没到 2R 就全平' : '没到 2R 先平一半，剩下的到 2R 全平'}`).join('；')}。每次更新时检查，按当时价格平。`, '到期全平后，要等这个币的信号消失过一次，才会再开同方向的单子。',
         acct === 'paper_10d' ? '历史回放（每月按当时成交额前 10 名，含资金费，打乱顺序 16 次取中间值）：+161%、回撤 26%，矩阵账户同口径 +146%、26%。' : '历史回放（每月按当时成交额前 10 名，含资金费，打乱顺序 16 次取中间值）：+216%、回撤 21%，超级账户同口径 +157%、20%；换成今天的名单则是 +319% 对 +366%，优势不稳定。'] : []),
@@ -1442,7 +1443,7 @@ renderWhales();
     '自动平仓只改这里的记录，<b>不会在交易所下单</b>。真实仓位请在交易所设好止盈止损单。',
     `打开页面时，会补查从上次到现在有没有碰到价位：先碰到止损就全部平仓，到 ${r.tp1_r}R 就平一半、止损移到保本价。页面开着时每分钟查一次。`,
     '在 GitHub Pages 网址上直接连 OKX 永续行情，按 5 分钟 K 线核对（超过一天没打开的部分用 1 小时 K 线）。连不上 OKX 时，用网页每 8 小时更新时自带的 1 小时 K 线，会晚一些；刚加入的那一小时查不到。',
-    `账户权益 = 本金 + 填写后的已实现盈亏 + 未实现盈亏，和交易所的“保证金余额”对应。资金费、充值、提现不会自动计入，差得多了就按交易所的钱包余额改一次本金。“按规则数量”和“建议数量”是碰到止损正好亏权益 ${pct1(r.risk)} 的数量，不含手续费。计算器按最多 ${r.max_pos} 仓、每笔 ${pct1(r.risk)} 算；纸上账户仍是每笔 1%，不限仓数。`,
+    `账户权益 = 本金 + 填写后的已实现盈亏 + 未实现盈亏，和交易所的“保证金余额”对应。资金费、充值、提现不会自动计入，差得多了就按交易所的钱包余额改一次本金。“按规则数量”和“建议数量”是碰到止损正好亏权益 ${pct1(r.risk)} 的数量，不含手续费。计算器按最多 ${r.max_pos} 仓、每笔 ${pct1(r.risk)} 算；纸上“五仓策略”账户用的是同一套规则，可以对照。`,
     '分数退出不会自动平仓，只在持仓里提醒，由你决定。',
     '手机提醒：同步后由 GitHub 每 10 分钟查一次价格并推送，会有延迟，不能代替止损单。同步的内容是公开的；加仓、平仓后要再同步一次。',
     '自动记录和实际不符时，点“撤销”恢复仓位，同时会关闭这笔的自动平仓。',

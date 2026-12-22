@@ -13,6 +13,7 @@
   E 十天止亏：信号和规则同 A，另加：满 10 天还在亏就平（state/paper_10d.json）
   F 限时止盈：信号和规则同 C，另加：满 7 天没到 2R 平一半，满 14 天没到全平（state/paper_714.json）
   G 强弱分工：信号和规则同 A，但只做多市值排名前 5、只做空后 5，每笔风险 1.5%（state/paper_sw.json）
+  H 五仓策略：信号和退出同 C，但最多 5 仓、每笔风险 1.5%、按市值先后开，和网页仓位计算器的规则一样（state/paper_five.json）
 状态文件里有全部成交记录，页面用的数据由 run() 返回。
 """
 import datetime as dt, json, math, os
@@ -33,8 +34,8 @@ COMBO_ENTRY, COMBO_MIN = 2, 4
 ACCOUNTS = [("paper", "paper.json", "矩阵账户", ENTRY, MIN_ITEMS), ("paper_combo", "paper_combo.json", "组合账户", COMBO_ENTRY, COMBO_MIN),
             ("paper_super", "paper_super.json", "超级账户", 5, 12), ("paper_whale", "paper_whale.json", "鲸鱼策略", ENTRY, MIN_ITEMS),
             ("paper_10d", "paper_10d.json", "十天止亏", ENTRY, MIN_ITEMS), ("paper_714", "paper_714.json", "限时止盈", 5, 12),
-            ("paper_sw", "paper_sw.json", "强弱分工", ENTRY, MIN_ITEMS)]
-SIGNAL = {"paper_whale": "paper", "paper_10d": "paper", "paper_714": "paper_super", "paper_sw": "paper"}   # 信号和哪个账户相同
+            ("paper_sw", "paper_sw.json", "强弱分工", ENTRY, MIN_ITEMS), ("paper_five", "paper_five.json", "五仓策略", 5, 12)]
+SIGNAL = {"paper_whale": "paper", "paper_10d": "paper", "paper_714": "paper_super", "paper_sw": "paper", "paper_five": "paper_super"}   # 信号和哪个账户相同
 # 到期规则，只对还没到 2R 的仓位：(满几天, 只平亏损的, 平掉现有仓位的比例, 原因)。到期全平后，等信号消失过一次才再开同方向
 LIMITS = {"paper_10d": ((10, True, 1.0, "满 10 天还亏"),),
           "paper_714": ((7, False, 0.5, "满 7 天平一半"), (14, False, 1.0, "满 14 天没到 2R"))}
@@ -46,7 +47,7 @@ BAR = 300_000            # 5 分钟
 COST = FEE + SLIP
 
 
-OPTS = {**{k: {"limits": v} for k, v in LIMITS.items()}, "paper_sw": {"side": True, "risk": 0.015}}   # 传给 run() 的额外参数
+OPTS = {**{k: {"limits": v} for k, v in LIMITS.items()}, "paper_sw": {"side": True, "risk": 0.015}, "paper_five": {"max_pos": 5, "risk": 0.015}}   # 传给 run() 的额外参数
 
 
 def iso(ms):
@@ -235,8 +236,8 @@ def time_limits(st, p, limits, now):
     return False
 
 
-def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS, limits=(), side=False, risk=RISK):
-    """coins：[{sym, tier, atr, total, n, rank}]。side：只做多排名前一半、只做空后一半。risk：每笔风险。返回 (新状态, 页面数据)。"""
+def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS, limits=(), side=False, risk=RISK, max_pos=None):
+    """coins：[{sym, tier, atr, total, n, rank}]。side：只做多排名前一半、只做空后一半。risk：每笔风险。max_pos：最多几仓，设了就按市值排名先后开。返回 (新状态, 页面数据)。"""
     each = risk
     st = st or new_state(now)
     warn, last, by = [], {}, {c["sym"]: c for c in coins}
@@ -294,7 +295,7 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
     signals = {}
     place = {c["sym"]: i for i, c in enumerate(sorted(core, key=lambda c: c.get("rank") or 999))} if side else {}
     half = len(core) // 2
-    for c in sorted(core, key=lambda c: -abs(c["total"])):
+    for c in sorted(core, key=lambda c: (c.get("rank") or 999) if max_pos else -abs(c["total"])):
         sym, s = c["sym"], c["total"]
         d = 1 if s >= entry else -1 if s <= -entry else 0
         row = signals[sym] = {"sym": sym, "total": s, "dir": d, "state": "", "opened": False}
@@ -322,6 +323,9 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
         until = st["stops"].get(f"{sym}:{d}", -math.inf) + COOL_H * 3_600_000
         if now < until:
             row["state"] = f"止损冷却中，到北京时间 {iso(until + 8 * 3_600_000)[5:]}"
+            continue
+        if max_pos and len(st["positions"]) >= max_pos:
+            row["state"] = f"已满 {max_pos} 仓，不开仓"
             continue
         eq, px = equity(), last[sym]
         dist = STOP_ATR * c["atr"]
@@ -355,7 +359,7 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
     st["curve"].append({"t": iso(now), "equity": round(eq, 2), "balance": round(st["balance"], 2)})
     st["updated"] = iso(now)
     v = view(st, eq, [signals[c["sym"]] for c in core], warn, entry, min_items)
-    v["rules"].update(risk=each, side=half if side else None)
+    v["rules"].update(risk=each, side=half if side else None, max_pos=max_pos)
     if limits:
         v["rules"]["limits"] = [{"days": x[0], "losing": x[1], "frac": x[2]} for x in limits]
         for q in v["positions"]:                 # 下一个到期时间
