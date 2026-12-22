@@ -20,8 +20,14 @@ UA = {"User-Agent": "crypto-indicator-dashboard/1.0", "Accept": "application/jso
 
 def get(url, headers=None, data=None, method=None):
     req = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None, headers={**UA, **(headers or {})}, method=method)
-    with urllib.request.urlopen(req, timeout=20) as r:
-        return json.loads(r.read().decode())
+    for wait in (5, 15, 30, None):
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return json.loads(r.read().decode())
+        except urllib.error.HTTPError as e:      # 对方临时故障时重试；只重试读取，避免重复发评论
+            if data is not None or e.code < 500 or wait is None:
+                raise
+            time.sleep(wait)
 
 
 # ---------- 行情：OKX 优先，取不到换 Gate ----------
