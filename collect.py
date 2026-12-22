@@ -1021,6 +1021,7 @@ def main():
             return memo[kind, s, t]
         return f
     def signal(key, c):
+        key = paper.SIGNAL.get(key, key)
         if key == "paper_combo":
             return paper.combo(c["score"]["items"])
         if key == "paper_super":
@@ -1031,7 +1032,7 @@ def main():
     for key, fname, name, entry, least in paper.ACCOUNTS:
         def go():
             pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": t, "n": n} for c in coins for t, n in [signal(key, c)]]
-            return (paper.run_whale if key == paper.WHALE else paper.run)(paper.load(os.path.join(STATE, fname)), pin, int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), entry, least)
+            return (paper.run_whale if key == paper.WHALE else paper.run)(paper.load(os.path.join(STATE, fname)), pin, int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), entry, least, **({"limits": paper.LIMITS[key]} if key in paper.LIMITS else {}))
         pstates[key], pviews[key] = safe(go, (None, None), name)
         for w in (pviews[key] or {}).get("warn", []):
             log(f"  [paper] {name}：{w}")

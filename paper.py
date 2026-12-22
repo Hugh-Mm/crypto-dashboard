@@ -10,6 +10,8 @@
   C 超级评分：15 条共用标准，±5 开仓（state/paper_super.json）
   D 鲸鱼策略：信号同 A；目标 3 倍杠杆，BTC、ETH 各占 1/3，先开一半、反弹 1 ATR 补满；不设止损、不提前止盈，
     只按分数退出，权益不够维持保证金就全部爆仓（state/paper_whale.json，run_whale）
+  E 十天止亏：信号和规则同 A，另加：满 10 天还在亏就平（state/paper_10d.json）
+  F 限时止盈：信号和规则同 C，另加：满 7 天没到 2R 平一半，满 14 天没到全平（state/paper_714.json）
 状态文件里有全部成交记录，页面用的数据由 run() 返回。
 """
 import datetime as dt, json, math, os
@@ -29,7 +31,12 @@ COMBO = ("ma", "oi", "funding", "ls")   # 关键组合：均线定方向，另�
 COMBO_ENTRY, COMBO_MIN = 2, 4
 # (页面数据的键, 状态文件, 名称, 开仓门槛, 至少要有几项数据)
 ACCOUNTS = [("paper", "paper.json", "矩阵账户", ENTRY, MIN_ITEMS), ("paper_combo", "paper_combo.json", "组合账户", COMBO_ENTRY, COMBO_MIN),
-            ("paper_super", "paper_super.json", "超级账户", 5, 12), ("paper_whale", "paper_whale.json", "鲸鱼策略", ENTRY, MIN_ITEMS)]
+            ("paper_super", "paper_super.json", "超级账户", 5, 12), ("paper_whale", "paper_whale.json", "鲸鱼策略", ENTRY, MIN_ITEMS),
+            ("paper_10d", "paper_10d.json", "十天止亏", ENTRY, MIN_ITEMS), ("paper_714", "paper_714.json", "限时止盈", 5, 12)]
+SIGNAL = {"paper_whale": "paper", "paper_10d": "paper", "paper_714": "paper_super"}   # 信号和哪个账户相同
+# 到期规则，只对还没到 2R 的仓位：(满几天, 只平亏损的, 平掉现有仓位的比例, 原因)。到期全平后，等信号消失过一次才再开同方向
+LIMITS = {"paper_10d": ((10, True, 1.0, "满 10 天还亏"),),
+          "paper_714": ((7, False, 0.5, "满 7 天平一半"), (14, False, 1.0, "满 14 天没到 2R"))}
 WHALE = "paper_whale"
 W_LEV, W_MAJOR = 3.0, {"BTC": 1 / 3, "ETH": 1 / 3}   # 目标总杠杆；其余核心币平分剩下的 1/3
 W_FIRST, W_ADD_ATR = 0.5, 1.0                         # 先开一半；从开仓后最有利的价格回撤 1 ATR 时补满
@@ -147,6 +154,10 @@ def replay(st, p, bars, funding):
             _log(st, b["t"], sym, why, px, f"{'多' if d > 0 else '空'}单全部平仓", p["id"], net)
             return
         if not p["tp1_done"] and d * (fav - p["tp1"]) >= 0:
+            if p.get("cut"):                     # 到期规则已经平过一半，剩下的到 2R 全平
+                net = _reduce(st, p, p["qty"], p["tp1"], b["t"], "2R 止盈")
+                _log(st, b["t"], sym, "2R 全平", p["tp1"], "之前到期已平一半，剩下的全部止盈", p["id"], net)
+                return
             net = _reduce(st, p, p["qty0"] * TP1_FRAC, p["tp1"], b["t"], "2R 止盈")
             p["tp1_done"] = True
             p["stop"] = p["entry"] * (1 + d * 2 * COST)
@@ -201,7 +212,26 @@ def combo(items):
     return sum(v), len(v)
 
 
-def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS):
+def time_limits(st, p, limits, now):
+    """到期规则。全部平掉时返回 True。"""
+    for i, (days, losing, frac, why) in enumerate(limits):
+        if p["tp1_done"] or i in p.get("lim", []) or now - p["opened_ms"] < days * 86_400_000:
+            continue
+        px = p["last"]
+        net = p["realized"] - p["fees"] - p["funding"] + (p["dir"] * (px - p["entry"]) - px * COST) * p["qty"]   # 现在平掉的净盈亏
+        if losing and net >= 0:
+            continue
+        p.setdefault("lim", []).append(i)
+        got = _reduce(st, p, p["qty"] * frac, px, now, why)
+        _log(st, now, p["sym"], why, px, "全部平仓" if frac == 1 else "剩下的到 2R 全平，满 14 天没到也全平", p["id"], got)
+        if frac == 1:
+            st.setdefault("wait", {})[p["sym"]] = p["dir"]
+            return True
+        p["cut"] = True
+    return False
+
+
+def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS, limits=()):
     """coins：[{sym, tier, atr, total, n}]。返回 (新状态, 页面数据)。"""
     st = st or new_state(now)
     warn, last, by = [], {}, {c["sym"]: c for c in coins}
@@ -245,6 +275,8 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS)
         if why:
             net = _reduce(st, p, p["qty"], last[sym], now, why)
             _log(st, now, sym, why, last[sym], f"净分 {c['total']:+d}" if c else "不再有评分", p["id"], net)
+        elif limits:
+            time_limits(st, p, limits, now)
 
     # 3) 新开仓：总分绝对值大的优先，同分按市值排名
     for c in core:
@@ -259,6 +291,8 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS)
         sym, s = c["sym"], c["total"]
         d = 1 if s >= entry else -1 if s <= -entry else 0
         row = signals[sym] = {"sym": sym, "total": s, "dir": d, "state": "", "opened": False}
+        if c["n"] >= min_items and d != st.get("wait", {}).get(sym, d):
+            del st["wait"][sym]                  # 信号消失过了，可以重新开
         if sym in st["positions"]:
             q = st["positions"][sym]
             row["state"] = "持有多单" if q["dir"] > 0 else "持有空单"
@@ -271,6 +305,9 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS)
             continue
         if sym not in last or not c["atr"]:
             row["state"] = "缺少价格或 ATR，不开仓"
+            continue
+        if st.get("wait", {}).get(sym) == d:
+            row["state"] = "到期平过仓，等信号消失一次再开"
             continue
         until = st["stops"].get(f"{sym}:{d}", -math.inf) + COOL_H * 3_600_000
         if now < until:
@@ -307,7 +344,14 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS)
     st["max_dd"] = max(st["max_dd"], 1 - eq / st["peak"])
     st["curve"].append({"t": iso(now), "equity": round(eq, 2), "balance": round(st["balance"], 2)})
     st["updated"] = iso(now)
-    return st, view(st, eq, [signals[c["sym"]] for c in core], warn, entry, min_items)
+    v = view(st, eq, [signals[c["sym"]] for c in core], warn, entry, min_items)
+    if limits:
+        v["rules"]["limits"] = [{"days": x[0], "losing": x[1], "frac": x[2]} for x in limits]
+        for q in v["positions"]:                 # 下一个到期时间
+            p = st["positions"][q["sym"]]
+            nx = next(((d, lo, f) for i, (d, lo, f, _) in enumerate(limits) if i not in p.get("lim", []) and (now - p["opened_ms"] < d * 86_400_000 or lo)), None)
+            q.update(cut=bool(p.get("cut")), due=None if p["tp1_done"] or not nx else {"at": iso(p["opened_ms"] + nx[0] * 86_400_000), "losing": nx[1], "frac": nx[2]})
+    return st, v
 
 
 def run_whale(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS):

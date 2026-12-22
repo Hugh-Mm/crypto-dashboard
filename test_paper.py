@@ -151,6 +151,54 @@ class T(unittest.TestCase):
         self.assertEqual([(x["name"], round(x["ret"], 6), x["n"]) for x in r["rows"]], [("矩阵账户", 5.0, 1), ("超级账户", 1.0, 0)])
         self.assertIsNone(P.compare({"paper": a}))
 
+    # ---------- 到期规则 ----------
+    def lim(self, st, key, total, day, rows=(), last=100.0):
+        st = copy.deepcopy(st)
+        gb = lambda s, since: bars(since if since is not None else T0, rows, last)
+        st, v = P.run(st, [coin(total=total)], T0 + day * 24 * H, gb, lambda s, t: [], limits=P.LIMITS[key])
+        self.audit(st, v)
+        return st, v
+
+    def test_10d_closes_only_losers(self):
+        st, v = self.lim(None, "paper_10d", -4, 0)
+        self.assertEqual(v["positions"][0]["due"], {"at": P.iso(T0 + 240 * H), "losing": True, "frac": 1.0})
+        same, v = self.lim(st, "paper_10d", -4, 9.9, last=104)
+        self.assertEqual(len(v["positions"]), 1)                        # 没满 10 天
+        win, v = self.lim(st, "paper_10d", -4, 10, last=95)
+        self.assertEqual(len(v["positions"]), 1)                        # 满 10 天但在赚
+        _, v = self.lim(win, "paper_10d", -4, 12, last=103)
+        self.assertEqual(v["closed"][0]["why"], "满 10 天还亏")           # 之后转亏也平
+        st, v = self.lim(st, "paper_10d", -4, 10, last=104)
+        self.assertEqual((v["closed"][0]["why"], v["signals"][0]["state"]), ("满 10 天还亏", "到期平过仓，等信号消失一次再开"))
+        st, v = self.lim(st, "paper_10d", -5, 11, last=104)
+        self.assertEqual(v["positions"], [])
+        st, v = self.lim(st, "paper_10d", -3, 12, last=104)             # 信号消失
+        _, v = self.lim(st, "paper_10d", -4, 13, last=104)
+        self.assertEqual(len(v["positions"]), 1)
+        _, v = self.lim(st, "paper_10d", 4, 13, last=104)
+        self.assertEqual(v["positions"][0]["dir"], 1)
+
+    def test_714_half_then_all(self):
+        st, _ = self.lim(None, "paper_714", -5, 0)
+        q = st["positions"]["BTC"]["qty"]
+        st, v = self.lim(st, "paper_714", -5, 7, last=95)
+        self.assertAlmostEqual(st["positions"]["BTC"]["qty"], q / 2)
+        self.assertEqual((v["positions"][0]["cut"], v["positions"][0]["due"]["at"], len(v["closed"])), (True, P.iso(T0 + 336 * H), 0))
+        again, _ = self.lim(st, "paper_714", -5, 8, last=95)
+        self.assertAlmostEqual(again["positions"]["BTC"]["qty"], q / 2)   # 只平一次
+        _, v = self.lim(st, "paper_714", -5, 14, last=95)
+        self.assertEqual(v["closed"][0]["why"], "满 14 天没到 2R")
+        s2, v = self.lim(st, "paper_714", -5, 9, [(95, 96, 79, 82), (82, 120, 81, 118)], 100)   # 平过一半后到 2R：剩下的全平
+        self.assertEqual((v["closed"][0]["why"], len(v["closed"])), ("2R 止盈", 1))
+        self.assertIn("2R 全平", [l["act"] for l in s2["log"]])
+
+    def test_limits_skip_after_2r(self):
+        st, _ = self.lim(None, "paper_714", -5, 0)
+        st, v = self.lim(st, "paper_714", -5, 3, [(100, 100, 79, 85)], 85)
+        self.assertTrue(v["positions"][0]["tp1_done"])
+        st, v = self.lim(st, "paper_714", -5, 15, [(85, 90, 84, 88)], 88)
+        self.assertEqual((len(v["positions"]), v["positions"][0]["due"], v["closed"]), (1, None, []))
+
     # ---------- 鲸鱼策略 ----------
     def whale(self, st, coins, now, rows=(), last=100.0, funding=()):
         st = copy.deepcopy(st)
