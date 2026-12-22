@@ -990,7 +990,10 @@ def main():
     with ThreadPoolExecutor(3) as ex:  # 三个币并行；各接口按币种或 IP 限速，超限会自动等待重试
         coins = list(ex.map(one, core + watch))
     tracking = safe(lambda: track_levels(coins, dt.datetime.now(dt.timezone.utc).date()), None, "tracking")
+    lv_log = load_json(os.path.join(DATA, "levels_log.json"), {})
     for m in coins:
+        if m.get("levels"):
+            m["levels"]["view"] = safe(lambda: levels.view(m["levels"], m.get("_d1"), lv_log, m["sym"]), None, f"{m['sym']} level view")
         for x in (m, m.get("gate"), m.get("binance"), m.get("hyperliquid")):
             for k in [k for k in x or {} if k.startswith("_")]:
                 del x[k]

@@ -242,7 +242,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
       <div class="panel">
         <div class="ph"><h2>支撑压力一览</h2><span class="hint">点一行查看完整分析</span></div>
         <div class="scroll"><table class="mx" id="lvtable"></table></div>
-        <p class="lg" style="margin-top:8px">候选价位来自前高前低、成交量分布、主动买卖集中区、合约多空建仓区、锚定均价、均线、周月高低点、整数关口、未回补 FVG、CME 缺口和期权墙，几种方法重合的区域更强。只做参考，不计入打分。</p>
+        <p class="lg" style="margin-top:8px">候选价位来自前高前低、成交量分布、主动买卖集中区、合约多空建仓区、锚定均价、均线、周月高低点、整数关口、未回补 FVG、CME 缺口和期权墙，几种方法重合的区域更强。方向分由 5 项合计（+2 或以上偏多，−2 或以下偏空），单独判断，不计入 9 项评分，也不影响纸上交易。</p>
       </div>
       <div class="panel" id="lvdetail"></div>
     </div>
@@ -522,9 +522,9 @@ const renderDetail = () => {
 const zr = z => `${price(z.lo)}–${price(z.hi)}`;
 const dist = (z, p) => pc(((z.lo + z.hi) / 2 / p - 1) * 100);
 const zc = (z, p, k) => z ? `${zr(z)}<span class="st ${esc(z.label)}">${esc(z.label)}</span><small class="${k}" style="display:block;font-size:12px">${dist(z, p)}</small>` : '—';
-$('lvtable').innerHTML = `<thead><tr><th>币种</th><th>现价</th><th>最近支撑</th><th>最近压力</th></tr></thead><tbody>` +
+$('lvtable').innerHTML = `<thead><tr><th>币种</th><th>现价</th><th>方向分</th><th>最近支撑</th><th>最近压力</th></tr></thead><tbody>` +
   coins.map(c => { const L = c.levels; if (!L) return ''; const s = (L.support || [])[0], r = (L.resistance || [])[0], rg = (L.range7 || {}).implied || (L.range7 || {}).realized;
-    return `<tr data-sym="${esc(c.sym)}" tabindex="0"><td><span class="sym">${esc(c.sym)}</span>${c.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</td><td>${price(L.price)}</td><td>${zc(s, L.price, 'up')}</td><td>${zc(r, L.price, 'dn')}</td></tr>`; }).join('') + '</tbody>';
+    return `<tr data-sym="${esc(c.sym)}" tabindex="0"><td><span class="sym">${esc(c.sym)}</span>${c.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</td><td>${price(L.price)}</td><td>${L.view ? `<span class="pill ${chipCls(L.view.dir)}">${esc(L.view.verdict)} ${sgn(L.view.total)}</span>` : '—'}</td><td>${zc(s, L.price, 'up')}</td><td>${zc(r, L.price, 'dn')}</td></tr>`; }).join('') + '</tbody>';
 const renderLevel = () => {
   const c = coins.find(x => x.sym === sel), L = c && c.levels;
   if (!L) { $('lvdetail').innerHTML = '<p>这个币今天没有算出支撑压力数据。</p>'; return; }
@@ -554,6 +554,8 @@ const renderLevel = () => {
   if (L.cme && L.cme.length) { const open = L.cme.filter(g => !g.filled); it.push(`<b>CME 缺口</b>（近似）：${open.length ? open.map(g => `${esc(g.date)} 周 ${price(g.lo)}–${price(g.hi)} 未回补`).join('；') : `近 ${L.cme.length} 个缺口都已回补`}`); }
   $('lvdetail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${esc(c.sym)}</span><span class="nm">支撑压力与大资金足迹</span></div><span class="big">${price(p)}</span></div>${scale}
     <div class="legend"><span><i style="background:var(--dn)"></i>压力区</span><span><i style="background:var(--up)"></i>支撑区</span><span><i style="background:rgba(79,179,232,.45)"></i>7 天预期范围</span><span><i style="background:var(--ink)"></i>现价</span></div>
+    ${L.view ? `<div class="ovd" style="margin-bottom:6px"><b class="${cls(L.view.dir)}">${esc(L.view.verdict)} ${sgn(L.view.total)}</b><small>支撑压力 ${L.view.n} 项合计，单独判断，不计入总分</small></div>
+    <ul class="why ow">${[['space', '空间'], ['power', '强度'], ['brk', '突破'], ['cost', '成本'], ['avwap', '锚定均价']].filter(k => L.view.items[k[0]] !== undefined).map(k => `<li><span class="ck ${chipCls(L.view.items[k[0]])}">${chipTxt(L.view.items[k[0]])}</span><b>${k[1]}</b><span>${esc(L.view.why[k[0]])}</span></li>`).join('')}</ul>` : ''}
     <div class="lv">${rows}</div><ul class="fp">${it.map(x => `<li>${x}</li>`).join('')}</ul>
     <p class="lg" style="margin-top:8px"><b>数据来源</b>：前高前低、均线、FVG、周月高低点用币安现货价格；成交密集区和锚定均价用 ${esc(J(c.src.vol))} 的现货成交量；主动买卖集中区用 ${esc(J(c.src.cvd))} 现货；多空成本区用 ${esc(J(oi && oi.src))} 合约（币安晚 1～2 天）${c.sym === 'BTC' || c.sym === 'ETH' ? '；期权墙和预期范围用 Deribit' : ''}。</p>`;
 };

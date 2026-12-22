@@ -383,3 +383,62 @@ def build(d1, h4, h1=None, venues=None, ma=None, walls=None, dvol=None, vol_d1=N
         "footprint": {"delta": dn, "oi": ob, "avwap": av},
         "range7": expected_range(d1, price, dvol),
     }
+
+
+# ---------- 支撑压力方向分（单独显示，不计入评分矩阵，也不影响纸上交易） ----------
+SPACE_X, STRONG_X, NEAR_ATR, BREAK_DAYS = 2.0, 1.5, 2.0, 3
+
+
+def breakout(d1, log, sym, price):
+    """最近 BREAK_DAYS 根已收盘日线里，收盘越过前一天记录的中 / 强区域，且现价仍在区域外侧。取最近一次。"""
+    today = utc(d1[-1]["t"]).date()
+    for b in reversed(d1[-1 - BREAK_DAYS:-1]):          # 最后一根是进行中的今天
+        day = utc(b["t"]).date()
+        zones = [z for z in (log.get(str(day - dt.timedelta(days=1))) or {}).get(sym, []) if z["label"] != "弱"]
+        for z in zones:
+            if z["side"] == "resistance" and b["c"] > z["hi"] and price > z["hi"]:
+                return 1, z, day, (today - day).days
+            if z["side"] == "support" and b["c"] < z["lo"] and price < z["lo"]:
+                return -1, z, day, (today - day).days
+    return 0, None, None, None
+
+
+def view(L, d1, log, sym):
+    """5 项方向判断，合计 ≥ +2 偏多，≤ −2 偏空。"""
+    p, a, s, why = L["price"], L["atr1d"], {}, {}
+    g = lambda v: f"{v:.5g}" if v < 10000 else f"{v:.0f}"
+    S, R = L["support"], L["resistance"]
+    if a and (S or R):
+        ds = max(0.0, p - S[0]["hi"]) / a if S else math.inf      # 距离以日线 ATR 为单位；没有区域视为很远
+        dr = max(0.0, R[0]["lo"] - p) / a if R else math.inf
+        s["space"] = 1 if dr >= SPACE_X * max(ds, 0.05) else -1 if ds >= SPACE_X * max(dr, 0.05) else 0
+        far = lambda v, n: f"{n} {v:.2f} ATR" if v < math.inf else f"没有{n}区"
+        why["space"] = f"离{far(ds, '支撑')}，离{far(dr, '压力')}" + {1: "，离支撑更近、上方空间更大", -1: "，离压力更近、下方空间更大", 0: "，两边差不多"}[s["space"]]
+        ss = sum(z["strength"] for z in S if (p - z["hi"]) / a <= NEAR_ATR)
+        rs = sum(z["strength"] for z in R if (z["lo"] - p) / a <= NEAR_ATR)
+        s["power"] = 0 if not ss and not rs else 1 if ss >= STRONG_X * rs else -1 if rs >= STRONG_X * ss else 0
+        why["power"] = f"2 ATR 内支撑强度 {ss:.1f}，压力强度 {rs:.1f}"
+    if d1 and len(d1) > BREAK_DAYS:
+        d, z, day, ago = breakout(d1, log, sym, p)
+        s["brk"] = d
+        why["brk"] = (f"{day} 日线收盘{'站上' if d > 0 else '跌破'}{z['label']}{'压力' if d > 0 else '支撑'}区 {g(z['lo'])}–{g(z['hi'])}，现价仍在{'上方' if d > 0 else '下方'}"
+                      if d else f"近 {BREAK_DAYS} 天没有日线收盘突破或跌破中、强区域" + (f"（区域从 {min(log)} 开始记录）" if log and len(log) <= BREAK_DAYS else ""))
+    ob = (L.get("footprint") or {}).get("oi") or {}
+    lo, sh = ob.get("long"), ob.get("short")
+    if lo or sh:
+        up, dn = bool(sh and p > sh["hi"]), bool(lo and p < lo["lo"])
+        s["cost"] = up - dn
+        z = lambda x: f"{g(x['lo'])}–{g(x['hi'])}"
+        t = ([f"空单成本区 {z(sh)}" + ("，空头被套" if up else "，空头盈利" if p < sh["lo"] else "，现价在区内")] if sh else []) + \
+            ([f"多单成本区 {z(lo)}" + ("，多头被套" if dn else "，多头盈利" if p > lo["hi"] else "，现价在区内")] if lo else [])
+        why["cost"] = "；".join(t)
+    av = (L.get("footprint") or {}).get("avwap") or {}
+    h, l = av.get("from_high"), av.get("from_low")
+    if h and l:
+        s["avwap"] = 1 if p > max(h, l) else -1 if p < min(h, l) else 0
+        why["avwap"] = f"高点锚定均价 {g(h)}，低点锚定均价 {g(l)}，现价" + {1: "高于两条", -1: "低于两条", 0: "在两条之间"}[s["avwap"]]
+    if not s:
+        return None
+    t = sum(s.values())
+    return {"items": s, "why": why, "total": t, "n": len(s), "dir": 1 if t >= 2 else -1 if t <= -2 else 0,
+            "verdict": "偏多" if t >= 2 else "偏空" if t <= -2 else "中性"}
