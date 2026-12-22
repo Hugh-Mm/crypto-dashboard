@@ -359,7 +359,7 @@ const drawCharts = () => [...charts, ...fixedCharts].forEach(([id, vals, opt]) =
 const cnt = {b: 0, w: 0, s: 0};
 core.forEach(c => { const t = c.score.total; t >= 3 ? cnt.b++ : t <= -3 ? cnt.s++ : cnt.w++; });
 $('verdict').innerHTML = `<span><b>${cnt.b}</b>偏多</span><span><b>${cnt.w}</b>观望</span><span><b>${cnt.s}</b>偏空</span>`;
-$('meta').textContent = `数据时间 ${D.generated_utc} UTC · 核心 10 币 + 候补 5 币 · 每 12 小时自动更新（北京时间 08:05、20:05）`;
+$('meta').textContent = `数据时间 ${D.generated_utc} UTC · 核心 10 币 + 候补 5 币 · 每 8 小时自动更新（北京时间 00:05、08:05、16:05）`;
 const btc = coins.find(c => c.sym === 'BTC') || {}, eth = coins.find(c => c.sym === 'ETH') || {};
 const fg = M.fear_greed, st = M.stablecoins, prem = (M.coinbase_premium || {}).BTC, ob = op.BTC || {};
 const liq = coins.reduce((a, c) => { const g = c.gate || {}; return [a[0] + (g.liq_long_24h || 0), a[1] + (g.liq_short_24h || 0)]; }, [0, 0]);
@@ -654,7 +654,7 @@ renderWhales();
     $('pp-log').innerHTML = P.log.map(l => `<li><span class="lg">${bj(l.t)}</span> <b>${esc(l.sym)} ${esc(l.act)}</b> ${px(l.price)}${num(l.pnl) ? ` <span class="${cls(l.pnl)}">${sm(l.pnl)}</span>` : ''}<small class="lc">${esc(l.note)}</small></li>`).join('') || '<li class="lg">还没有操作。</li>';
     $('pp-rules').innerHTML = [
       `起始资金 ${m2(P.start_equity)}，全仓模式，只做核心 10 币，每个币同时最多一笔。`,
-      `开仓：总分 ≤ −${r.entry} 开空，≥ +${r.entry} 开多，每次更新（12 小时）检查一次。分数绝对值大的优先，同分按市值。`,
+      `开仓：总分 ≤ −${r.entry} 开空，≥ +${r.entry} 开多，每次更新（8 小时）检查一次。分数绝对值大的优先，同分按市值。`,
       `止损：开仓价 ± ${r.stop_atr} 倍日线 ATR（14 天平均波幅），这段距离叫 1R。止损只往有利方向移。`,
       `止盈：盈利到 ${r.tp1_r}R 先平一半，止损移到保本价；剩下的等分数退出。`,
       `分数退出：空单总分回到 0 或以上、多单回到 0 或以下时全部平仓。`,
