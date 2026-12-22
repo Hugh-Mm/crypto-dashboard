@@ -190,13 +190,20 @@ def binance(sym, state_dir, days=31):
 
 
 # ---------------- CFTC 持仓报告（金融期货交易者分类） ----------------
+def _ago(hist, days):
+    """返回报告日期不晚于"最新日期 − days 天"的最近一期。"""
+    last = dt.date.fromisoformat(hist[-1]["date"])
+    cands = [h for h in hist if dt.date.fromisoformat(h["date"]) <= last - dt.timedelta(days=days)]
+    return cands[-1] if cands else None
+
+
 CFTC_MARKETS = {  # 合约代码: (币, 每张合约的币数, 名称)
     "133741": ("BTC", 5, "CME 比特币"), "133742": ("BTC", 0.1, "CME 微型比特币"),
     "146021": ("ETH", 50, "CME 以太坊"), "146022": ("ETH", 0.1, "CME 微型以太坊"),
 }
 
 
-def cftc(weeks=12):
+def cftc(weeks=52):
     codes = ",".join(f"'{c}'" for c in CFTC_MARKETS)
     q = (f"https://publicreporting.cftc.gov/resource/gpe5-46if.json?$where=cftc_contract_market_code%20in({codes})"
          f"&$order=report_date_as_yyyy_mm_dd%20DESC&$limit={weeks * len(CFTC_MARKETS) + 8}").replace("'", "%27")
@@ -229,6 +236,7 @@ def cftc(weeks=12):
                  "am_long": by[(coin, d)]["am_l"], "am_short": by[(coin, d)]["am_s"],
                  "lm_long": by[(coin, d)]["lm_l"], "lm_short": by[(coin, d)]["lm_s"]} for d in ds[-weeks:]]
         out[coin] = {"latest": hist[-1], "prev": hist[-2] if len(hist) >= 2 else None, "history": hist}
+        out[coin]["ago4w"] = _ago(hist, 28)
     return out
 
 

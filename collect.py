@@ -785,6 +785,75 @@ def track_levels(coins, today):
     return {"by_label": stats, "evaluated": evaluated, "log_days": len(lg), "first_log": first,
             "first_eval_date": str(dt.date.fromisoformat(first) + dt.timedelta(days=8))}
 
+
+# ---------------- CFTC 机构持仓：变化与方向判断 ----------------
+def cftc_view(cf, coins, gen_date):
+    """给 CME 机构持仓加上周、4 周变化、一年分位和方向判断。
+    资产管理机构、杠杆基金按净持仓变化判断（变化小于总持仓 1% 视为不明显）；交易商只显示；
+    再结合同期价格看总持仓结构。4 项合计 ≥ +2 偏多，≤ −2 偏空。"""
+    if not cf:
+        return cf
+    for sym, x in cf.items():
+        L, P, A = x["latest"], x.get("prev"), x.get("ago4w")
+        hist = x["history"]
+        th = 0.01 * (L["oi"] or 1)
+        def d(k, ref):
+            return L[k] - ref[k] if ref else None
+        def leg(ref, pre):
+            if not ref:
+                return None
+            dl, ds = L[pre + "_long"] - ref[pre + "_long"], L[pre + "_short"] - ref[pre + "_short"]
+            parts = []
+            if abs(dl) >= th / 2:
+                parts.append(("增持多头" if dl > 0 else "减持多头"))
+            if abs(ds) >= th / 2:
+                parts.append(("增持空头" if ds > 0 else "减持空头"))
+            return {"d_long": dl, "d_short": ds, "action": "、".join(parts) or "变化不大"}
+        def pctl(k):
+            vals = [h[k] for h in hist]
+            v = L[k]
+            return 100 * (sum(1 for z in vals if z < v) + 0.5 * sum(1 for z in vals if z == v)) / len(vals)
+        cats = {}
+        for key, name in (("am", "资产管理机构"), ("lm", "杠杆基金"), ("dl", "交易商")):
+            cats[key] = {"name": name, "net": L[key + "_net"], "d1w": d(key + "_net", P), "d4w": d(key + "_net", A),
+                         "pctl": pctl(key + "_net"), "weeks": len(hist)}
+            if key != "dl":
+                cats[key]["leg1w"] = leg(P, key)
+                cats[key]["leg4w"] = leg(A, key)
+        sig = lambda v: 0 if v is None or abs(v) < th else (1 if v > 0 else -1)
+        items, why = {}, {}
+        am, lm = cats["am"], cats["lm"]
+        items["am_1w"] = sig(am["d1w"])
+        why["am_1w"] = "资产管理机构较上期" + ("净多增加，在增持" if items["am_1w"] > 0 else "净多减少，在减持" if items["am_1w"] < 0 else "变化不大")
+        items["am_4w"] = sig(am["d4w"])
+        why["am_4w"] = "资产管理机构近 4 周" + ("净多累计增加" if items["am_4w"] > 0 else "净多累计减少" if items["am_4w"] < 0 else "变化不大")
+        items["lm_4w"] = sig(lm["d4w"])
+        why["lm_4w"] = "杠杆基金近 4 周" + ("净空减少（空头回补或加多）" if items["lm_4w"] > 0 else "净空增加（加空，也可能是基差套利）" if items["lm_4w"] < 0 else "变化不大")
+        # 总持仓与价格：用同期现货价格
+        c = next((c for c in coins if c["sym"] == sym), None)
+        ps, pchg = (c or {}).get("price_series") or [], None
+        if ps and P:
+            n = len(ps)
+            back = (gen_date - dt.date.fromisoformat(P["date"])).days
+            back_l = (gen_date - dt.date.fromisoformat(L["date"])).days
+            if back < n and back_l < n:
+                pchg = (ps[n - 1 - back_l] / ps[n - 1 - back] - 1) * 100
+        oichg = (L["oi"] / P["oi"] - 1) * 100 if P and P["oi"] else None
+        if pchg is not None and oichg is not None and abs(oichg) >= 2 and abs(pchg) >= 1:
+            items["oi_px"] = 1 if (pchg > 0 and oichg > 0) else -1 if (pchg < 0 and oichg > 0) else 0
+            why["oi_px"] = f"上期到本期价格 {pchg:+.1f}%、总持仓 {oichg:+.1f}%：" + (
+                "价涨仓增，新资金做多" if pchg > 0 and oichg > 0 else "价跌仓增，新资金做空" if pchg < 0 and oichg > 0 else
+                "价涨仓减，空头回补" if pchg > 0 else "价跌仓减，多头离场")
+        else:
+            items["oi_px"] = 0
+            why["oi_px"] = "总持仓或价格变化不明显" + (f"（价格 {pchg:+.1f}%、持仓 {oichg:+.1f}%）" if pchg is not None and oichg is not None else "")
+        total = sum(items.values())
+        x["cats"] = cats
+        x["score"] = {"items": items, "why": why, "total": total,
+                      "verdict": "偏多" if total >= 2 else "偏空" if total <= -2 else "中性",
+                      "price_chg": pchg, "oi_chg": oichg}
+    return cf
+
 # ---------------- 主流程 ----------------
 def main():
     t0 = time.time()
@@ -842,6 +911,7 @@ def main():
     eth = next((c for c in coins if c["sym"] == "ETH"), {})
     mkt = market_level(btc.get("close"), eth.get("close"), opts)
     mkt["cftc"] = safe(exchanges.cftc, None, "cftc")
+    mkt["cftc"] = safe(lambda: cftc_view(mkt["cftc"], coins, dt.datetime.now(dt.timezone.utc).date()), mkt["cftc"], "cftc view")
     mkt["hl_whales"] = hl_whales
 
     ranking = sorted(info.values(), key=lambda e: e["rank30"])

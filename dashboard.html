@@ -133,6 +133,7 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .ovd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--soft)}
 .ovd b{font:700 20px Outfit,Inter,sans-serif}
 .why.ow li{grid-template-columns:30px 66px minmax(0,1fr)}
+.why.cw li{grid-template-columns:30px 86px minmax(0,1fr)}
 .ovd small{font-size:12.5px;color:var(--mute)}
 .lad{display:grid;grid-template-columns:minmax(0,1fr) 76px minmax(0,1fr);gap:6px;align-items:center;font-size:12.5px;margin:2px 0}
 .lad b{text-align:center;font-weight:600}
@@ -211,7 +212,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   </section>
 
   <section id="v-cftc" hidden>
-    <p class="lg" style="margin-bottom:10px">CFTC 每周公布的 CME 比特币和以太坊期货持仓，标准合约和微型合约已合并，按币数计。资产管理机构偏长线配置；杠杆基金常做现货与期货的基差套利，空头多不一定是看空。</p>
+    <p class="lg" style="margin-bottom:10px">CFTC 每周公布的 CME 比特币和以太坊期货持仓，标准合约和微型合约已合并，按币数计。方向判断：资产管理机构净多增加为偏多（较上期、近 4 周各一项）；杠杆基金近 4 周净空减少为偏多、增加为偏空（但杠杆基金常做现货与期货的基差套利，空头多不一定是看空）；总持仓与同期价格同涨为偏多、价跌仓增为偏空。变化小于总持仓 1% 视为不明显。交易商通常站在客户对面，只显示不判断。</p>
     <div class="grid" id="cftc"></div>
   </section>
 
@@ -516,19 +517,30 @@ $('opts').innerHTML = optCard('BTC', op.BTC) + optCard('ETH', op.ETH);
   const C = M.cftc || {};
   const n0 = v => num(v) ? (v >= 0 ? '+' : '−') + Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: 0}) : '—';
   const n1 = v => num(v) ? Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: 0}) : '—';
+  const CK = [['am_1w', '资管 较上期'], ['am_4w', '资管 4 周'], ['lm_4w', '杠杆 4 周'], ['oi_px', '持仓与价格']];
   const cc = sym => {
     const x = C[sym]; if (!x) return `<article class="panel"><h3>${sym}</h3><p>今天没有取到 CFTC 数据。</p></article>`;
-    const L = x.latest, P = x.prev || {}, u = ' ' + sym;
-    const rows = [['资产管理机构', 'am_net'], ['杠杆基金', 'lm_net'], ['交易商', 'dl_net']];
-    const hist = x.history.slice(-8);
+    const L = x.latest, P = x.prev || {}, A = x.ago4w || {}, u = ' ' + sym, S = x.score || {items: {}, why: {}, total: 0, verdict: '—'}, cats = x.cats || {};
+    const vc = S.verdict === '偏多' ? 'up' : S.verdict === '偏空' ? 'dn' : '';
+    const pl = p => !num(p) ? '—' : p >= 90 ? `${p.toFixed(0)}（一年内最高区间）` : p <= 10 ? `${p.toFixed(0)}（一年内最低区间）` : p.toFixed(0);
+    const leg = (g, lab) => g ? `${lab}多头 ${n0(g.d_long)}、空头 ${n0(g.d_short)}（${esc(g.action)}）` : '';
+    const rows = ['am', 'lm', 'dl'].map(k => { const c = cats[k]; if (!c) return ''; return `<tr><td>${esc(c.name)}</td><td class="${cls(c.net)}"><b>${n0(c.net)}</b></td><td class="${cls(c.d1w)}">${n0(c.d1w)}</td><td class="${cls(c.d4w)}">${n0(c.d4w)}</td><td>${pl(c.pctl)}</td></tr>`; }).join('');
+    const items = CK.map(k => { const v = S.items[k[0]]; return `<li><span class="ck ${chipCls(v)}">${chipTxt(v)}</span><b>${k[1]}</b><span>${esc(S.why[k[0]] || '无数据')}</span></li>`; }).join('');
+    const hist = x.history.slice(-12);
     const bars = k => { const mx = Math.max(...hist.map(h => Math.abs(h[k]))) || 1; return hist.map(h => `<div class="cf"><span>${esc(h.date.slice(5))}</span><span class="b" style="width:${(Math.abs(h[k]) / mx * 100).toFixed(1)}%;background:${h[k] >= 0 ? 'var(--up)' : 'var(--dn)'}"></span><span style="text-align:right">${n0(h[k])}</span></div>`).join(''); };
-    return `<article class="panel"><div class="dh"><h3>${sym}：CME 期货</h3><span class="lg">报告日期 ${esc(L.date)}</span></div>
-    <ul class="fp">${rows.map(r => `<li><b>${r[0]}净持仓</b>：${n0(L[r[1]])}${u}（较上期 ${n0(num(P[r[1]]) ? L[r[1]] - P[r[1]] : null)}）</li>`).join('')}
-    <li><b>总持仓</b>：${n1(L.oi)}${u}（较上期 ${pc(num(P.oi) ? (L.oi / P.oi - 1) * 100 : null)}）</li>
-    <li><b>资产管理机构</b>：多 ${n1(L.am_long)}，空 ${n1(L.am_short)}；<b>杠杆基金</b>：多 ${n1(L.lm_long)}，空 ${n1(L.lm_short)}</li></ul>
-    <h4>资产管理机构净持仓（近 8 期）</h4>${bars('am_net')}
-    <h4>杠杆基金净持仓（近 8 期）</h4>${bars('lm_net')}
-    <p class="lg" style="margin-top:6px">绿色为净多，红色为净空，条形长度按各自近 8 期的最大值缩放。</p></article>`;
+    return `<article class="panel"><div class="dh"><h3>${sym}：CME 期货</h3><span class="lg">报告日期 ${esc(L.date)} · 上期 ${esc((P.date || '—'))} · 4 周前 ${esc((A.date || '—'))}</span></div>
+    <div class="ovd"><span>机构情绪</span><b class="${vc}">${esc(S.verdict)}（${sgn(S.total)}）</b><small>4 项合计 ≥ +2 偏多，≤ −2 偏空</small></div>
+    <h4>方向判断</h4><ul class="why cw">${items}</ul>
+    <h4>净持仓与变化（单位：${sym}）</h4>
+    <div class="scroll"><table><thead><tr><th>类别</th><th>净持仓</th><th>较上期</th><th>较 4 周前</th><th>一年分位</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <ul class="fp">
+      <li><b>资产管理机构</b>：多 ${n1(L.am_long)}，空 ${n1(L.am_short)}。${leg((cats.am || {}).leg1w, '较上期')}；${leg((cats.am || {}).leg4w, '4 周')}</li>
+      <li><b>杠杆基金</b>：多 ${n1(L.lm_long)}，空 ${n1(L.lm_short)}。${leg((cats.lm || {}).leg1w, '较上期')}；${leg((cats.lm || {}).leg4w, '4 周')}</li>
+      <li><b>总持仓</b>：${n1(L.oi)}${u}，较上期 ${pc(S.oi_chg)}；同期价格 ${pc(S.price_chg)}</li>
+    </ul>
+    <h4>资产管理机构净持仓（近 12 期）</h4>${bars('am_net')}
+    <h4>杠杆基金净持仓（近 12 期）</h4>${bars('lm_net')}
+    <p class="lg" style="margin-top:6px">绿色为净多，红色为净空，条形长度按各自近 12 期的最大值缩放。"一年分位"是当前净持仓在近一年各期中的位置，100 为最偏多、0 为最偏空。</p></article>`;
   };
   $('cftc').innerHTML = cc('BTC') + cc('ETH');
 }
