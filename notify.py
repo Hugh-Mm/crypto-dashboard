@@ -4,13 +4,15 @@
 两类事件：
   1) state/paper*.json 里新的操作记录（开仓、分数退出，以及更新时补查到的止损 / 2R）
   2) 两次更新之间：用 paper.replay 在副本上补查 5 分钟 K 线，提前发现止损 / 2R；不改账户文件
+  3) 我的持仓：仓库主人用网页按钮提交的 Issue“同步我的持仓”，最新一条就是当前持仓；提醒止损、2R、保本、分数退出
 同一件事的编号相同（账户:仓位编号:动作），写在评论的隐藏注释里，发过的不再发。
 """
-import copy, datetime as dt, json, os, re, sys, time, urllib.request
+import copy, datetime as dt, json, math, os, re, sys, time, urllib.request
 
 import paper
 
 TITLE = "纸上交易提醒"
+SYNC = "同步我的持仓"
 BOT = "github-actions[bot]"
 RECENT_H = 24            # 只发最近 24 小时内的事件，避免停用一段时间后补发一大批
 UA = {"User-Agent": "crypto-indicator-dashboard/1.0", "Accept": "application/json"}
@@ -83,6 +85,69 @@ def events(states, get_bars, now_ms):
     return uniq, src
 
 
+# ---------- 我的持仓 ----------
+def parse_mine(text):
+    """Issue 正文里的 JSON 数组；任何一笔格式不对就整份不用，免得按错误的数字提醒。返回 None 表示读不出来。"""
+    m = re.search(r"```\w*\s*(\[.*?\])\s*```", text or "", re.S)
+    try:
+        rows = json.loads(m[1])
+        out = []
+        for p in rows[:30]:
+            ok = re.fullmatch(r"[\w-]{4,40}", p["id"]) and re.fullmatch(r"[A-Z0-9]{1,15}", p["sym"]) and p["dir"] in (1, -1)
+            v = [float(p[k]) for k in ("entry", "qty", "stop", "tp1", "be", "checked")]
+            if not ok or not all(map(math.isfinite, v)) or v[0] <= 0 or v[1] <= 0:
+                return None
+            out.append({"id": p["id"], "sym": p["sym"], "dir": p["dir"], "half": bool(p.get("half")), **dict(zip(("entry", "qty", "stop", "tp1", "be", "checked"), v))})
+        return out
+    except Exception:
+        return None
+
+
+def mine_events(items, sent, totals, get_bars, now_ms):
+    """items：parse_mine 的结果；sent：{编号: 发出时间毫秒}；totals：{币: 矩阵净分}。只往回看 24 小时，每 10 分钟查一次足够衔接。"""
+    out, cache = [], {}
+    for p in items:
+        key = lambda act: f"mine:{p['id']}:{act}"
+        if key("止损") in sent or key("保本止损") in sent:
+            continue
+        d, half = p["dir"], p["half"]
+        name, start = f"我的持仓：{p['sym']} {'多单' if d > 0 else '空单'}", max(p["checked"], now_ms - RECENT_H * 3_600_000)
+        if key("2R") in sent:
+            half, start = True, max(start, sent[key("2R")])
+        qty = p["qty"] / (2 if half else 1)
+        if p["sym"] not in cache:
+            try:
+                cache[p["sym"]] = get_bars(p["sym"], int(now_ms - RECENT_H * 3_600_000))[0]
+            except Exception as e:
+                print(f"{p['sym']} 没取到行情：{type(e).__name__} {e}", file=sys.stderr)
+                cache[p["sym"]] = []
+        closed = False
+        for b in cache[p["sym"]]:
+            if b["t"] < start or not b["done"]:
+                continue
+            stop = p["be"] if half else p["stop"]
+            adv, fav = (b["l"], b["h"]) if d > 0 else (b["h"], b["l"])
+            if d * (adv - stop) <= 0:                      # 同一根里两边都碰到按止损算，和纸上交易一致
+                act, pnl = "保本止损" if half else "止损", d * (stop - p["entry"]) * qty
+                out.append((key(act), f"{name}碰到{act}价 {fmt(stop)}" + ("，剩下的一半按规则保本平仓" if half else f"，按规则全部平仓，约{'亏' if pnl < 0 else '赚'} ${abs(pnl):.0f}")))
+                closed = True
+                break
+            if not half and d * (fav - p["tp1"]) >= 0:
+                qty /= 2
+                out.append((key("2R"), f"{name}到 2R 止盈价 {fmt(p['tp1'])}，按规则平一半（{qty:.6g} {p['sym']}，约赚 ${abs(p['tp1'] - p['entry']) * qty:.0f}），止损移到 {fmt(p['be'])}"))
+                half = True
+        t = totals.get(p["sym"])
+        if not closed and t is not None and d * t <= paper.EXIT:
+            out.append((key("分数退出"), f"{name}的净分已到 {t:+d}，满足分数退出条件，按规则全部平仓"))
+    return [e for e in out if e[0] not in sent]
+
+
+def sent_times(comments):
+    """{编号: 发出时间毫秒}，只认机器人的评论。"""
+    ms = lambda c: int(dt.datetime.fromisoformat(c["created_at"].replace("Z", "+00:00")).timestamp() * 1000)
+    return {k: ms(c) for c in comments for k in sent_keys([c])}
+
+
 def sent_keys(comments):
     """只认机器人自己发的评论，别人的评论不算。"""
     return {k for c in comments if c["user"]["login"] == BOT for m in re.findall(r"<!-- keys (.*?) -->", c["body"] or "") for k in m.split(" ")}
@@ -98,10 +163,13 @@ def main():
     repo, owner = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REPOSITORY_OWNER"]
     api, h = f"https://api.github.com/repos/{repo}", {"Authorization": "Bearer " + os.environ["GITHUB_TOKEN"], "Accept": "application/vnd.github+json"}
     issue = next((i for i in get(f"{api}/issues?state=all&sort=created&direction=asc&per_page=100", h) if i["title"] == TITLE and i["user"]["login"] == BOT), None)
+    # 只认仓库主人提交的；最新一条是当前持仓
+    syncs = [i for i in get(f"{api}/issues?state=all&creator={owner}&per_page=50", h) if i["title"] == SYNC and i["user"]["login"] == owner]
+    mine = parse_mine(syncs[0]["body"]) if syncs else []
     if not issue:
         issue = get(f"{api}/issues", h, {"title": TITLE, "body": "三个纸上账户的开仓、平仓提醒会发在这里。关掉提醒：在本页取消订阅，或停用 Actions 里的“纸上交易提醒”。内容是模拟盘，不构成投资建议。"}, "POST")
     num, comments, page = issue["number"], [], 1
-    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=3)
+    since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=60 if mine else 3)   # 持仓可能拿很久，要记得以前发过什么
     while True:
         c = get(f"{api}/issues/{num}/comments?per_page=100&page={page}&since={since.strftime('%Y-%m-%dT%H:%M:%SZ')}", h)
         comments += c
@@ -114,9 +182,20 @@ def main():
     if not issue["comments"] and not comments:
         held = sum(len(s["positions"]) for _, _, s in states)
         ev = [("test", f"测试提醒：手机收到这条就说明推送正常。现在盯着 {len(states)} 个账户共 {held} 笔仓位，行情来源：{'、'.join(sorted(src)) or '没取到'}")] + ev
-    new = [e for e in ev if e[0] not in sent_keys(comments)]
+    sent = sent_times(comments)
+    if syncs and f"sync:{syncs[0]['number']}" not in sent:
+        what = "、".join(f"{p['sym']} {'多' if p['dir'] > 0 else '空'}" for p in mine or [])
+        ev.insert(0, (f"sync:{syncs[0]['number']}", "同步失败：持仓内容读不出来，请在网页上重新点一次同步" if mine is None else f"已同步你的 {len(mine)} 笔持仓：{what}，开始提醒" if mine else "已停止提醒你的持仓"))
+    if mine:
+        with open(os.path.join(root, "data", "latest.json")) as f:
+            totals = {c["sym"]: c["score"]["total"] for c in json.load(f)["coins"] if c["score"]["n"] >= paper.MIN_ITEMS}
+        ev += mine_events(mine, sent, totals, bars, int(time.time() * 1000))
+    new = [e for e in ev if e[0] not in sent]
     if new:
         get(f"{api}/issues/{num}/comments", h, {"body": body(owner, new)}, "POST")
+    for i in syncs:                                        # 处理完就关掉，页面保持干净；关闭后仍能读取
+        if i["state"] == "open":
+            get(f"{api}/issues/{i['number']}", h, {"state": "closed"}, "PATCH")
     print(f"issue #{num}，行情 {src or '无持仓或没取到'}，新提醒 {len(new)} 条")
 
 

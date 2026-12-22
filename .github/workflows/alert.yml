@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
     paths: ["state/paper*.json", "notify.py", ".github/workflows/alert.yml"] # 每次更新后马上发开仓、平仓
+  issues:
+    types: [opened] # 网页上点“同步到手机提醒”后提交的 Issue
   workflow_dispatch:
 
 permissions:
@@ -18,6 +20,8 @@ concurrency: # 排队运行，避免同一件事发两次
 
 jobs:
   alert:
+    # 仓库是公开的：别人开的 Issue 不触发
+    if: github.event_name != 'issues' || (github.event.issue.user.login == github.repository_owner && github.event.issue.title == '同步我的持仓')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

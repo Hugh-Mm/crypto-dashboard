@@ -51,5 +51,51 @@ class T(unittest.TestCase):
         self.assertEqual(N.sent_keys([{"user": {"login": "someone"}, "body": text}]), set())
 
 
+def issue(rows):
+    import json
+    return "说明\n```json\n" + json.dumps(rows) + "\n```"
+
+
+ROW = {"id": "pabc123", "sym": "NEAR", "dir": -1, "entry": 100, "qty": 10, "stop": 110, "tp1": 80, "be": 99.8, "half": False, "checked": T0}
+
+
+class Mine(unittest.TestCase):
+    def run_(self, rows, sent=None, total=-3, row=ROW, now=T0 + H):
+        e = N.mine_events(N.parse_mine(issue([row])), sent or {}, {"NEAR": total}, lambda s, since: (bars(T0, rows, 100.0), "OKX"), now)
+        return [k.split(":", 2)[2] for k, _ in e], [t for _, t in e]
+
+    def test_parse(self):
+        self.assertEqual(N.parse_mine(issue([])), [])
+        self.assertEqual(N.parse_mine(issue([ROW]))[0]["sym"], "NEAR")
+        for bad in ({"dir": 2}, {"entry": "x"}, {"sym": "<b>"}, {"qty": 0}, {"stop": float("inf")}, {"id": "a:b c d"}):
+            self.assertIsNone(N.parse_mine(issue([{**ROW, **bad}])))
+        self.assertIsNone(N.parse_mine("随便写的"))
+
+    def test_quiet(self):
+        self.assertEqual(self.run_([(100, 105, 95, 100)])[0], [])
+
+    def test_stop(self):
+        k, t = self.run_([(100, 111, 99, 110)])
+        self.assertEqual(k, ["止损"])
+        self.assertIn("约亏 $100", t[0])
+        self.assertEqual(self.run_([(100, 111, 99, 110)], {"mine:pabc123:止损": T0})[0], [])
+
+    def test_half_then_breakeven_across_runs(self):
+        k, t = self.run_([(100, 100, 79, 82)])
+        self.assertEqual(k, ["2R"])
+        self.assertIn("5 NEAR，约赚 $100", t[0])
+        sent = {"mine:pabc123:2R": T0 + P.BAR}
+        self.assertEqual(self.run_([(100, 100, 79, 82), (82, 90, 81, 85)], sent)[0], [])
+        self.assertEqual(self.run_([(100, 100, 79, 82), (82, 100, 81, 99)], sent)[0], ["保本止损"])
+
+    def test_same_bar_is_stop(self):
+        self.assertEqual(self.run_([(100, 111, 79, 100)])[0], ["止损"])
+
+    def test_score_exit_once(self):
+        self.assertEqual(self.run_([], total=0)[0], ["分数退出"])
+        self.assertEqual(self.run_([], {"mine:pabc123:分数退出": T0}, total=1)[0], [])
+        self.assertEqual(self.run_([(100, 111, 99, 110)], total=0)[0], ["止损"])
+
+
 if __name__ == "__main__":
     unittest.main()

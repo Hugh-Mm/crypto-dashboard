@@ -383,7 +383,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
       </form>
       <div class="panel" id="cc-out" aria-live="polite"></div>
     </div>
-    <div class="panel" style="margin-top:16px"><div class="ph"><h2>我的持仓</h2><span class="hint" id="hp-src"></span></div><div id="hp-msg" aria-live="polite"></div><div id="hp-open"></div></div>
+    <div class="panel" style="margin-top:16px"><div class="ph"><h2>我的持仓</h2><span class="hint" id="hp-src"></span></div><div id="hp-msg" aria-live="polite"></div><div id="hp-sync" aria-live="polite"></div><div id="hp-open"></div></div>
     <div class="panel" style="margin-top:16px"><div class="ph"><h2>我的已平仓</h2><span class="hint" id="hp-sum"></span></div><div id="hp-closed"></div></div>
     <div class="panel" style="margin-top:16px"><h2>说明与备份</h2>
       <ul class="notes nc" id="hp-notes"></ul>
@@ -1121,6 +1121,28 @@ renderWhales();
     } finally { checking = false; if (!form) drawPos(); }
   }
 
+  // ---- 手机提醒：把持仓提交成 GitHub Issue，由 notify.py 读取 ----
+  const REPO = 'Hugh-Mm/crypto-dashboard', SYNC = '同步我的持仓';
+  let remote;                                                        // undefined 还没查，null 查不到，否则为已同步的 {编号: 数量}
+  const manualQty = p => p.qty0 - p.exits.filter(e => !e.auto).reduce((a, e) => a + e.qty, 0);   // 自动平一半由提醒程序自己记，不用重新同步
+  const syncRows = () => [...items.values()].filter(isOpen).map(p => ({id: p.id, sym: p.sym, dir: p.dir, entry: p.entry, qty: +manualQty(p).toPrecision(8), stop: +p.stop0.toPrecision(8), tp1: +p.tp1.toPrecision(8), be: +p.be.toPrecision(8), half: p.half, checked: Math.min(p.checked, Date.now())}));
+  const readRemote = async () => {
+    try {
+      const j = await (await fetch(`https://api.github.com/repos/${REPO}/issues?state=all&creator=${REPO.split('/')[0]}&per_page=30`)).json();
+      const i = j.find(x => x.title === SYNC), m = i && /```\w*\s*(\[[\s\S]*?\])\s*```/.exec(i.body || '');
+      remote = m ? Object.fromEntries(JSON.parse(m[1]).map(x => [x.id, x.qty])) : {};
+    } catch (e) { remote = null; }
+    drawSync();
+  };
+  const drawSync = () => {
+    const rows = ready ? syncRows() : [], rk = remote ? Object.keys(remote) : [];
+    if (!ready || (!rows.length && !rk.length)) { $('hp-sync').innerHTML = ''; return; }
+    const same = remote && rk.length === rows.length && rows.every(x => Math.abs((remote[x.id] || 0) - x.qty) <= x.qty * 1e-6);
+    const url = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(SYNC)}&body=${encodeURIComponent('直接点提交即可，不要改下面的内容。\n```json\n' + JSON.stringify(rows) + '\n```')}`;
+    $('hp-sync').innerHTML = same ? '<p class="lg" style="margin-bottom:12px"><span class="pill p">手机提醒已同步</span> 碰到止损、2R、保本价或分数退出时会推送。</p>'
+      : `<div class="act" style="margin:0 0 12px"><b>${remote === null ? '手机提醒' : rk.length ? '持仓有变化，手机提醒还是旧的' : '手机提醒还没开'}</b><div>${rows.length ? '点下面的按钮，在打开的 GitHub 页面点绿色提交按钮。会公开这些持仓的币种、方向、价格和数量。' : '已经没有持仓了，同步一次就会停止提醒。'}</div><div class="bts"><a class="bt m" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(url)}">同步到手机提醒</a></div></div>`;
+  };
+
   // ---- 显示 ----
   const f6 = v => String(+v.toPrecision(6)), rr = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + 'R';
   const dirTag = d => `<b class="${d > 0 ? 'up' : 'dn'}" style="font-weight:600">${d > 0 ? '做多' : '做空'}</b>`;
@@ -1161,7 +1183,7 @@ renderWhales();
       <div class="pt">${rows.map(x => `<div><span><b>${esc(x.p.sym)}</b> <span class="${x.p.dir > 0 ? 'up' : 'dn'}">${x.p.dir > 0 ? '做多' : '做空'}</span>${x.p.half ? '（已平一半）' : ''}<small>${esc(x.t)}${x.x ? '，<span class="dn">已满足分数退出</span>' : ''}</small></span><span class="${cls(x.net)}">${x.net === null ? '—' : sm(x.net)}</span></div>`).join('')}</div>`;
   };
   const drawPos = () => {
-    drawMine();
+    drawMine(); drawSync();
     const all = [...items.values()], op = all.filter(isOpen).sort((a, b) => b.opened - a.opened), cl = all.filter(p => !isOpen(p)).sort((a, b) => b.exits[b.exits.length - 1].t - a.exits[a.exits.length - 1].t);
     $('hp-src').textContent = where;
     $('hp-msg').innerHTML = (err ? `<p class="act w" style="margin:0 0 10px">${esc(err)}</p>` : '') + (note.length ? `<div class="act" style="margin:0 0 12px"><b>自动平仓</b>${note.map(x => `<div>${esc(x)}</div>`).join('')}<div class="lg">这里只是记录，交易所里的仓位请自己确认。</div></div>` : '');
@@ -1176,6 +1198,7 @@ renderWhales();
     `打开页面时，会补查从上次到现在有没有碰到价位：先碰到止损就全部平仓，到 ${r.tp1_r}R 就平一半、止损移到保本价。页面开着时每分钟查一次。`,
     '在 GitHub Pages 网址上直接连 OKX 永续行情，按 5 分钟 K 线核对（超过一天没打开的部分用 1 小时 K 线）。连不上 OKX 时，用网页每 8 小时更新时自带的 1 小时 K 线，会晚一些；刚加入的那一小时查不到。',
     '分数退出不会自动平仓，只在持仓里提醒，由你决定。',
+    '手机提醒：同步后由 GitHub 每 10 分钟查一次价格并推送，会有延迟，不能代替止损单。同步的内容是公开的；加仓、平仓后要再同步一次。',
     '自动记录和实际不符时，点“撤销”恢复仓位，同时会关闭这笔的自动平仓。',
     `盈亏已扣每边 ${(cost * 100).toFixed(2)}% 的手续费和滑点，没算资金费。`,
     'GitHub Pages 网址和 claude.ai 网址的持仓是分开保存的，建议固定用一个。GitHub Pages 的记录只在当前浏览器里，清除浏览器数据会丢失，请定期备份。'].map(x => `<li>${x}</li>`).join('') + `<li>止损用今天的 ATR 计算。规则要求开仓时定死，加入“我的持仓”后价位会固定下来，不再跟着 ATR 变。</li><li>止损亏损和止盈盈利已扣每边 ${(cost * 100).toFixed(2)}% 的手续费和滑点，没算资金费。</li><li>爆仓价按 OKX 逐仓估算，以交易所显示为准；全仓模式下还取决于账户里的其他资金和仓位。</li><li>输入会记在这台设备的浏览器里，不会上传。</li>`;
@@ -1226,8 +1249,8 @@ renderWhales();
   });
   addEventListener('storage', e => { if (e.key === 'cd-pos' && !col && ready && !form) { setAll(local()); drawPos(); } });
   setInterval(() => { if (!document.hidden && !($('v-calc').hidden && $('v-overview').hidden)) { check(); if (!$('v-calc').hidden) livePx(); } }, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
-  load(); start();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { check(); if (!$('v-calc').hidden) setTimeout(readRemote, 1500); } });
+  load(); start(); readRemote();
 }
 
 // ---- 市场与宏观 ----
