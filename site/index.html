@@ -162,6 +162,12 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 [hidden]{display:none!important}
 @media(max-width:600px){body{font-size:14px}.kpi b{font-size:18px}.big{font-size:22px}}
+.cf2{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;font-size:12.5px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.cf2.h{color:var(--mute);font-weight:600}
+.c2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.c2 .n{min-width:58px;text-align:right;font-variant-numeric:tabular-nums}
+.c2 .tk i{display:block;height:11px;border-radius:0 3px 3px 0}
+@media(max-width:600px){.cf2{gap:8px;font-size:12px}.ct{table-layout:fixed}.ct th,.ct td{white-space:normal;padding:6px 2px;font-size:12px}.ct td b{white-space:nowrap}.ct th:nth-child(1){width:18%}.ct th:nth-child(2){width:20%}.ct th:nth-child(5){width:13%}.ct .lc{font-size:11px;letter-spacing:-.2px}}
 </style>
 </head>
 <body>
@@ -528,17 +534,18 @@ $('opts').innerHTML = optCard('BTC', op.BTC) + optCard('ETH', op.ETH);
     const rows = ['am', 'lm', 'dl'].map(k => { const c = cats[k]; if (!c) return ''; return `<tr><td>${esc(c.name)}<small class="lc">多 ${n1(L[k + '_long'])} / 空 ${n1(L[k + '_short'])}</small></td><td class="${cls(c.net)}"><b>${n0(c.net)}</b></td><td>${lg(c.d1w, c.leg1w)}</td><td>${lg(c.d4w, c.leg4w)}</td><td>${pl(c.pctl)}</td></tr>`; }).join('');
     const items = CK.map(k => { const v = S.items[k[0]]; return `<li><span class="ck ${chipCls(v)}">${chipTxt(v)}</span><b>${k[1]}</b><span>${esc(S.why[k[0]] || '无数据')}</span></li>`; }).join('');
     const hist = x.history.slice(-12).reverse();
-    const bars = k => { const mx = Math.max(...hist.map(h => Math.abs(h[k]))) || 1; return hist.map(h => `<div class="cf"><span>${esc(h.date.slice(5))}</span><span class="b" style="width:${(Math.abs(h[k]) / mx * 100).toFixed(1)}%;background:${h[k] >= 0 ? 'var(--up)' : 'var(--dn)'}"></span><span style="text-align:right">${n0(h[k])}</span></div>`).join(''); };
+    const mxOf = k => Math.max(...hist.map(h => Math.abs(h[k]))) || 1, mA = mxOf('am_net'), mL = mxOf('lm_net');
+    const cell = (v, m) => `<span class="c2"><span class="tk"><i style="width:${(Math.abs(v) / m * 100).toFixed(1)}%;background:${v >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span><span class="n">${n0(v)}</span></span>`;
+    const both = `<div class="cf2 h"><span>日期</span><span>资产管理机构</span><span>杠杆基金</span></div>` + hist.map(h => `<div class="cf2"><span>${esc(h.date.slice(5))}</span>${cell(h.am_net, mA)}${cell(h.lm_net, mL)}</div>`).join('');
     return `<article class="panel"><div class="dh"><h3>${sym}：CME 期货</h3><span class="lg">报告日期 ${esc(L.date)} · 上期 ${esc((P.date || '—'))} · 4 周前 ${esc((A.date || '—'))}</span></div>
     <div class="ovd"><span>机构情绪</span><b class="${vc}">${esc(S.verdict)}（${sgn(S.total)}）</b><small>5 项合计 ≥ +2 偏多，≤ −2 偏空</small></div>
     <h4>方向判断</h4><ul class="why cw">${items}</ul>
     <h4>净持仓与变化（单位：${sym}）</h4>
-    <div class="scroll"><table><thead><tr><th>类别</th><th>净持仓</th><th>较上期</th><th>较 4 周前</th><th>一年分位</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="scroll"><table class="ct"><thead><tr><th>类别</th><th>净持仓</th><th>较上期</th><th>较 4 周前</th><th>一年分位</th></tr></thead><tbody>${rows}</tbody></table></div>
     <ul class="fp">
       <li><b>总持仓</b>：${n1(L.oi)}${u}，较上期 ${pc(S.oi_chg)}；同期价格 ${pc(S.price_chg)}</li>
     </ul>
-    <h4>资产管理机构净持仓（近 12 期，最新在上）</h4>${bars('am_net')}
-    <h4>杠杆基金净持仓（近 12 期，最新在上）</h4>${bars('lm_net')}
+    <h4>净持仓对比（近 12 期，从 ${esc(L.date.slice(5))} 往前）</h4>${both}
     <p class="lg" style="margin-top:6px">绿色为净多，红色为净空，条形长度按各自近 12 期的最大值缩放。"一年分位"是当前净持仓在近一年各期中的位置，100 为最偏多、0 为最偏空。</p></article>`;
   };
   $('cftc').innerHTML = cc('BTC') + cc('ETH');
