@@ -155,7 +155,37 @@ def analyze(cur, state_dir):
         cal.append({"exp": e, "days": days, "oi": oi, "usd": oi * spot, "share": oi / total_oi,
                     "pc": (oi - c_oi) / (c_oi or 1), "max_pain": max_pain(er),
                     "big": last_friday or oi / total_oi >= 0.15, "monthly": last_friday})
+    for c in cal:
+        c["mp_dist_pct"] = (c["max_pain"] / spot - 1) * 100 if c["max_pain"] else None
+        c["mp_grade"] = mp_grade(c["days"], c["mp_dist_pct"], c["share"])
     out["calendar"] = cal
+
+    # 行权价阶梯：60 天内到期，现价 ±35% 以内，按看涨+看跌持仓取前 14 个价位，再按价格从高到低排
+    near_k = [(k, v) for k, v in by_k.items() if spot * 0.65 <= k <= spot * 1.35]
+    near_k = sorted(near_k, key=lambda kv: -(kv[1]["C"] + kv[1]["P"]))[:14]
+    out["ladder"] = [{"k": k, "call_usd": v["C"] * spot, "put_usd": v["P"] * spot, "call_vol_usd": v["Cv"] * spot,
+                      "put_vol_usd": v["Pv"] * spot} for k, v in sorted(near_k, key=lambda kv: -kv[0])]
+
+    # 7 天内持仓最大的到期日：最大痛点有效性、痛点曲线、按现价交割、近处钉价位
+    wk = [c for c in cal if c["days"] <= 7]
+    focus = max(wk, key=lambda c: c["oi"]) if wk else None
+    out["mp_focus"] = None
+    if focus:
+        er = [r for r in rows if r["exp_s"] == focus["exp"]]
+        ks = sorted({r["k"] for r in er})
+        pay = lambda x: sum(r["oi"] * (max(0, x - r["k"]) if r["typ"] == "C" else max(0, r["k"] - x)) for r in er) * 1
+        grid = [k for k in ks if spot * 0.6 <= k <= spot * 1.6]
+        curve = [[k, pay(k)] for k in grid]  # 美元：持仓（币）×（结算价与行权价之差）
+        c_itm = sum(r["oi"] for r in er if r["typ"] == "C" and r["k"] < spot)
+        c_otm = sum(r["oi"] for r in er if r["typ"] == "C" and r["k"] >= spot)
+        p_itm = sum(r["oi"] for r in er if r["typ"] == "P" and r["k"] > spot)
+        p_otm = sum(r["oi"] for r in er if r["typ"] == "P" and r["k"] <= spot)
+        pin = [(k, sum(r["oi"] for r in rows if r["days"] <= 7 and r["k"] == k)) for k in {r["k"] for r in rows if r["days"] <= 7}
+               if abs(k / spot - 1) <= 0.05]
+        out["mp_focus"] = dict(focus, curve=curve, payout_at_spot_usd=pay(spot),
+                               payout_at_mp_usd=pay(focus["max_pain"]) if focus["max_pain"] else None,
+                               calls_itm=c_itm, calls_otm=c_otm, puts_itm=p_itm, puts_otm=p_otm,
+                               pin=max(pin, key=lambda x: x[1])[0] if pin else None)
     main = max(cal, key=lambda c: c["oi"]) if cal else None
     out["main_expiry"], out["max_pain"] = (main["exp"], main["max_pain"]) if main else (None, None)
     out["pc_ratio"] = out["pc_oi"]
@@ -190,7 +220,8 @@ def analyze(cur, state_dir):
             continue
         doi = r["oi"] - st[yday][r["name"]][0] if yday and r["name"] in st[yday] else None
         action = "新建仓" if doi is not None and doi > 0.2 * r["vol"] else "平仓" if doi is not None and doi < -0.2 * r["vol"] else "换手为主" if doi is not None else "持仓变化未知"
-        unusual.append({"name": r["name"], "typ": r["typ"], "k": r["k"], "exp": r["exp_s"], "vol": r["vol"], "usd": usd,
+        direction = ("偏多" if r["typ"] == "C" else "偏空") if action == "新建仓" else "无方向"
+        unusual.append({"name": r["name"], "typ": r["typ"], "k": r["k"], "exp": r["exp_s"], "vol": r["vol"], "usd": usd, "direction": direction,
                         "oi": r["oi"], "doi": doi, "action": action, "basis": basis})
     out["unusual"] = sorted(unusual, key=lambda u: -u["usd"])[:8]
     st[today] = {r["name"]: [round(r["oi"], 2), round(r["vol"], 2)] for r in rows}
@@ -210,4 +241,64 @@ def analyze(cur, state_dir):
     past = [d for d in sorted(hc) if d <= str(now.date() - dt.timedelta(days=7))]
     out["week_ago"] = hc[past[-1]] if past else None
     out["history_days"] = len(hc)
+    out["score"] = score_options(out, spot)
     return out
+
+
+def mp_grade(days, dist, share):
+    if dist is None:
+        return "弱"
+    if days <= 3 and abs(dist) <= 5 and share >= 0.15:
+        return "强"
+    if days <= 7 and abs(dist) <= 10 and share >= 0.10:
+        return "中"
+    return "弱"
+
+
+def score_options(o, spot):
+    """期权 7 项打分：+1 偏多，−1 偏空，0 中性。"""
+    items, why, extreme = {}, {}, []
+    sk = ((o.get("skew") or {}).get("30d") or {}).get("skew")
+    if sk is not None:
+        items["skew"] = 1 if sk <= -2 else -1 if sk >= 5 else 0
+        why["skew"] = f"30 天偏度 {sk:.2f}：" + ("看涨期权更贵，偏多" if sk <= -2 else "下跌保护明显更贵，偏空" if sk >= 5 else "多空保护价格接近")
+        if sk >= 15:
+            extreme.append("偏度极高")
+    pco = o.get("pc_oi")
+    if pco is not None:
+        items["pc_oi"] = 1 if pco <= 0.6 else -1 if pco >= 1.0 else 0
+        why["pc_oi"] = f"持仓 Put/Call {pco:.2f}：" + ("看涨持仓明显占优" if pco <= 0.6 else "看跌持仓占优" if pco >= 1.0 else "看涨略多，不算极端")
+    pcv = o.get("pc_vol")
+    if pcv is not None:
+        items["pc_vol"] = 1 if pcv <= 0.7 else -1 if pcv >= 1.2 else 0
+        why["pc_vol"] = f"24h 成交 Put/Call {pcv:.2f}：" + ("今天主要在买看涨" if pcv <= 0.7 else "今天主要在买看跌" if pcv >= 1.2 else "多空成交接近")
+        if pcv >= 1.5:
+            extreme.append("成交 Put/Call 极高")
+    iv = o.get("atm_iv") or {}
+    t7, t30 = (iv.get("7d") or {}).get("atm_iv"), (iv.get("30d") or {}).get("atm_iv")
+    if t7 is not None and t30 is not None:
+        inv = t7 > t30 + 2
+        items["term"] = (1 if sk is not None and sk <= -2 else -1 if sk is not None and sk >= 5 else 0) if inv else 0
+        why["term"] = f"7 天 {t7:.1f} / 30 天 {t30:.1f}：" + (("近月倒挂且偏度偏空，预期短期大跌" if items["term"] < 0 else "近月倒挂且偏度偏多，预期短期大涨" if items["term"] > 0 else "近月倒挂，但方向不明确") if inv else "没有倒挂，市场没有预期短期剧烈波动")
+    dv, dv7 = o.get("dvol"), o.get("dvol_7d_ago")
+    if dv and dv7:
+        ch = (dv / dv7 - 1) * 100
+        items["dvol"] = 1 if ch <= -5 else -1 if ch >= 5 else 0
+        why["dvol"] = f"DVOL {dv7:.1f} → {dv:.1f}（{ch:+.1f}%）：" + ("恐慌在缓解" if ch <= -5 else "恐慌在加剧" if ch >= 5 else "波动预期变化不大")
+    cw, pw = o.get("near_call_wall"), o.get("near_put_wall")
+    if cw and pw:
+        du, dd = cw - spot, spot - pw
+        items["walls"] = 1 if dd < du / 2 else -1 if du < dd / 2 else 0
+        why["walls"] = f"看跌墙 {pw:,.0f}（{-dd / spot * 100:.1f}%）/ 看涨墙 {cw:,.0f}（+{du / spot * 100:.1f}%）：" + ("靠近看跌墙，下方有支撑" if items["walls"] > 0 else "靠近看涨墙，上方有压制" if items["walls"] < 0 else "在两道墙中间")
+    f = o.get("mp_focus")
+    if f and f.get("max_pain"):
+        g, d = f["mp_grade"], f["mp_dist_pct"]
+        items["max_pain"] = (1 if d > 0 else -1 if d < 0 else 0) if g in ("强", "中") else 0
+        why["max_pain"] = f"{f['exp'][5:]} 到期（{f['days']:.1f} 天，占持仓 {f['share'] * 100:.0f}%）最大痛点 {f['max_pain']:,.0f}，离现价 {d:+.1f}%，有效性{g}" + (("，价格可能被拉" + ("高" if d > 0 else "低")) if g in ("强", "中") else "，不计方向")
+    else:
+        items["max_pain"], why["max_pain"] = 0, "7 天内没有到期日"
+    total = sum(items.values())
+    return {"items": items, "why": why, "total": total, "n": len(items),
+            "verdict": "偏多" if total >= 3 else "偏空" if total <= -3 else "中性",
+            "bull": sum(1 for v in items.values() if v > 0), "bear": sum(1 for v in items.values() if v < 0),
+            "neutral": sum(1 for v in items.values() if v == 0), "extreme": extreme}

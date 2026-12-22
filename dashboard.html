@@ -130,6 +130,21 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .notes{font-size:13px;color:var(--mute);margin:8px 0 0;padding-left:18px}
 .notes li{margin:3px 0}
 .stack{display:grid;gap:16px}
+.ovd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--soft)}
+.ovd b{font:700 20px Outfit,Inter,sans-serif}
+.why.ow li{grid-template-columns:30px 66px minmax(0,1fr)}
+.ovd small{font-size:12.5px;color:var(--mute)}
+.lad{display:grid;grid-template-columns:minmax(0,1fr) 76px minmax(0,1fr);gap:6px;align-items:center;font-size:12.5px;margin:2px 0}
+.lad b{text-align:center;font-weight:600}
+.lad .pl{display:flex;justify-content:flex-end;align-items:center;gap:6px}
+.lad .cl{display:flex;align-items:center;gap:6px}
+.lad i{display:block;height:12px;min-width:1px}
+.lad .pl i{border-radius:3px 0 0 3px}.lad .cl i{border-radius:0 3px 3px 0}
+.lad small{font-size:11.5px;color:var(--mute);white-space:nowrap}
+.lad.lh{color:var(--mute);font-size:12px}
+.lad.sp{border-top:2px solid var(--sky);border-bottom:2px solid var(--sky);padding:3px 0;margin:4px 0}
+.lad.sp b{color:var(--sky)}
+
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
 .seg button{font:500 14px Inter,"PingFang SC",sans-serif;padding:10px 16px;min-height:44px;border:0;background:none;color:var(--mute);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);font-weight:600}
@@ -191,7 +206,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   </section>
 
   <section id="v-options" hidden>
-    <p class="lg" style="margin-bottom:10px">数据来自 Deribit，不含美国 ETF 期权。偏度为 25-delta 看跌减看涨的隐含波动率，正值越大说明下跌保护越贵、情绪越防守。</p>
+    <p class="lg" style="margin-bottom:10px">数据来自 Deribit，不含美国 ETF 期权。每个指标按规则给出偏多、偏空或中性，7 项合计 ≥ +3 为偏多、≤ −3 为偏空；数据达到极端时会提示警惕反转。期权综合只在这里显示，不计入评分矩阵。</p>
     <div class="grid" id="opts"></div>
   </section>
 
@@ -326,7 +341,7 @@ const kpis = [
   ['恐惧贪婪', fg ? String(fg.value) : '—', fg ? `${esc(fg.label)} · 一周前 ${fg.value_7d_ago}` : ''],
   ['BTC 资金费率', fr(btc.funding_8h), `8 小时 · OKX 30 天第 ${num(btc.funding_pctile) ? btc.funding_pctile.toFixed(0) : '—'} 分位`],
   ['Coinbase 溢价', prem ? pc(prem.premium_pct, 3) : '—', 'BTC · 正值为美国买盘强'],
-  ['BTC 期权偏度', ob.skew && ob.skew['30d'] ? ob.skew['30d'].skew.toFixed(2) : '—', '30 天 25-delta · 正值偏防守'],
+  ['BTC 期权综合', ob.score ? `${ob.score.verdict} ${sgn(ob.score.total)}` : '—', ob.skew && ob.skew['30d'] ? `7 项打分 · 偏度 ${ob.skew['30d'].skew.toFixed(2)}` : '7 项打分'],
   ['稳定币供应', st ? usd(st.total) : '—', st && st.parts.tether ? `USDT 30 天 ${pc(st.parts.tether.chg30d, 2)}` : ''],
   ['Gate 爆仓 24h', usd(liq[0] + liq[1]), `多 ${usd(liq[0])} · 空 ${usd(liq[1])}`],
 ];
@@ -440,31 +455,58 @@ const renderLevel = () => {
 };
 
 // ---- 期权 ----
+const OKEYS = [['skew', '偏度'], ['pc_oi', 'P/C 持仓'], ['pc_vol', 'P/C 成交'], ['term', '期限结构'], ['dvol', 'DVOL'], ['walls', '期权墙'], ['max_pain', '最大痛点']];
+const painChart = (f, spot) => {
+  const c = f.curve || []; if (c.length < 3) return '';
+  const w = 620, h = 170, L = 6, Rr = 6, T = 8, B = 20;
+  const xs = c.map(p => p[0]), ys = c.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y1 = Math.max(...ys) || 1;
+  const X = v => L + (v - x0) / (x1 - x0) * (w - L - Rr), Y = v => T + (1 - v / y1) * (h - T - B);
+  const d = c.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
+  const vl = (v, col, lab, anchor) => v >= x0 && v <= x1 ? `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${h - B}" stroke="${col}" stroke-dasharray="3 3"/><text x="${X(v) + (anchor === 'end' ? -4 : 4)}" y="${T + 10}" font-size="11" fill="${col}" text-anchor="${anchor}">${esc(lab)}</text>` : '';
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block" role="img" aria-label="痛点曲线">
+    <path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2"/>
+    ${vl(spot, 'var(--sky)', '现价', spot > f.max_pain ? 'start' : 'end')}${vl(f.max_pain, 'var(--org)', '最大痛点', spot > f.max_pain ? 'end' : 'start')}
+    <text x="${L}" y="${h - 4}" font-size="11" fill="var(--mute)">${esc(price(x0))}</text><text x="${w - Rr}" y="${h - 4}" font-size="11" fill="var(--mute)" text-anchor="end">${esc(price(x1))}</text></svg>
+    <p class="lg">纵轴：在横轴价格交割时，期权卖方要赔给买方的总金额。曲线最低点就是最大痛点；越陡，钉价效应越强。</p>`;
+};
 const optCard = (cur, o) => {
   if (!o) return `<article class="panel"><h3>${cur}</h3><p>今天的期权数据获取失败。</p></article>`;
-  const w = o.week_ago || {}, sk = o.skew || {}, iv = o.atm_iv || {};
-  const chg = (a, b, d = 2) => num(a) && num(b) ? `（一周前 ${b.toFixed(d)}）` : '';
-  const mood = sk['30d'] ? (sk['30d'].skew >= 5 ? '防守：下跌保护明显更贵' : sk['30d'].skew <= -2 ? '进攻：看涨期权更贵' : '中性') : '—';
-  const mx = Math.max(...o.top_call_strikes.map(x => x.oi), ...o.top_put_strikes.map(x => x.oi)) || 1;
-  const bar = (x, col) => `<div class="wall"><span>${price(x.k)}</span><span class="b" style="width:${(x.oi / mx * 100).toFixed(1)}%;background:${col}"></span><span style="text-align:right">${usd(x.usd)}</span></div>`;
+  const S = o.score || {items: {}, why: {}, total: 0, verdict: '—', extreme: []}, spot = o.spot;
+  const vc = S.verdict === '偏多' ? 'up' : S.verdict === '偏空' ? 'dn' : '';
+  const rows = OKEYS.map(k => { const v = S.items[k[0]]; return `<li><span class="ck ${chipCls(v)}">${chipTxt(v)}</span><b>${k[1]}</b><span>${esc(S.why[k[0]] || '无数据')}</span></li>`; }).join('');
+  const L = o.ladder || [], mx = Math.max(...L.map(x => Math.max(x.call_usd, x.put_usd))) || 1;
+  let lad = '', placed = false;
+  L.forEach(x => {
+    if (!placed && x.k < spot) { lad += `<div class="lad sp"><span></span><b>现价 ${price(spot)}</b><span></span></div>`; placed = true; }
+    lad += `<div class="lad"><span class="pl"><small>${usd(x.put_usd)}</small><i style="width:${(x.put_usd / mx * 100).toFixed(1)}%;background:var(--dn)"></i></span><b>${price(x.k)}</b><span class="cl"><i style="width:${(x.call_usd / mx * 100).toFixed(1)}%;background:var(--up)"></i><small>${usd(x.call_usd)}</small></span></div>`;
+  });
+  if (!placed) lad += `<div class="lad sp"><span></span><b>现价 ${price(spot)}</b><span></span></div>`;
+  const f = o.mp_focus;
+  const gtag = g => `<span class="tag ${g === '强' ? 'o' : ''}">有效性${esc(g)}</span>`;
+  const mp = f ? `<h4>最大痛点：${esc(f.exp.slice(5))} 到期（${f.days.toFixed(1)} 天，占全部持仓 ${(f.share * 100).toFixed(0)}%）</h4>
+    <p style="font-size:13.5px">最大痛点 <b>${price(f.max_pain)}</b>，离现价 <b>${pc(f.mp_dist_pct)}</b> ${gtag(f.mp_grade)}${f.pin ? `；近处钉价位 <b>${price(f.pin)}</b>（7 天内到期、现价 ±5% 内持仓最大的行权价）` : ''}</p>
+    ${painChart(f, spot)}
+    <ul class="fp" style="margin-top:6px">
+      <li><b>按现价 ${price(spot)} 交割</b>：卖方要赔 ${usd(f.payout_at_spot_usd)}；若按最大痛点交割只需赔 ${usd(f.payout_at_mp_usd)}</li>
+      <li>看涨期权：实值 ${usd(f.calls_itm * spot)}，作废 ${usd(f.calls_otm * spot)}；看跌期权：实值 ${usd(f.puts_itm * spot)}，作废 ${usd(f.puts_otm * spot)}（按持仓名义价值）</li>
+    </ul>
+    <p class="lg">有效性：强 = 3 天内到期、离现价 5% 内、占持仓 15% 以上；中 = 7 天内、10% 内、10% 以上；其余为弱，弱时不计方向。</p>` : '<p class="lg">7 天内没有到期日。</p>';
   const cal = (o.calendar || []).filter(c => c.usd >= 1e7 || c.big);
-  const un = (o.unusual || []).slice(0, 5);
-  return `<article class="panel"><div class="dh"><h3>${cur} 期权</h3><span class="big" style="font-size:20px">${price(o.spot)}</span></div>
-  <ul class="fp">
-   <li><b>情绪</b>：${mood}</li>
-   <li><b>25-delta 偏度</b>：30 天 ${sk['30d'] ? sk['30d'].skew.toFixed(2) : '—'}${chg(sk['30d'] && sk['30d'].skew, w.skew30)}；7 天 ${sk['7d'] ? sk['7d'].skew.toFixed(2) : '—'}</li>
-   <li><b>Put/Call</b>：持仓 ${f2(o.pc_oi)}${chg(o.pc_oi, w.pc_oi)}；24h 成交 ${f2(o.pc_vol)}${chg(o.pc_vol, w.pc_vol)}</li>
-   <li><b>平值隐含波动率</b>：约 7 天 ${iv['7d'] ? iv['7d'].atm_iv.toFixed(1) : '—'}，30 天 ${iv['30d'] ? iv['30d'].atm_iv.toFixed(1) : '—'}，90 天 ${iv['90d'] ? iv['90d'].atm_iv.toFixed(1) : '—'}${o.term_inverted ? '。<b class="dn">近月高于远月（倒挂）</b>，市场预期短期波动大' : ''}</li>
-   <li><b>DVOL</b>：${f2(o.dvol)}${chg(o.dvol, o.dvol_7d_ago)}；持仓 ${usd(o.oi_total_usd)}，24h 成交 ${usd(o.vol_24h_usd)}</li>
-   <li><b>期权墙</b>（60 天内到期）：近处看涨墙 ${price(o.near_call_wall)}，近处看跌墙 ${price(o.near_put_wall)}；最大看涨持仓 ${price(o.call_wall)}，最大看跌持仓 ${price(o.put_wall)}</li>
-  </ul>
-  <h4>看涨持仓最多的行权价</h4>${o.top_call_strikes.map(x => bar(x, 'var(--up)')).join('')}
-  <h4>看跌持仓最多的行权价</h4>${o.top_put_strikes.map(x => bar(x, 'var(--dn)')).join('')}
+  const un = (o.unusual || []).slice(0, 6);
+  const iv = o.atm_iv || {};
+  return `<article class="panel"><div class="dh"><h3>${cur} 期权</h3><span class="big" style="font-size:20px">${price(spot)}</span></div>
+  <div class="ovd"><span>期权综合</span><b class="${vc}">${esc(S.verdict)}（${sgn(S.total)}）</b><small>偏多 ${S.bull} 项 · 偏空 ${S.bear} 项 · 中性 ${S.neutral} 项${S.extreme.length ? ` · <span class="dn">${esc(S.extreme.join('、'))}，需警惕反转</span>` : ''}</small></div>
+  <h4>七项打分</h4><ul class="why ow">${rows}</ul>
+  <p class="lg" style="margin-top:6px">DVOL ${f2(o.dvol)} · 平值隐含波动率 7 天 ${iv['7d'] ? iv['7d'].atm_iv.toFixed(1) : '—'} / 30 天 ${iv['30d'] ? iv['30d'].atm_iv.toFixed(1) : '—'} / 90 天 ${iv['90d'] ? iv['90d'].atm_iv.toFixed(1) : '—'} · 总持仓 ${usd(o.oi_total_usd)} · 24h 成交 ${usd(o.vol_24h_usd)}</p>
+  <h4>行权价阶梯（60 天内到期，按价格从高到低）</h4>
+  <div class="lad lh"><span style="text-align:right">← 看跌持仓</span><b>行权价</b><span>看涨持仓 →</span></div>${lad}
+  <p class="lg" style="margin-top:4px">近处看涨墙 ${price(o.near_call_wall)}、看跌墙 ${price(o.near_put_wall)}（现价 ±15% 内持仓最大）；最大看涨持仓 ${price(o.call_wall)}、最大看跌持仓 ${price(o.put_wall)}。</p>
+  ${mp}
   <h4>未来 4 周到期日历</h4>
-  <table><thead><tr><th>到期日</th><th>持仓</th><th>P/C</th><th>最大痛点</th></tr></thead><tbody>${cal.map(c => `<tr><td>${esc(c.exp.slice(5))}${c.monthly ? '<span class="tag o">月度</span>' : c.big ? '<span class="tag">大额</span>' : ''}</td><td>${usd(c.usd)}</td><td>${f2(c.pc)}</td><td>${price(c.max_pain)}</td></tr>`).join('')}</tbody></table>
+  <div class="scroll"><table><thead><tr><th>到期日</th><th>持仓</th><th>P/C</th><th>最大痛点</th><th>离现价</th><th>有效性</th></tr></thead><tbody>${cal.map(c => `<tr><td>${esc(c.exp.slice(5))}${c.monthly ? '<span class="tag o">月度</span>' : c.big ? '<span class="tag">大额</span>' : ''}</td><td>${usd(c.usd)}</td><td>${f2(c.pc)}</td><td>${price(c.max_pain)}</td><td>${pc(c.mp_dist_pct)}</td><td>${esc(c.mp_grade || '—')}</td></tr>`).join('')}</tbody></table></div>
   <h4>异常交易量</h4>
-  ${un.length ? `<ul class="fp" style="margin-top:0">${un.map(u => `<li><b>${esc(u.name)}</b> 成交 ${usd(u.usd)}，${esc(u.action)}${num(u.doi) ? `（持仓 ${u.doi >= 0 ? '+' : ''}${u.doi.toFixed(0)} 张）` : ''}。${esc(u.basis)}</li>`).join('')}</ul>` : '<p class="lg">今天没有异常交易量。</p>'}
-  ${o.history_days < 3 ? `<p class="lg" style="margin-top:6px">期权历史记录才 ${o.history_days} 天：异常交易量暂时按"成交量占持仓比例"判断，"一周前"的对比要 7 天后才有。</p>` : ''}
+  ${un.length ? `<ul class="fp" style="margin-top:0">${un.map(u => `<li><span class="tag ${u.direction === '偏多' ? '' : ''}" style="${u.direction === '偏多' ? 'background:var(--upbg);color:var(--up)' : u.direction === '偏空' ? 'background:var(--dnbg);color:var(--dn)' : ''}">${esc(u.direction || '无方向')}</span> <b>${esc(u.name)}</b> 成交 ${usd(u.usd)}，${esc(u.action)}${num(u.doi) ? `（持仓 ${u.doi >= 0 ? '+' : ''}${u.doi.toFixed(0)} 张）` : ''}。${esc(u.basis)}</li>`).join('')}</ul><p class="lg">新建看涨仓位算偏多，新建看跌仓位算偏空，平仓和换手不算方向。只显示，不计入打分。</p>` : '<p class="lg">今天没有异常交易量。</p>'}
   </article>`;
 };
 $('opts').innerHTML = optCard('BTC', op.BTC) + optCard('ETH', op.ETH);
