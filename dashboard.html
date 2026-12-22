@@ -445,7 +445,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
       </form>
       <div class="panel" id="cc-out" aria-live="polite"></div>
     </div>
-    <div class="panel" style="margin-top:16px"><div class="ph"><h2>我的持仓</h2><span class="hint" id="hp-src"></span></div><div id="hp-msg" aria-live="polite"></div><div id="hp-sync" aria-live="polite"></div><div id="hp-open"></div></div>
+    <div class="panel" style="margin-top:16px"><div class="ph"><h2>我的持仓</h2><span class="hint" id="hp-src"></span></div><div id="hp-msg" aria-live="polite"></div><div id="hp-acct"></div><div id="hp-sync" aria-live="polite"></div><div id="hp-open"></div></div>
     <div class="panel" style="margin-top:16px"><div class="ph"><h2>我的已平仓</h2><span class="hint" id="hp-sum"></span></div><div id="hp-closed"></div></div>
     <div class="panel" style="margin-top:16px"><h2>说明与备份</h2>
       <ul class="notes nc" id="hp-notes"></ul>
@@ -1161,6 +1161,20 @@ renderWhales();
   const items = new Map(), px = {}, writing = {};
   let ready = false, where = '', col = null, form = null, note = [], err = '';
   const local = () => { try { return (JSON.parse(localStorage.getItem('cd-pos') || '{}').items || []).map(clean).filter(Boolean); } catch (e) { return []; } };
+  // 账户本金：一条单独的记录，和持仓存在同一个地方；手机提醒的内容里不含它
+  const cleanA = o => o && o.v === 1 && o.kind === 'acct' && n0(o.bal) && o.bal > 0 && n0(o.at) ? {v: 1, kind: 'acct', bal: o.bal, at: o.at} : null;
+  const localA = () => { try { return cleanA(JSON.parse(localStorage.getItem('cd-acct') || 'null')); } catch (e) { return null; } };
+  let acctRec = null, capEdit = null;                                // capEdit：正在填写的文字，null 为没在填
+  const takeCap = () => {                                            // 网址带 #calc?cap=数字 时预先填好，仍要本人点保存；# 后面的内容不会发给服务器
+    const m = /^#calc\?cap=(\d{1,12}(?:\.\d{1,8})?)$/.exec(location.hash);
+    if (m) { capEdit = m[1]; try { history.replaceState(null, '', '#calc'); } catch (e) {} }
+    return !!m;
+  };
+  const saveA = a => {
+    acctRec = a;
+    if (!col) { try { localStorage.setItem('cd-acct', JSON.stringify(a)); err = ''; } catch (e) { fail(); } return; }
+    writing.acct = (writing.acct || Promise.resolve()).then(() => col.doc('acct').set(a)).then(() => { err = ''; }).catch(fail);
+  };
   const setAll = list => { items.clear(); list.forEach(p => items.set(p.id, p)); };
   const fail = () => { err = '这次修改没有保存成功，请稍后再试，或先在下面生成备份。'; drawPos(); };
   const save = (p, del) => {
@@ -1169,7 +1183,7 @@ renderWhales();
     const body = del ? null : JSON.parse(JSON.stringify(p));
     writing[p.id] = (writing[p.id] || Promise.resolve()).then(() => del ? col.doc(p.id).delete() : col.doc(p.id).set(body)).then(() => { err = ''; }).catch(fail);
   };
-  const useLocal = why => { col = null; ready = true; where = why; setAll(local()); drawPos(); check(); };
+  const useLocal = why => { col = null; ready = true; where = why; setAll(local()); acctRec = localA(); drawPos(); check(); };
   const start = async () => {
     if (!(window.claude && window.claude.use)) { useLocal('保存在这台设备的浏览器里'); return; }
     where = '正在读取保存的持仓…'; drawPos();
@@ -1179,10 +1193,10 @@ renderWhales();
       if (!id) { clearTimeout(slow); useLocal('数据库不可用，暂存在这台设备的浏览器里'); return; }
       const c = db.collection('data/users/' + id);
       c.onSnapshot(s => {
-        if (s.metadata.fromCache && !ready) { setAll(s.docs.map(d => clean(d.data())).filter(Boolean)); drawPos(); return; }
+        if (s.metadata.fromCache && !ready) { acctRec = s.docs.map(d => cleanA(d.data())).find(Boolean) || null; setAll(s.docs.map(d => clean(d.data())).filter(Boolean)); drawPos(); return; }
         if (s.metadata.hasPendingWrites) return;
         clearTimeout(slow); col = c; const firstTime = !ready; ready = true; where = '保存在你的 claude.ai 账号里，只有你能看到';
-        setAll(s.docs.map(d => clean(d.data())).filter(Boolean)); if (!form) drawPos(); if (firstTime) check();
+        acctRec = s.docs.map(d => cleanA(d.data())).find(Boolean) || null; setAll(s.docs.map(d => clean(d.data())).filter(Boolean)); if (!form) drawPos(); if (firstTime) check();
       }, () => { clearTimeout(slow); ready = false; where = '和保存的数据断开了，请刷新页面'; drawPos(); });
     } catch (e) { clearTimeout(slow); useLocal('数据库不可用，暂存在这台设备的浏览器里'); }
   };
@@ -1262,6 +1276,58 @@ renderWhales();
         <div class="bts"><button type="button" class="bt" data-a="q1">全部</button><button type="button" class="bt" data-a="q2">一半</button><button type="button" class="bt m" data-a="ok">确认平仓</button><button type="button" class="bt" data-a="no">取消</button></div>${f.err ? `<p class="dn" style="grid-column:1/-1;font-size:13px">${esc(f.err)}</p>` : ''}</div>`
       : `<div class="bts"><button type="button" class="bt m" data-a="close">已平仓</button><button type="button" class="bt" data-a="auto">${p.auto ? '关闭' : '打开'}自动平仓</button>${p.exits.length ? '<button type="button" class="bt" data-a="undo">撤销上次平仓</button>' : ''}<button type="button" class="bt x" data-a="del">${armed === p.id ? '再点一次确认删除' : '删除'}</button></div>`}</div>`;
   };
+  const priceOf = p => { const c = coins.find(x => x.sym === p.sym); return (px[p.sym] || (c ? {v: c.price} : {v: p.entry})).v; };
+  // 钱包余额 = 填写时的余额 + 之后的已实现盈亏和手续费；权益再加未实现盈亏（和交易所的“保证金余额”口径一致）
+  const acctOf = () => {
+    if (!acctRec) return null;
+    const all = [...items.values()], op = all.filter(isOpen);
+    let since = 0;
+    all.forEach(p => { if (p.opened > acctRec.at) since -= p.entry * p.qty0 * cost; p.exits.forEach(e => { if (e.t > acctRec.at) since += p.dir * (e.px - p.entry) * e.qty - e.px * e.qty * cost; }); });
+    const wallet = acctRec.bal + since;
+    const rows = op.map(p => { const now = priceOf(p), v = now * p.qty; return {p, now, v, un: p.dir * (now - p.entry) * p.qty, sl: p.dir * (p.stop - p.entry) * p.qty - p.stop * p.qty * cost, tp: p.half || !(p.tp1 > 0) ? null : p.dir * (p.tp1 - p.entry) * Math.min(p.qty, p.qty0 / 2) - p.tp1 * Math.min(p.qty, p.qty0 / 2) * cost,
+      fit: p.half ? null : r.risk * wallet / (Math.abs(p.entry - p.stop) + p.stop * cost), mmr: liqPx(p.dir, p.entry, p.qty0, p.mar, coins.find(x => x.sym === p.sym)).mmr}; });
+    const S = k => rows.reduce((a, x) => a + (x[k] || 0), 0), un = S('un'), eq = wallet + un, gross = S('v'), net = rows.reduce((a, x) => a + x.p.dir * x.v, 0);
+    const mm = rows.reduce((a, x) => a + x.mmr * x.v, 0), dn = gross - rows.reduce((a, x) => a + x.p.dir * x.mmr * x.v, 0);
+    return {rows, wallet, since, un, eq, gross, net, sl: S('sl'), heat: rows.reduce((a, x) => a + Math.max(0, -x.sl), 0) / wallet, liq: rows.length && eq > mm ? (eq - mm) / dn : null};
+  };
+  const pct1 = v => (Math.abs(v) * 100).toFixed(1) + '%', q3 = v => String(+v.toPrecision(2));
+  const drawAcct = () => {
+    const box = $('hp-acct');
+    if (!ready) { box.innerHTML = ''; return; }
+    if (box.contains(document.activeElement) && document.activeElement.id === 'hp-cap' && capEdit !== null) return;   // 正在输入，不重画
+    if (capEdit !== null || !acctRec) {
+      box.innerHTML = `<div class="cf3" style="margin:0 0 12px"><label style="grid-column:1/-1">账户本金（美元）<input id="hp-cap" inputmode="decimal" placeholder="例如 1000" value="${esc(capEdit || '')}"></label>
+        <p class="lg" style="grid-column:1/-1">填交易所合约账户里的“钱包余额”，不含未实现盈亏。充值、提现后改一次。${col ? '只保存在你的 claude.ai 账号里' : '只保存在这台设备的浏览器里'}，不会公开。</p>
+        <div class="bts"><button type="button" class="bt m" data-c="save">保存本金</button>${acctRec ? '<button type="button" class="bt" data-c="no">取消</button>' : ''}</div><p class="dn" id="hp-cape" style="grid-column:1/-1;font-size:13px" aria-live="polite"></p></div>`;
+      return;
+    }
+    const a = acctOf(), g = a.eq / acctRec.bal - 1, hot = a.rows.filter(x => x.fit !== null && -x.sl > r.risk * a.wallet * 1.05), over = a.heat > r.max_heat * 1.0001, neg = a.wallet <= 0;
+    const side = a.rows.length ? a.rows.every(x => x.p.dir < 0) ? '全部做空' : a.rows.every(x => x.p.dir > 0) ? '全部做多' : a.net > 0 ? '净做多 ' + m2(a.net) : '净做空 ' + m2(a.net) : '没有持仓';
+    const adv = a.rows.every(x => x.p.dir < 0) ? '一起再涨' : a.rows.every(x => x.p.dir > 0) ? '一起再跌' : '一起反向走';
+    box.innerHTML = `<div class="acc" style="margin:0 0 12px"><div class="dh"><span><span class="lg">账户权益</span> <span class="big">${m2(a.eq)}</span></span><span class="${cls(g)}"><b>${sm(a.un + a.since)}</b>（${g >= 0 ? '+' : '−'}${pct1(g)}）</span></div>
+      ${neg ? '<p class="act w">算出来的钱包余额已经不大于 0，请更新本金。</p>' : over || hot.length ? `<p class="act w">${a.rows.length > 1 ? '全部' : ''}碰到止损会亏 ${m2(a.sl)}，占本金 ${pct1(a.heat)}${over ? `，超过规则的合计上限 ${pct1(r.max_heat)}` : ''}。${hot.length ? `单笔超过 ${pct1(r.risk)} 的：${hot.map(x => `${esc(x.p.sym)} ${pct1(x.sl / a.wallet)}`).join('，')}。` : ''}</p>` : a.rows.length ? `<p class="act">风险在规则以内：碰到止损合计亏 ${pct1(a.heat)}，上限 ${pct1(r.max_heat)}。</p>` : ''}
+      <div class="kv" style="margin-top:8px">
+        <div><em>本金（${hm(acctRec.at)} 填写）</em><span>${m2(acctRec.bal)}</span></div><div><em>未实现盈亏</em><span class="${a.rows.length ? cls(a.un) : ''}">${a.rows.length ? sm(a.un) : '—'}</span></div>
+        <div><em>填写后已实现</em><span class="${a.since ? cls(a.since) : ''}">${a.since ? sm(a.since) : '—'}</span></div><div><em>方向</em><span>${side}</span></div>
+        <div><em>仓位总价值</em><span>${m2(a.gross)}</span></div><div><em>实际杠杆</em><span>${a.eq > 0 ? (a.gross / a.eq).toFixed(2) + ' 倍' : '—'}</span></div>
+        <div><em>全部止损后剩</em><span>${a.rows.length ? m2(a.wallet + a.sl) : '—'}</span></div><div><em>全仓爆仓（估算）</em><span>${a.liq === null ? '—' : a.liq > 1 && a.rows.every(x => x.p.dir > 0) ? '不会爆仓' : `${adv} ${(a.liq * 100).toFixed(0)}%`}</span></div>
+      </div>
+      ${a.rows.length && !neg ? `<div class="scroll sm" style="margin-top:10px"><table><thead><tr><th>币种</th><th>仓位占本金</th><th>未实现盈亏</th><th>碰止损</th><th>占本金</th><th>到 ${r.tp1_r}R 平一半</th><th>现在数量</th><th title="碰到止损正好亏本金的 ${pct1(r.risk)}">按规则数量</th></tr></thead><tbody>${a.rows.map(x => `<tr><td><b>${cs(x.p.sym)}</b> ${dirTag(x.p.dir)}</td><td>${pct1(x.v / a.wallet)}</td><td class="${cls(x.un)}">${sm(x.un)}</td><td class="${cls(x.sl)}">${sm(x.sl)}</td><td class="${hot.includes(x) ? 'dn' : ''}">${pct1(x.sl / a.wallet)}</td><td class="${x.tp === null ? '' : 'up'}">${x.tp === null ? x.p.half ? '已完成' : '—' : sm(x.tp)}</td><td>${f6(x.p.qty)}</td><td>${x.fit === null ? '—' : q3(x.fit)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <div class="bts"><button type="button" class="bt" data-c="edit">修改本金</button></div></div>`;
+  };
+  $('hp-acct').addEventListener('input', e => { if (e.target.id === 'hp-cap') capEdit = e.target.value; });
+  const capAct = k => {
+    if (k === 'edit') { capEdit = String(+acctOf().wallet.toFixed(2)); drawPos(); $('hp-cap').focus(); return; }
+    if (k === 'save') {
+      const v = Number($('hp-cap').value.replace(/[,，\s$]/g, ''));
+      if (!(v > 0 && isFinite(v))) { $('hp-cape').textContent = '请填大于 0 的数字。'; return; }
+      saveA({v: 1, kind: 'acct', bal: v, at: Date.now()});
+    }
+    capEdit = null; if (document.activeElement) document.activeElement.blur(); drawPos();
+  };
+  $('hp-acct').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) capAct(b.dataset.c); });
+  $('hp-acct').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'hp-cap') { e.preventDefault(); capAct('save'); } });
+  addEventListener('hashchange', () => { if (takeCap()) drawPos(); });
   const drawMine = () => {
     const op = [...items.values()].filter(isOpen), at = p => { const c = coins.find(x => x.sym === p.sym); return px[p.sym] || (c ? {v: c.price} : null); };
     if (!op.length) { $('ov-mine').innerHTML = `<p class="lg">${ready ? '还没有保存的持仓。到“仓位计算器”填好仓位，点“加入我的持仓”。' : esc(where)}</p>`; return; }
@@ -1270,11 +1336,12 @@ renderWhales();
       return {p, net: pnlOf(p, now).net, d: k[1], t: `离${k[0]} ${k[1].toFixed(1)}%`, x: c && p.dir * c.score.total <= r.exit}; }).sort((a, b) => a.d - b.d);
     const sum = rows.reduce((a, x) => a + (x.net || 0), 0);
     $('ov-mine').innerHTML = `<div class="dh"><span class="big ${cls(sum)}">${sm(sum)}</span><span class="lg">${op.length} 笔，合计盈亏</span></div>
+      ${(a => a ? `<p style="font-size:14px;margin-top:6px">账户权益 <b>${m2(a.eq)}</b>，比本金 <span class="${cls(a.eq - acctRec.bal)}">${a.eq >= acctRec.bal ? '+' : '−'}${pct1(a.eq / acctRec.bal - 1)}</span>；全部止损会亏本金的 <span class="${a.heat > r.max_heat * 1.0001 ? 'dn' : ''}">${pct1(a.heat)}</span></p>` : '')(acctOf())}
       ${note.length ? `<p class="act">${esc(note[0])}</p>` : ''}
       <div class="pt">${rows.map(x => `<div><span><b>${cs(x.p.sym)}</b> <span class="${x.p.dir > 0 ? 'up' : 'dn'}">${x.p.dir > 0 ? '做多' : '做空'}</span>${x.p.half ? '（已平一半）' : ''}<small>${esc(x.t)}${x.x ? '，<span class="dn">已满足分数退出</span>' : ''}</small></span><span class="${cls(x.net)}">${x.net === null ? '—' : sm(x.net)}</span></div>`).join('')}</div>`;
   };
   const drawPos = () => {
-    drawMine(); drawSync();
+    drawMine(); drawAcct(); drawSync();
     const all = [...items.values()], op = all.filter(isOpen).sort((a, b) => b.opened - a.opened), cl = all.filter(p => !isOpen(p)).sort((a, b) => b.exits[b.exits.length - 1].t - a.exits[a.exits.length - 1].t);
     $('hp-src').textContent = where;
     $('hp-msg').innerHTML = (err ? `<p class="act w" style="margin:0 0 10px">${esc(err)}</p>` : '') + (note.length ? `<div class="act" style="margin:0 0 12px"><b>自动平仓</b>${note.map(x => `<div>${esc(x)}</div>`).join('')}<div class="lg">这里只是记录，交易所里的仓位请自己确认。</div></div>` : '');
@@ -1288,6 +1355,7 @@ renderWhales();
     '自动平仓只改这里的记录，<b>不会在交易所下单</b>。真实仓位请在交易所设好止盈止损单。',
     `打开页面时，会补查从上次到现在有没有碰到价位：先碰到止损就全部平仓，到 ${r.tp1_r}R 就平一半、止损移到保本价。页面开着时每分钟查一次。`,
     '在 GitHub Pages 网址上直接连 OKX 永续行情，按 5 分钟 K 线核对（超过一天没打开的部分用 1 小时 K 线）。连不上 OKX 时，用网页每 8 小时更新时自带的 1 小时 K 线，会晚一些；刚加入的那一小时查不到。',
+    `账户权益 = 本金 + 填写后的已实现盈亏 + 未实现盈亏，和交易所的“保证金余额”对应。资金费、充值、提现不会自动计入，差得多了就按交易所的钱包余额改一次本金。“按规则数量”是碰到止损正好亏本金 ${(r.risk * 100).toFixed(0)}% 的数量。`,
     '分数退出不会自动平仓，只在持仓里提醒，由你决定。',
     '手机提醒：同步后由 GitHub 每 10 分钟查一次价格并推送，会有延迟，不能代替止损单。同步的内容是公开的；加仓、平仓后要再同步一次。',
     '自动记录和实际不符时，点“撤销”恢复仓位，同时会关闭这笔的自动平仓。',
@@ -1331,17 +1399,17 @@ renderWhales();
   };
   ['hp-open', 'hp-closed'].forEach(x => $(x).addEventListener('click', act));
   $('hp-open').addEventListener('input', e => { if (form && e.target.dataset.f) form[e.target.dataset.f] = e.target.value; });
-  $('hp-ex').addEventListener('click', () => { $('hp-bk').value = JSON.stringify({v: 1, items: [...items.values()]}); $('hp-bk').select(); $('hp-bkm').textContent = `已生成 ${items.size} 条记录，请复制上面的文字保存。`; });
+  $('hp-ex').addEventListener('click', () => { $('hp-bk').value = JSON.stringify({v: 1, items: [...items.values()], ...(acctRec ? {acct: acctRec} : {})}); $('hp-bk').select(); $('hp-bkm').textContent = `已生成 ${items.size} 条记录，请复制上面的文字保存。`; });
   $('hp-im').addEventListener('click', () => {
-    let list = null; try { list = JSON.parse($('hp-bk').value).items.map(clean).filter(Boolean); } catch (e) {}
+    let list = null, ac = null; try { const o = JSON.parse($('hp-bk').value); list = o.items.map(clean).filter(Boolean); ac = cleanA(o.acct); } catch (e) {}
     if (!ready || !list) { $('hp-bkm').textContent = ready ? '这段文字读不出来，请粘贴完整的备份。' : '保存的数据还没读取完，请稍等。'; return; }
-    const add = list.filter(p => !items.has(p.id)); add.forEach(p => save(p));
+    const add = list.filter(p => !items.has(p.id)); add.forEach(p => save(p)); if (ac && !acctRec) saveA(ac);
     $('hp-bkm').textContent = `恢复了 ${add.length} 条，跳过已有的 ${list.length - add.length} 条。`; drawPos(); check();
   });
-  addEventListener('storage', e => { if (e.key === 'cd-pos' && !col && ready && !form) { setAll(local()); drawPos(); } });
+  addEventListener('storage', e => { if (e.key === 'cd-acct' && !col && ready) { acctRec = localA(); drawPos(); } if (e.key === 'cd-pos' && !col && ready && !form) { setAll(local()); drawPos(); } });
   setInterval(() => { if (!document.hidden && !($('v-calc').hidden && $('v-overview').hidden)) { check(); if (!$('v-calc').hidden) livePx(); } }, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { check(); if (!$('v-calc').hidden) setTimeout(readRemote, 1500); } });
-  load(); start(); readRemote();
+  takeCap(); load(); start(); readRemote();
 }
 
 // ---- 市场与宏观 ----
