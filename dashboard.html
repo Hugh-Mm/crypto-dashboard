@@ -1001,9 +1001,9 @@ renderWhales();
   draw();
 }
 
-// ---- 仓位计算器：用纸上交易的退出规则 ----
+// ---- 仓位计算器：开仓、退出条件同矩阵账户；每笔 1.5%、最多 5 仓是按手动小本金回测定的，和纸上账户不同 ----
 {
-  const r = {entry: 4, min_items: 7, exit: 0, stop_atr: 2, tp1_r: 2, risk: 0.01, max_heat: 0.08, max_lev: 5, cool_h: 24, fee: 0.0005, slip: 0.0002, ...((D.paper || {}).rules || {})}, cost = r.fee + r.slip;
+  const r = {entry: 4, min_items: 7, exit: 0, stop_atr: 2, tp1_r: 2, risk: 0.01, max_heat: 0.08, max_lev: 5, cool_h: 24, fee: 0.0005, slip: 0.0002, ...((D.paper || {}).rules || {}), risk: 0.015, max_pos: 5}, cost = r.fee + r.slip;
   const F = ['entry', 'qty', 'lev', 'mar'], el = k => $('cc-' + k);
   let saved = {}; try { saved = JSON.parse(store.get('cd-calc') || '{}') || {}; } catch (e) {}
   const rd = k => { const t = el(k).value.replace(/[,，\s$]/g, ''); return t === '' ? null : Number(t); };
@@ -1036,11 +1036,11 @@ renderWhales();
     last = null;
     const ac = acctOf(), T = c.score.total, sd = dir > 0 ? '多' : '空';
     if (document.activeElement !== el('cap')) { el('cap').value = ac ? String(+ac.wallet.toFixed(2)) : ''; el('cap').removeAttribute('aria-invalid'); }
-    const out = $('cc-out'), manual = !!(v.entry || v.qty), head = `<div class="ph"><h2>${manual ? '止盈止损价位' : '建议仓位和止盈止损'}</h2><span class="hint">规则和纸上交易相同</span></div>`;
+    const out = $('cc-out'), manual = !!(v.entry || v.qty), head = `<div class="ph"><h2>${manual ? '止盈止损价位' : '建议仓位和止盈止损'}</h2><span class="hint">每笔最多亏 ${pct1(r.risk)}，最多 ${r.max_pos} 仓</span></div>`;
     if (bad.length) { out.innerHTML = head + '<p class="lg">标红的格子要填大于 0 的数字。</p>'; return; }
     if (!num(atr)) { out.innerHTML = head + '<p class="lg">缺少 ATR，换一个币或等下次更新。</p>'; return; }
     const now = v.px || c.price, e = v.entry || now, R1 = r.stop_atr * atr, stop = e - dir * R1, tp = e + dir * r.tp1_r * R1, be = e * (1 + dir * 2 * cost), away = x => pc((x / now - 1) * 100);
-    // 按规则的数量：碰到止损亏权益的 1%；合计额度不够时减小，剩不到半笔就不开；总仓位不超过 5 倍
+    // 按规则的数量：碰到止损亏权益的 r.risk；合计额度不够时减小，剩不到半笔就不开；总仓位不超过 5 倍
     const eq = ac && ac.eq > 0 && ac.wallet > 0 ? ac.eq : null, no = [], held = [...items.values()].find(p => p.sym === sym && isOpen(p));
     let rule = null;
     if (eq) {
@@ -1050,6 +1050,8 @@ renderWhales();
       if (full) no.push(`现有持仓全部止损会亏本金的 ${pct1(ac.heat)}，${ac.heat >= r.max_heat ? `已经超过合计 ${pct1(r.max_heat)} 的上限` : `离合计 ${pct1(r.max_heat)} 的上限不够再开半笔`}`);
       if (room < 10) no.push(`总仓位已经到权益的 ${r.max_lev} 倍`);
     }
+    const nOpen = [...items.values()].filter(isOpen).length;
+    if (!held && nOpen >= r.max_pos) no.unshift(`已经有 ${nOpen} 仓，最多 ${r.max_pos} 仓，等平掉一仓再开`);
     if (held) no.unshift(`你已经有 ${sym} ${held.dir > 0 ? '多单' : '空单'}，规则不加仓`);
     const stopped = [...items.values()].flatMap(p => p.sym === sym && p.dir === dir ? p.exits.filter(x => x.why.includes('止损') && Date.now() - x.t < r.cool_h * 3600000).map(x => x.t) : []);
     if (stopped.length) no.unshift(`${sym} 刚止损过，同方向要等到 ${hm(Math.max(...stopped) + r.cool_h * 3600000)}`);
@@ -1353,7 +1355,7 @@ renderWhales();
       ${neg ? '<p class="act w">算出来的钱包余额已经不大于 0，请更新本金。</p>' : over || hot.length ? `<p class="act w">${a.rows.length > 1 ? '全部' : ''}碰到止损会亏 ${m2(a.sl)}，占本金 ${pct1(a.heat)}${over ? `，超过规则的合计上限 ${pct1(r.max_heat)}` : ''}。${hot.length ? `单笔超过 ${pct1(r.risk)} 的：${hot.map(x => `${esc(x.p.sym)} ${pct1(x.sl / a.wallet)}`).join('，')}。` : ''}</p>` : a.rows.length ? `<p class="act">风险在规则以内：碰到止损合计亏 ${pct1(a.heat)}，上限 ${pct1(r.max_heat)}。</p>` : ''}
       <div class="kv" style="margin-top:8px">
         <div><em>本金（${hm(acctRec.at)} 填写）</em><span>${m2(acctRec.bal)}</span></div><div><em>未实现盈亏</em><span class="${a.rows.length ? cls(a.un) : ''}">${a.rows.length ? sm(a.un) : '—'}</span></div>
-        <div><em>填写后已实现</em><span class="${a.since ? cls(a.since) : ''}">${a.since ? sm(a.since) : '—'}</span></div><div><em>方向</em><span>${side}</span></div>
+        <div><em>填写后已实现</em><span class="${a.since ? cls(a.since) : ''}">${a.since ? sm(a.since) : '—'}</span></div><div><em>仓数和方向</em><span>${a.rows.length ? `${a.rows.length} / ${r.max_pos} 仓，` : ''}${side}</span></div>
         <div><em>仓位总价值</em><span>${m2(a.gross)}</span></div><div><em>实际杠杆</em><span>${a.eq > 0 ? (a.gross / a.eq).toFixed(2) + ' 倍' : '—'}</span></div>
         <div><em>全部止损后剩</em><span>${a.rows.length ? m2(a.wallet + a.sl) : '—'}</span></div><div><em>全仓爆仓（估算）</em><span>${a.liq === null ? '—' : a.liq > 1 && a.rows.every(x => x.p.dir > 0) ? '不会爆仓' : `${adv} ${(a.liq * 100).toFixed(0)}%`}</span></div>
       </div>
@@ -1400,7 +1402,7 @@ renderWhales();
     '自动平仓只改这里的记录，<b>不会在交易所下单</b>。真实仓位请在交易所设好止盈止损单。',
     `打开页面时，会补查从上次到现在有没有碰到价位：先碰到止损就全部平仓，到 ${r.tp1_r}R 就平一半、止损移到保本价。页面开着时每分钟查一次。`,
     '在 GitHub Pages 网址上直接连 OKX 永续行情，按 5 分钟 K 线核对（超过一天没打开的部分用 1 小时 K 线）。连不上 OKX 时，用网页每 8 小时更新时自带的 1 小时 K 线，会晚一些；刚加入的那一小时查不到。',
-    `账户权益 = 本金 + 填写后的已实现盈亏 + 未实现盈亏，和交易所的“保证金余额”对应。资金费、充值、提现不会自动计入，差得多了就按交易所的钱包余额改一次本金。“按规则数量”和“建议数量”是碰到止损正好亏权益 ${(r.risk * 100).toFixed(0)}% 的数量，不含手续费。`,
+    `账户权益 = 本金 + 填写后的已实现盈亏 + 未实现盈亏，和交易所的“保证金余额”对应。资金费、充值、提现不会自动计入，差得多了就按交易所的钱包余额改一次本金。“按规则数量”和“建议数量”是碰到止损正好亏权益 ${pct1(r.risk)} 的数量，不含手续费。计算器按最多 ${r.max_pos} 仓、每笔 ${pct1(r.risk)} 算；纸上账户仍是每笔 1%，不限仓数。`,
     '分数退出不会自动平仓，只在持仓里提醒，由你决定。',
     '手机提醒：同步后由 GitHub 每 10 分钟查一次价格并推送，会有延迟，不能代替止损单。同步的内容是公开的；加仓、平仓后要再同步一次。',
     '自动记录和实际不符时，点“撤销”恢复仓位，同时会关闭这笔的自动平仓。',
