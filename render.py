@@ -8,6 +8,10 @@ os.makedirs(SITE, exist_ok=True)
 
 with open(os.path.join(ROOT, "data", "latest.json")) as f:
     data = json.load(f)
+bars = os.path.join(ROOT, "data", "bars.json")
+if os.path.exists(bars):
+    with open(bars) as f:
+        data["bars"] = json.load(f)
 
 payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 

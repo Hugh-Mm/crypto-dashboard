@@ -355,6 +355,13 @@ def margin_tiers(sym, inst):
     return [[float(r["maxSz"]) * ct, float(r["mmr"])] for r in rows] if ct else None
 
 
+def perp_bars(sym):
+    """OKX 永续最近约 12 天已收盘的 1 小时 K 线 [开, 高, 低]，给网页连不上 OKX 时核对“我的持仓”用。"""
+    rows = okx(f"/api/v5/market/candles?instId={sym}-USDT-SWAP&bar=1H&limit=300")[::-1]
+    done = [x for x in rows if x[8] == "1"]
+    return {"t0": int(done[0][0]), "r": [[float(v) for v in x[1:4]] for x in done], "c": float(rows[-1][4]), "at": int(time.time() * 1000)}
+
+
 def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
     m = {"sym": sym, "name": mk.get("name"), "price": mk.get("current_price"),
          "chg24": mk.get("price_change_percentage_24h_in_currency"),
@@ -954,6 +961,7 @@ def main():
     whale_map, whale_accts = safe(lambda: whales.coin_view(hl_whales), ({}, 0), "whale coin view")
     okx_spot_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SPOT")}
     okx_swap_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SWAP")}
+    bars = {}
     def one(sym):
         m = coin_metrics(sym, mk.get(sym, {}), inst, hlmap, okx_spot_tk, okx_swap_tk)
         e = info.get(sym, {})
@@ -976,6 +984,7 @@ def main():
             dvol=o.get("dvol"), vol_d1=m.get("_vol_d1"), cvd_h4=m.get("_cvd_h4")), None, f"{sym} levels")
         m["atr1d_closed"] = paper.atr_closed(m.get("_d1"), time.time() * 1000)
         m["mmr_tiers"] = safe(lambda: margin_tiers(sym, inst), None, f"{sym} margin tiers")
+        bars[sym] = safe(lambda: perp_bars(sym), None, f"{sym} perp 1H")
         log(f"  {sym}")
         return m
     with ThreadPoolExecutor(3) as ex:  # 三个币并行；各接口按币种或 IP 限速，超限会自动等待重试
@@ -1022,6 +1031,8 @@ def main():
     }
     if pst:  # 和页面数据一起保存；中途出错时账户状态不变，下次从上次检查的时间补查
         save_json(pstate, pst)
+    with open(os.path.join(DATA, "bars.json"), "w") as f:   # 单独存，不进每日历史
+        json.dump({k: v for k, v in bars.items() if v}, f, separators=(",", ":"))
     save_json(os.path.join(DATA, "latest.json"), out)
     save_json(os.path.join(DATA, "history", now.strftime("%Y-%m-%d") + ".json"), out)
     log(f"完成，用时 {out['elapsed_s']} 秒 -> data/latest.json")

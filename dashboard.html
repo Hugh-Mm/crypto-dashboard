@@ -182,6 +182,16 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 .pl3 small{font-size:12.5px;color:var(--mute);display:block}
 .act{padding:10px 12px;border-radius:8px;background:var(--soft);font-size:14px;margin-top:10px}
 .act.w{background:var(--dnbg);color:var(--dn)}
+.bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.bt{font:500 14px Inter,"PingFang SC",sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}
+.bt:hover{border-color:var(--sky)}.bt:disabled{opacity:.55;cursor:default}
+.bt.m{background:var(--ink);color:var(--panel);border-color:var(--ink);font-weight:600}
+.bt.x{color:var(--dn)}
+.cf3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px;padding:12px;border-radius:8px;background:var(--soft)}
+.cf3 label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.cf3 input{font:500 16px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
+.cf3 .bts{grid-column:1/-1;margin:0}
+.sm .bt{padding:6px 10px;min-height:36px;font-size:13px}
 .odds{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center;font-size:13px;margin:6px 0}
 .odds .b{display:flex;gap:2px;height:24px}
 .odds .b i{font-style:normal;font-size:12px;font-weight:600;display:grid;place-items:center;overflow:hidden;white-space:nowrap;border-radius:3px}
@@ -292,6 +302,15 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
         <p class="lg" id="cc-atr" style="margin-top:10px"></p>
       </form>
       <div class="panel" id="cc-out" aria-live="polite"></div>
+    </div>
+    <div class="panel" style="margin-top:16px"><div class="ph"><h2>我的持仓</h2><span class="hint" id="hp-src"></span></div><div id="hp-msg" aria-live="polite"></div><div id="hp-open"></div></div>
+    <div class="panel" style="margin-top:16px"><div class="ph"><h2>我的已平仓</h2><span class="hint" id="hp-sum"></span></div><div id="hp-closed"></div></div>
+    <div class="panel" style="margin-top:16px"><h2>说明与备份</h2>
+      <ul class="notes" id="hp-notes"></ul>
+      <details style="margin-top:10px"><summary style="cursor:pointer;padding:11px 0">备份或搬到另一台设备</summary>
+        <p class="lg">点“生成备份”会把全部记录变成一段文字，复制保存好。要恢复时，把文字粘贴到下面再点“从文字恢复”，已有的记录不会重复添加。</p>
+        <textarea id="hp-bk" rows="4" aria-label="备份文字" style="width:100%;margin-top:8px;font:13px/1.4 ui-monospace,monospace;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px"></textarea>
+        <div class="bts"><button type="button" class="bt" id="hp-ex">生成备份</button><button type="button" class="bt" id="hp-im">从文字恢复</button></div><p class="lg" id="hp-bkm" aria-live="polite"></p></details>
     </div>
   </section>
 
@@ -725,6 +744,12 @@ renderWhales();
   const F = ['entry', 'qty', 'lev', 'mar'], el = k => $('cc-' + k);
   let saved = {}; try { saved = JSON.parse(store.get('cd-calc') || '{}') || {}; } catch (e) {}
   const rd = k => { const t = el(k).value.replace(/[,，\s$]/g, ''); return t === '' ? null : Number(t); };
+  let last = null, pxEdited = false;
+  const liqPx = (dir, e, q, mar, c) => {     // OKX 逐仓估算；做空 (名义 + 保证金) / (q × (1 + 维持保证金率 + 手续费))
+    const ts = (c || {}).mmr_tiers || [], tier = ts.find(t => q <= t[0]) || ts[ts.length - 1], mmr = tier ? tier[1] : 0.01;
+    const L = (e * q - dir * mar) / (q * (1 - dir * (mmr + r.fee)));
+    return {L: L > 0 ? L : null, mmr, known: !!tier};
+  };
   const p5 = v => !num(v) ? '—' : v >= 1000 ? v.toLocaleString('en-US', {maximumFractionDigits: 1}) : v >= 1 ? v.toFixed(v >= 100 ? 2 : 3) : v.toPrecision(4);
   const m2 = v => '$' + Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: 2, minimumFractionDigits: 2}), sm = v => (v >= 0 ? '+' : '−') + m2(v);
   let sym = coins.some(c => c.sym === saved.sym) ? saved.sym : 'BTC', dir = -1;
@@ -735,8 +760,9 @@ renderWhales();
     el('sym').value = sym; dir = x.dir || (c.score.total > 0 ? 1 : -1);
     F.forEach(k => { el(k).value = x[k] || ''; });
     el('px').value = c.price; el('unit').textContent = sym;
+    pxEdited = false;
     el('pxh').textContent = `  已填 ${D.generated_utc.slice(5)} UTC 的价格，可改成最新价`;
-    calc();
+    calc(); livePx();
   };
   const calc = () => {
     const c = C(), atr = atrOf(c), v = Object.fromEntries([...F, 'px'].map(k => [k, rd(k)]));
@@ -744,6 +770,7 @@ renderWhales();
     const bad = [...F, 'px'].filter(k => v[k] !== null && !(num(v[k]) && v[k] > 0));
     [...F, 'px'].forEach(k => el(k).setAttribute('aria-invalid', String(bad.includes(k))));
     el('atr').textContent = num(atr) ? `${sym} 日线 ATR（14 天平均波幅）${p5(atr)}，占现价 ${(atr / c.price * 100).toFixed(1)}%。止损距离 = ${r.stop_atr} × ATR。` : `${sym} 本次没有 ATR 数据，算不出止损。`;
+    last = null;
     const out = $('cc-out'), head = '<div class="ph"><h2>止盈止损价位</h2><span class="hint">规则和纸上交易相同</span></div>';
     if (bad.length) { out.innerHTML = head + '<p class="lg">标红的格子要填大于 0 的数字。</p>'; return; }
     if (!num(atr)) { out.innerHTML = head + '<p class="lg">缺少 ATR，换一个币或等下次更新。</p>'; return; }
@@ -752,9 +779,7 @@ renderWhales();
     const R1 = r.stop_atr * atr, stop = e - dir * R1, tp = e + dir * r.tp1_r * R1, be = e * (1 + dir * 2 * cost);
     const net = (px, n) => dir * (px - e) * n - (e + px) * n * cost;          // 含开仓、平仓两边的手续费和滑点
     const loss = net(stop, q), gain = net(tp, q / 2), pnl = dir * (now - e) * q, rNow = dir * (now - e) / R1;
-    const tier = (c.mmr_tiers || []).find(t => q <= t[0]) || (c.mmr_tiers || []).slice(-1)[0], mmr = tier ? tier[1] : 0.01;
-    const liq = (notional - dir * mar) / (q * (1 - dir * (mmr + r.fee)));      // 做空时 dir=-1：(名义 + 保证金) / (q × (1 + mmr))
-    const L = liq > 0 ? liq : null, early = L !== null && dir * (L - stop) >= 0;
+    const {L, mmr, known: tier} = liqPx(dir, e, q, mar, c), early = L !== null && dir * (L - stop) >= 0;
     // 让爆仓价比止损再远 1% 开仓价所需的保证金
     const far = stop - dir * 0.01 * e, needMar = dir * (notional - far * q * (1 - dir * (mmr + r.fee)));
     const T = c.score.total, exitNow = dir * T <= r.exit, hitStop = dir * (now - stop) <= 0, hitTp = dir * (now - tp) >= 0, hitLiq = L !== null && dir * (now - L) <= 0;
@@ -768,26 +793,262 @@ renderWhales();
     if (early && !hitLiq) acts.push(['w', `会先爆仓：估算爆仓价 ${p5(L)} 比止损价 ${p5(stop)} 先碰到，止损起不到作用。${needMar > mar ? `保证金加到约 ${m2(needMar)}，或按比例减小仓位，止损才会先触发。` : ''}`]);
     if (v.lev && v.mar && Math.abs(v.mar / need - 1) > 0.05) acts.push(['', `按 ${v.lev} 倍杠杆，这个仓位的保证金是 ${m2(need)}，你填的是 ${m2(v.mar)}，相当于实际 ${lev.toFixed(1)} 倍。爆仓价按你填的保证金计算。`]);
     if (!acts.some(a => a[0] === 'w') && !hitTp) acts.unshift(['', '现在没有触发任何退出条件，按规则继续持有。']);
+    last = {sym, dir, entry: e, qty: q, lev, mar, atr, stop, tp1: tp, be, R1, now};
     out.innerHTML = head + acts.map(a => `<p class="act ${a[0]}">${esc(a[1])}</p>`).join('') + `<div class="pl3">
         <div><em>止损（全部平仓）</em><b class="dn">${stop > 0 ? p5(stop) : '—'}</b><small>离现价 ${away(stop)}</small><small>亏 ${m2(loss)}，占保证金 ${(Math.abs(loss) / mar * 100).toFixed(0)}%</small></div>
         <div><em>止盈 ${r.tp1_r}R（先平一半）</em><b class="up">${tp > 0 ? p5(tp) : '—'}</b><small>${tp > 0 ? `离现价 ${away(tp)}` : '目标低于 0，到不了，只能等分数退出'}</small>${tp > 0 ? `<small>平 ${+(q / 2).toPrecision(6)} ${esc(sym)}，赚 ${m2(gain)}</small>` : ''}</div>
         <div><em>平一半后的止损（保本）</em><b>${p5(be)}</b><small>剩下的 ${+(q / 2).toPrecision(6)} ${esc(sym)} 用这个止损</small></div>
         <div><em>估算爆仓价（逐仓）</em><b>${L === null ? '不会爆仓' : p5(L)}</b><small>${L === null ? '保证金足够覆盖全部亏损' : `离现价 ${away(L)}`}</small><small>维持保证金率 ${(mmr * 100).toFixed(2)}%${tier ? '' : '（没取到，按 1% 估）'}</small></div>
       </div>
+      <div class="bts"><button type="button" class="bt m" id="cc-save">加入我的持仓</button></div>
       <h4>分数退出</h4><p style="font-size:14px">${side}在总分回到 ${r.exit} 或${dir > 0 ? '以下' : '以上'}时全部平仓，不管有没有到止盈。${esc(sym)} 现在总分 <b class="v ${vcls(T)}">${sgn(T)}</b>${exitNow ? '，已满足' : `，还差 ${Math.abs(T - r.exit)} 分`}。</p>
       <h4>仓位情况</h4><div class="kv">
         <div><em>仓位价值</em><span>${m2(notional)}</span></div><div><em>实际杠杆</em><span>${lev.toFixed(1)} 倍</span></div>
         <div><em>保证金</em><span>${m2(mar)}${v.mar ? '' : '（按杠杆计算）'}</span></div><div><em>1R（止损距离）</em><span>${p5(R1)}（${(R1 / e * 100).toFixed(1)}%）</span></div>
         <div><em>浮动盈亏</em><span class="${cls(pnl)}">${sm(pnl)}（${(rNow >= 0 ? '+' : '−') + Math.abs(rNow).toFixed(2)}R）</span></div><div><em>占保证金</em><span class="${cls(pnl)}">${pc(pnl / mar * 100)}</span></div>
       </div>
-      <ul class="notes" style="margin-top:12px"><li>止损用今天的 ATR 计算。规则要求开仓时定死，所以第一次算出来后请记下价位，不要每次更新都跟着改。</li><li>止损亏损和止盈盈利已扣每边 ${(cost * 100).toFixed(2)}% 的手续费和滑点，没算资金费。</li><li>爆仓价按 OKX 逐仓估算，以交易所显示为准；全仓模式下还取决于账户里的其他资金和仓位。</li><li>输入会记在这台设备的浏览器里，不会上传。</li></ul>`;
+      <ul class="notes" style="margin-top:12px"><li>止损用今天的 ATR 计算。规则要求开仓时定死，加入“我的持仓”后价位会固定下来，不再跟着 ATR 变。</li><li>止损亏损和止盈盈利已扣每边 ${(cost * 100).toFixed(2)}% 的手续费和滑点，没算资金费。</li><li>爆仓价按 OKX 逐仓估算，以交易所显示为准；全仓模式下还取决于账户里的其他资金和仓位。</li><li>输入会记在这台设备的浏览器里，不会上传。</li></ul>`;
   };
   const keep = () => { saved.sym = sym; (saved.pos = saved.pos || {})[sym] = {dir, ...Object.fromEntries(F.map(k => [k, el(k).value]))}; store.set('cd-calc', JSON.stringify(saved)); };
   el('sym').addEventListener('change', () => { sym = el('sym').value; saved.sym = sym; store.set('cd-calc', JSON.stringify(saved)); load(); });
   el('dir').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; dir = +b.dataset.d; keep(); calc(); });
-  $('cc-form').addEventListener('input', e => { if (e.target.id === 'cc-sym') return; if (e.target.id !== 'cc-px') keep(); calc(); });
+  $('cc-form').addEventListener('input', e => { if (e.target.id === 'cc-sym') return; if (e.target.id === 'cc-px') pxEdited = true; else keep(); calc(); });
   $('cc-form').addEventListener('submit', e => e.preventDefault());
-  load();
+
+  // ---- 行情：优先直连 OKX（5 分钟 K 线），连不上时用网页自带的 1 小时 K 线 ----
+  const M5 = 300000, H1 = 3600000, up = (t, s) => Math.ceil(t / s) * s;
+  let deadUntil = 0;
+  const okx = async (path, dur) => {
+    if (Date.now() < deadUntil) throw new Error('offline');
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 8000);
+    try {
+      const j = await (await fetch('https://www.okx.com/api/v5/market/' + path, {signal: ac.signal})).json();
+      if (j.code !== '0') throw Object.assign(new Error(j.msg || 'okx'), {api: true});
+      return j.data.map(x => ({t: +x[0], o: +x[1], h: +x[2], l: +x[3], c: +x[4], done: x[8] === '1', dur})).reverse();
+    } catch (e) { if (!e.api) deadUntil = Date.now() + 60000; throw e; } finally { clearTimeout(tm); }
+  };
+  const liveBars = async (sym, since) => {
+    const q = `instId=${sym}-USDT-SWAP`, b5 = await okx(`candles?${q}&bar=5m&limit=300`, M5);
+    if (!b5.length) throw new Error('empty');
+    const end = b5[b5.length - 1], base = {last: end.c, at: Date.now(), live: true, gap: null};
+    if (since >= b5[0].t) return {...base, bars: b5.filter(b => b.t >= since)};
+    const h0 = up(since, H1), m = up(b5[0].t, H1);
+    let hs = [], after = m;
+    for (let i = 0; i < 5 && after > h0; i++) {      // 最多回看约 60 天
+      const pg = await okx(`candles?${q}&bar=1H&limit=300&after=${after}`, H1);
+      if (!pg.length) break;
+      hs = pg.concat(hs); after = pg[0].t;
+    }
+    const first = await (since < h0 ? okx(`history-candles?${q}&bar=5m&limit=12&after=${h0}`, M5) : []);
+    const covered = after <= h0;
+    return {...base, gap: covered ? null : [h0, after], bars: [...first.filter(b => b.t >= since), ...hs.filter(b => b.t >= h0 && b.t < m), ...b5.filter(b => b.t >= m)]};
+  };
+  const pageBars = (sym, since) => {
+    const b = (D.bars || {})[sym]; if (!b) return null;
+    const bars = b.r.map((x, i) => ({t: b.t0 + i * H1, o: x[0], h: x[1], l: x[2], done: true, dur: H1})).filter(x => x.t >= since);
+    return {bars, last: b.c, at: b.at, live: false, gap: b.t0 > up(since, H1) ? [since, b.t0] : null};
+  };
+  const market = async (sym, since) => { try { return await liveBars(sym, since); } catch (e) { return pageBars(sym, since); } };
+  const hm = t => { const d = new Date(t), z = n => String(n).padStart(2, '0'); return `${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+  async function livePx() {
+    const s0 = sym;
+    try {
+      const b = await okx(`candles?instId=${s0}-USDT-SWAP&bar=1m&limit=1`, 60000);
+      if (s0 !== sym || pxEdited || !b.length) return;
+      el('px').value = b[b.length - 1].c; el('pxh').textContent = `  OKX 实时价 ${hm(Date.now()).slice(6)}，可以改`; calc();
+    } catch (e) {}
+  }
+
+  // ---- 持仓记录：仓位对象，规则和 paper.py 的 replay 一致 ----
+  const n0 = x => typeof x === 'number' && isFinite(x);
+  const clean = o => {
+    if (!o || o.v !== 1 || !/^[\w-]{4,40}$/.test(o.id) || !/^[A-Z0-9]{1,15}$/.test(o.sym) || ![1, -1].includes(o.dir)) return null;
+    for (const k of ['entry', 'qty0', 'qty', 'mar', 'stop', 'stop0', 'tp1', 'be', 'R1', 'opened', 'checked']) if (!n0(o[k])) return null;
+    if (!(o.entry > 0 && o.qty0 > 0 && o.qty >= 0 && o.R1 > 0 && o.mar > 0)) return null;
+    const ex = (Array.isArray(o.exits) ? o.exits : []).filter(e => e && n0(e.t) && n0(e.px) && n0(e.qty)).map(e => ({t: e.t, px: e.px, qty: e.qty, why: String(e.why || '').slice(0, 20), auto: !!e.auto}));
+    return {v: 1, id: o.id, sym: o.sym, dir: o.dir, entry: o.entry, qty0: o.qty0, qty: o.qty, mar: o.mar, stop: o.stop, stop0: o.stop0, tp1: o.tp1, be: o.be, R1: o.R1,
+      opened: o.opened, checked: o.checked, half: !!o.half, auto: o.auto !== false, gap: Array.isArray(o.gap) && o.gap.every(n0) && o.gap.length === 2 ? o.gap : null, exits: ex};
+  };
+  const isOpen = p => p.qty > p.qty0 * 1e-9;
+  const reduce = (p, qty, px, t, why, auto) => { qty = Math.min(qty, p.qty); p.qty -= qty; if (!isOpen(p)) p.qty = 0; p.exits.push({t, px, qty, why, auto}); };
+  const replay = (p, bars) => {
+    const ev = [], d = p.dir;
+    for (const b of bars) {
+      if (!b.done || b.t < p.checked) continue;
+      const adv = d > 0 ? b.l : b.h, fav = d > 0 ? b.h : b.l;
+      if (d * (adv - p.stop) <= 0) {                                  // 同一根 K 线两边都碰到，按止损算；开盘已越过止损按开盘价
+        const px = d * (b.o - p.stop) < 0 ? b.o : p.stop, why = p.half ? '保本止损' : '止损';
+        reduce(p, p.qty, px, b.t, why, true); p.checked = b.t + b.dur;
+        ev.push(`${p.sym} ${d > 0 ? '多单' : '空单'}在 ${hm(b.t)} 碰到${why} ${p5(px)}，已自动全部平仓`);
+        return ev;
+      }
+      if (!p.half && d * (fav - p.tp1) >= 0) {
+        const px = d * (b.o - p.tp1) > 0 ? b.o : p.tp1;
+        reduce(p, p.qty0 / 2, px, b.t, r.tp1_r + 'R 止盈', true);
+        ev.push(`${p.sym} ${d > 0 ? '多单' : '空单'}在 ${hm(b.t)} 到 ${r.tp1_r}R 止盈价 ${p5(px)}，已自动平一半，止损移到保本价 ${p5(p.be)}`);
+        p.half = true; p.stop = p.be;
+        if (!isOpen(p)) { p.checked = b.t + b.dur; return ev; }
+      }
+      p.checked = b.t + b.dur;
+    }
+    return ev;
+  };
+  const pnlOf = (p, now) => {
+    const real = p.exits.reduce((a, e) => a + p.dir * (e.px - p.entry) * e.qty - e.px * e.qty * cost, 0);
+    const net = real + (isOpen(p) ? p.dir * (now - p.entry) * p.qty : 0) - p.entry * p.qty0 * cost;
+    return {real, net, R: net / (p.R1 * p.qty0)};
+  };
+
+  // ---- 保存：claude.ai 用私有数据库，其他地方用浏览器本地存储 ----
+  const items = new Map(), px = {}, writing = {};
+  let ready = false, where = '', col = null, form = null, note = [], err = '';
+  const local = () => { try { return (JSON.parse(localStorage.getItem('cd-pos') || '{}').items || []).map(clean).filter(Boolean); } catch (e) { return []; } };
+  const setAll = list => { items.clear(); list.forEach(p => items.set(p.id, p)); };
+  const fail = () => { err = '这次修改没有保存成功，请稍后再试，或先在下面生成备份。'; drawPos(); };
+  const save = (p, del) => {
+    if (del) items.delete(p.id); else items.set(p.id, p);
+    if (!col) { try { localStorage.setItem('cd-pos', JSON.stringify({v: 1, items: [...items.values()]})); err = ''; } catch (e) { fail(); } return; }
+    const body = del ? null : JSON.parse(JSON.stringify(p));
+    writing[p.id] = (writing[p.id] || Promise.resolve()).then(() => del ? col.doc(p.id).delete() : col.doc(p.id).set(body)).then(() => { err = ''; }).catch(fail);
+  };
+  const useLocal = why => { col = null; ready = true; where = why; setAll(local()); drawPos(); check(); };
+  const start = async () => {
+    if (!(window.claude && window.claude.use)) { useLocal('保存在这台设备的浏览器里'); return; }
+    where = '正在读取保存的持仓…'; drawPos();
+    const slow = setTimeout(() => { if (!ready) { where = '还没连上保存的数据，请稍等或刷新页面'; drawPos(); } }, 10000);
+    try {
+      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]), id = db && user ? await user.id() : null;
+      if (!id) { clearTimeout(slow); useLocal('数据库不可用，暂存在这台设备的浏览器里'); return; }
+      const c = db.collection('data/users/' + id);
+      c.onSnapshot(s => {
+        if (s.metadata.fromCache && !ready) { setAll(s.docs.map(d => clean(d.data())).filter(Boolean)); drawPos(); return; }
+        if (s.metadata.hasPendingWrites) return;
+        clearTimeout(slow); col = c; const firstTime = !ready; ready = true; where = '保存在你的 claude.ai 账号里，只有你能看到';
+        setAll(s.docs.map(d => clean(d.data())).filter(Boolean)); if (!form) drawPos(); if (firstTime) check();
+      }, () => { clearTimeout(slow); ready = false; where = '和保存的数据断开了，请刷新页面'; drawPos(); });
+    } catch (e) { clearTimeout(slow); useLocal('数据库不可用，暂存在这台设备的浏览器里'); }
+  };
+
+  // ---- 核对行情，触发自动平仓 ----
+  let checking = false;
+  async function check() {
+    if (!ready || checking) return;
+    checking = true;
+    try {
+      const open = [...items.values()].filter(isOpen), bySym = {};
+      open.forEach(p => { bySym[p.sym] = Math.min(bySym[p.sym] || Infinity, p.auto ? p.checked : Date.now()); });
+      for (const s of Object.keys(bySym)) {
+        const mk = await market(s, bySym[s]);
+        if (!mk) continue;
+        px[s] = {v: mk.last, at: mk.at, live: mk.live};
+        for (const p0 of open.filter(p => p.sym === s && p.auto)) {
+          const cur = items.get(p0.id);                                   // 等行情期间可能已手动平仓或删除
+          if (!cur || !isOpen(cur) || !cur.auto || cur.checked !== p0.checked) continue;
+          const p = JSON.parse(JSON.stringify(cur)), was = p.checked, ev = replay(p, mk.bars);
+          if (mk.gap && mk.gap[1] > was && p.checked > was) p.gap = [Math.max(was, mk.gap[0]), mk.gap[1]];
+          // 没有触发时，核对进度每满 6 小时才存一次，减少写入
+          if (ev.length || p.checked - was >= 6 * H1) save(p); else items.set(p.id, {...p, checked: was});
+          note = ev.concat(note).slice(0, 8);
+        }
+      }
+    } finally { checking = false; if (!form) drawPos(); }
+  }
+
+  // ---- 显示 ----
+  const f6 = v => String(+v.toPrecision(6)), rr = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + 'R';
+  const dirTag = d => `<b class="${d > 0 ? 'up' : 'dn'}" style="font-weight:600">${d > 0 ? '做多' : '做空'}</b>`;
+  let armed = null;
+  const card = p => {
+    const c = coins.find(x => x.sym === p.sym), q = px[p.sym] || (c ? {v: c.price, at: day0.getTime(), live: false} : null), now = q ? q.v : p.entry, g = pnlOf(p, now);
+    const mar = p.mar * p.qty / p.qty0, lq = liqPx(p.dir, p.entry, p.qty0, p.mar, c), T = c ? c.score.total : null, w = [];
+    if (T !== null && p.dir * T <= r.exit) w.push(`总分已经是 ${sgn(T)}，满足分数退出条件，按规则应该全部平仓。平掉后请点“已平仓”。`);
+    if (lq.L !== null && p.dir * (lq.L - p.stop) >= 0) w.push(`估算爆仓价 ${p5(lq.L)} 会比止损 ${p5(p.stop)} 先碰到。`);
+    if (!p.auto && p.dir * (now - p.stop) <= 0) w.push(`现价已经越过止损 ${p5(p.stop)}。`);
+    if (!p.auto && !p.half && p.dir * (now - p.tp1) >= 0) w.push(`现价已经到 ${r.tp1_r}R，按规则应该平一半。`);
+    if (p.gap) w.push(`${hm(p.gap[0])} 到 ${hm(p.gap[1])} 的行情没查到，这段时间有没有碰到止盈止损请自己核对。`);
+    if (!c) w.push('这个币已经不在 15 币名单里，没有总分。');
+    const away = x => pc((x / now - 1) * 100), f = form && form.id === p.id ? form : null;
+    return `<div class="acc" data-id="${esc(p.id)}"><div class="dh"><span><b class="sym">${esc(p.sym)}</b> ${dirTag(p.dir)}${p.half ? '<span class="tag o">已平一半</span>' : p.exits.length ? '<span class="tag o">已部分平仓</span>' : ''}</span><span class="${cls(g.net)}"><b>${sm(g.net)}</b>（${rr(g.R)}）</span></div>
+      ${w.map(x => `<p class="act w">${esc(x)}</p>`).join('')}
+      <div class="kv" style="margin-top:8px">
+        <div><em>开仓价</em><span>${p5(p.entry)}</span></div><div><em>现价${q ? '（' + hm(q.at).slice(q.live ? 6 : 0) + '）' : ''}</em><span>${q ? p5(now) : '—'}</span></div>
+        <div><em>${p.half ? '保本止损' : '止损'}</em><span>${p5(p.stop)}（离现价 ${away(p.stop)}）</span></div><div><em>${r.tp1_r}R 平一半</em><span>${p.half ? '已完成' : p.tp1 > 0 ? `${p5(p.tp1)}（离现价 ${away(p.tp1)}）` : '到不了'}</span></div>
+        <div><em>持仓数量</em><span>${f6(p.qty)}${p.qty < p.qty0 ? ' / 原 ' + f6(p.qty0) : ''}</span></div><div><em>仓位价值</em><span>${m2(p.qty * now)}</span></div>
+        <div><em>保证金 / 杠杆</em><span>${m2(mar)} / ${(p.entry * p.qty0 / p.mar).toFixed(1)} 倍</span></div><div><em>估算爆仓价</em><span>${lq.L === null ? '不会爆仓' : p5(lq.L)}</span></div>
+        <div><em>已实现盈亏</em><span class="${p.exits.length ? cls(g.real) : ''}">${p.exits.length ? sm(g.real) : '—'}</span></div><div><em>总分</em><span>${T === null ? '—' : sgn(T)}</span></div>
+        <div><em>加入时间</em><span>${hm(p.opened)}</span></div><div><em>自动平仓</em><span>${p.auto ? '开' : '关'}</span></div>
+      </div>
+      ${f ? `<div class="cf3"><label>平仓价<input data-f="px" id="hp-fpx" inputmode="decimal" value="${esc(f.px)}"></label><label>平仓数量（${esc(p.sym)}）<input data-f="qty" id="hp-fq" inputmode="decimal" value="${esc(f.qty)}"></label>
+        <div class="bts"><button type="button" class="bt" data-a="q1">全部</button><button type="button" class="bt" data-a="q2">一半</button><button type="button" class="bt m" data-a="ok">确认平仓</button><button type="button" class="bt" data-a="no">取消</button></div>${f.err ? `<p class="dn" style="grid-column:1/-1;font-size:13px">${esc(f.err)}</p>` : ''}</div>`
+      : `<div class="bts"><button type="button" class="bt m" data-a="close">已平仓</button><button type="button" class="bt" data-a="auto">${p.auto ? '关闭' : '打开'}自动平仓</button>${p.exits.length ? '<button type="button" class="bt" data-a="undo">撤销上次平仓</button>' : ''}<button type="button" class="bt x" data-a="del">${armed === p.id ? '再点一次确认删除' : '删除'}</button></div>`}</div>`;
+  };
+  const drawPos = () => {
+    const all = [...items.values()], op = all.filter(isOpen).sort((a, b) => b.opened - a.opened), cl = all.filter(p => !isOpen(p)).sort((a, b) => b.exits[b.exits.length - 1].t - a.exits[a.exits.length - 1].t);
+    $('hp-src').textContent = where;
+    $('hp-msg').innerHTML = (err ? `<p class="act w" style="margin:0 0 10px">${esc(err)}</p>` : '') + (note.length ? `<div class="act" style="margin:0 0 12px"><b>自动平仓</b>${note.map(x => `<div>${esc(x)}</div>`).join('')}<div class="lg">这里只是记录，交易所里的仓位请自己确认。</div></div>` : '');
+    $('hp-open').innerHTML = op.length ? `<div class="grid">${op.map(card).join('')}</div>` : `<p class="lg">${ready ? '还没有持仓。在上面填好仓位，点“加入我的持仓”。' : esc(where)}</p>`;
+    const res = cl.map(p => pnlOf(p, 0)), sum = res.reduce((a, x) => a + x.net, 0);
+    $('hp-sum').innerHTML = cl.length ? `${cl.length} 笔，${res.filter(x => x.net > 0).length} 笔盈利，合计 <span class="${cls(sum)}">${sm(sum)}</span>` : '';
+    $('hp-closed').innerHTML = cl.length ? `<div class="scroll sm"><table><thead><tr><th>币种</th><th class="l">方向</th><th>数量</th><th>开仓价</th><th>平仓均价</th><th>盈亏</th><th>R</th><th class="l">原因</th><th>平仓时间</th><th></th></tr></thead><tbody>${cl.map((p, i) => { const e = p.exits, z = e[e.length - 1], av = e.reduce((a, x) => a + x.px * x.qty, 0) / e.reduce((a, x) => a + x.qty, 0);
+      return `<tr data-id="${esc(p.id)}"><td><b>${esc(p.sym)}</b></td><td class="l">${dirTag(p.dir)}</td><td>${f6(p.qty0)}</td><td>${p5(p.entry)}</td><td>${p5(av)}</td><td class="${cls(res[i].net)}">${sm(res[i].net)}</td><td class="${cls(res[i].net)}">${rr(res[i].R)}</td><td class="l">${esc(e.map(x => x.why + (x.auto ? '（自动）' : '')).join('，'))}</td><td>${hm(z.t)}</td><td><button type="button" class="bt" data-a="undo">撤销</button> <button type="button" class="bt x" data-a="del">${armed === p.id ? '确认删除' : '删除'}</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="lg">还没有平仓记录。</p>';
+  };
+  $('hp-notes').innerHTML = [
+    '自动平仓只改这里的记录，<b>不会在交易所下单</b>。真实仓位请在交易所设好止盈止损单。',
+    `打开页面时，会补查从上次到现在有没有碰到价位：先碰到止损就全部平仓，到 ${r.tp1_r}R 就平一半、止损移到保本价。页面开着时每分钟查一次。`,
+    '在 GitHub Pages 网址上直接连 OKX 永续行情，按 5 分钟 K 线核对（超过一天没打开的部分用 1 小时 K 线）。连不上 OKX 时，用网页每 8 小时更新时自带的 1 小时 K 线，会晚一些；刚加入的那一小时查不到。',
+    '分数退出不会自动平仓，只在持仓里提醒，由你决定。',
+    '自动记录和实际不符时，点“撤销”恢复仓位，同时会关闭这笔的自动平仓。',
+    `盈亏已扣每边 ${(cost * 100).toFixed(2)}% 的手续费和滑点，没算资金费。`,
+    'GitHub Pages 网址和 claude.ai 网址的持仓是分开保存的，建议固定用一个。GitHub Pages 的记录只在当前浏览器里，清除浏览器数据会丢失，请定期备份。'].map(x => `<li>${x}</li>`).join('');
+
+  $('cc-out').addEventListener('click', e => {
+    if (e.target.id !== 'cc-save' || !last) return;
+    if (!ready) { note = []; err = '保存的数据还没读取完，请稍等几秒再加入。'; drawPos(); return; }
+    const t = Date.now();
+    save({v: 1, id: 'p' + t.toString(36) + Math.random().toString(36).slice(2, 7), sym: last.sym, dir: last.dir, entry: last.entry, qty0: last.qty, qty: last.qty, mar: last.mar, stop: last.stop, stop0: last.stop, tp1: last.tp1, be: last.be, R1: last.R1,
+      opened: t, checked: up(t, M5), half: false, auto: true, gap: null, exits: []});
+    px[last.sym] = px[last.sym] || {v: last.now, at: t, live: false};
+    drawPos(); $('hp-open').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'}); check();
+  });
+  const act = e => {
+    const b = e.target.closest('[data-a]'), id = b && b.closest('[data-id]').dataset.id, p0 = id && items.get(id);
+    if (!p0 || !ready) return;
+    const p = JSON.parse(JSON.stringify(p0)), a = b.dataset.a, val = x => Number(String(x).replace(/[,，\s$]/g, ''));
+    if (a !== 'del') armed = null;
+    if (a === 'close') form = {id, px: String((px[p.sym] || {}).v || p.entry), qty: f6(p.qty)};
+    else if (a === 'no') form = null;
+    else if (a === 'q1') form.qty = f6(p.qty);
+    else if (a === 'q2') form.qty = f6(p.qty / 2);
+    else if (a === 'ok') {
+      const x = val(form.px), q = val(form.qty);
+      if (!(x > 0) || !(q > 0)) form.err = '平仓价和数量都要填大于 0 的数字。';
+      else if (q > p.qty * 1.00001) form.err = `数量不能超过现在的持仓 ${f6(p.qty)}。`;
+      else { reduce(p, q >= p.qty * 0.99999 ? p.qty : q, x, Date.now(), '手动平仓', false); p.checked = up(Date.now(), M5); form = null; save(p); }
+    }
+    else if (a === 'auto') { p.auto = !p.auto; p.checked = up(Date.now(), M5); save(p); }
+    else if (a === 'undo') {
+      const z = p.exits.pop(); p.qty = Math.min(p.qty0, p.qty + z.qty);
+      if (p.half && !p.exits.some(x => x.why === r.tp1_r + 'R 止盈')) { p.half = false; p.stop = p.stop0; }
+      p.auto = false; p.checked = up(Date.now(), M5); note = []; save(p);
+    }
+    else if (a === 'del') { if (armed === id) { armed = null; if (form && form.id === id) form = null; save(p, true); } else { armed = id; setTimeout(() => { if (armed === id) { armed = null; if (!form) drawPos(); } }, 4000); } }
+    drawPos();
+    if (a === 'close') $('hp-fpx').focus();
+    if (a === 'undo' || a === 'auto') check();
+  };
+  ['hp-open', 'hp-closed'].forEach(x => $(x).addEventListener('click', act));
+  $('hp-open').addEventListener('input', e => { if (form && e.target.dataset.f) form[e.target.dataset.f] = e.target.value; });
+  $('hp-ex').addEventListener('click', () => { $('hp-bk').value = JSON.stringify({v: 1, items: [...items.values()]}); $('hp-bk').select(); $('hp-bkm').textContent = `已生成 ${items.size} 条记录，请复制上面的文字保存。`; });
+  $('hp-im').addEventListener('click', () => {
+    let list = null; try { list = JSON.parse($('hp-bk').value).items.map(clean).filter(Boolean); } catch (e) {}
+    if (!ready || !list) { $('hp-bkm').textContent = ready ? '这段文字读不出来，请粘贴完整的备份。' : '保存的数据还没读取完，请稍等。'; return; }
+    const add = list.filter(p => !items.has(p.id)); add.forEach(p => save(p));
+    $('hp-bkm').textContent = `恢复了 ${add.length} 条，跳过已有的 ${list.length - add.length} 条。`; drawPos(); check();
+  });
+  addEventListener('storage', e => { if (e.key === 'cd-pos' && !col && ready && !form) { setAll(local()); drawPos(); } });
+  setInterval(() => { if (!document.hidden && !$('v-calc').hidden) { check(); livePx(); } }, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  load(); start();
 }
 
 // ---- 市场与宏观 ----
