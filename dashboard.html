@@ -167,6 +167,21 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 .c2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
 .c2 .n{min-width:58px;text-align:right;font-variant-numeric:tabular-nums}
 .c2 .tk i{display:block;height:11px;border-radius:0 3px 3px 0}
+.cg{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.cg{grid-template-columns:minmax(0,1fr)}}
+.ff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ff label,.ff .fl{display:grid;gap:4px;font-size:13px;color:var(--mute);align-content:start}
+.ff input,.ff select{font:500 16px Inter,"PingFang SC",sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
+.ff input:focus-visible,.ff select:focus-visible{outline:2px solid var(--sky);outline-offset:0}
+.ff input[aria-invalid=true]{border-color:var(--dn)}
+.ff .seg{display:flex}.ff .seg button{flex:1;padding:8px 4px}
+.pl3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-top:12px}
+.pl3>div{border:1px solid var(--line);border-radius:10px;padding:12px}
+.pl3 em{font-style:normal;font-size:13px;color:var(--mute);display:block}
+.pl3 b{font:700 22px/1.3 Outfit,Inter,sans-serif;display:block}
+.pl3 small{font-size:12.5px;color:var(--mute);display:block}
+.act{padding:10px 12px;border-radius:8px;background:var(--soft);font-size:14px;margin-top:10px}
+.act.w{background:var(--dnbg);color:var(--dn)}
 .odds{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center;font-size:13px;margin:6px 0}
 .odds .b{display:flex;gap:2px;height:24px}
 .odds .b i{font-style:normal;font-size:12px;font-weight:600;display:grid;place-items:center;overflow:hidden;white-space:nowrap;border-radius:3px}
@@ -195,6 +210,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   <button role="tab" data-v="cftc" id="t-cftc">机构持仓</button>
   <button role="tab" data-v="whales" id="t-whales">链上大户</button>
   <button role="tab" data-v="paper" id="t-paper">纸上交易</button>
+  <button role="tab" data-v="calc" id="t-calc">仓位计算器</button>
   <button role="tab" data-v="market" id="t-market">市场与宏观</button>
   <button role="tab" data-v="rules" id="t-rules">规则与跟踪</button>
 </div></nav>
@@ -257,6 +273,25 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
         <div class="panel"><div class="ph"><h2>本次信号</h2><span class="hint">核心 10 币</span></div><div id="pp-sig"></div></div>
         <div class="panel"><h2>最近操作</h2><ul class="fp" id="pp-log"></ul></div>
       </div>
+    </div>
+  </section>
+
+  <section id="v-calc" hidden>
+    <div class="cg">
+      <form class="panel" id="cc-form" autocomplete="off">
+        <div class="ph"><h2>我的仓位</h2><span class="hint">只在你的浏览器里计算</span></div>
+        <div class="ff">
+          <label>币种<select id="cc-sym"></select></label>
+          <div class="fl"><span id="cc-dl">方向</span><div class="seg" id="cc-dir" role="group" aria-labelledby="cc-dl"><button type="button" data-d="1">做多</button><button type="button" data-d="-1">做空</button></div></div>
+          <label>开仓价（美元）<input id="cc-entry" inputmode="decimal" placeholder="例如 44773"></label>
+          <label><span>持仓数量（<span id="cc-unit">币</span>）</span><input id="cc-qty" inputmode="decimal" placeholder="例如 0.01"></label>
+          <label>杠杆倍数<input id="cc-lev" inputmode="decimal" placeholder="例如 5"></label>
+          <label>保证金（美元）<input id="cc-mar" inputmode="decimal" placeholder="留空按杠杆计算"></label>
+          <label style="grid-column:1/-1"><span>现价（美元）<small id="cc-pxh"></small></span><input id="cc-px" inputmode="decimal"></label>
+        </div>
+        <p class="lg" id="cc-atr" style="margin-top:10px"></p>
+      </form>
+      <div class="panel" id="cc-out" aria-live="polite"></div>
     </div>
   </section>
 
@@ -684,6 +719,77 @@ renderWhales();
   }
 }
 
+// ---- 仓位计算器：用纸上交易的退出规则 ----
+{
+  const r = {exit: 0, stop_atr: 2, tp1_r: 2, fee: 0.0005, slip: 0.0002, ...((D.paper || {}).rules || {})}, cost = r.fee + r.slip;
+  const F = ['entry', 'qty', 'lev', 'mar'], el = k => $('cc-' + k);
+  let saved = {}; try { saved = JSON.parse(store.get('cd-calc') || '{}') || {}; } catch (e) {}
+  const rd = k => { const t = el(k).value.replace(/[,，\s$]/g, ''); return t === '' ? null : Number(t); };
+  const p5 = v => !num(v) ? '—' : v >= 1000 ? v.toLocaleString('en-US', {maximumFractionDigits: 1}) : v >= 1 ? v.toFixed(v >= 100 ? 2 : 3) : v.toPrecision(4);
+  const m2 = v => '$' + Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: 2, minimumFractionDigits: 2}), sm = v => (v >= 0 ? '+' : '−') + m2(v);
+  let sym = coins.some(c => c.sym === saved.sym) ? saved.sym : 'BTC', dir = -1;
+  const C = () => coins.find(c => c.sym === sym), atrOf = c => c.atr1d_closed || (c.levels || {}).atr1d;
+  el('sym').innerHTML = coins.map(c => `<option>${esc(c.sym)}</option>`).join('');
+  const load = () => {
+    const x = (saved.pos || {})[sym] || {}, c = C();
+    el('sym').value = sym; dir = x.dir || (c.score.total > 0 ? 1 : -1);
+    F.forEach(k => { el(k).value = x[k] || ''; });
+    el('px').value = c.price; el('unit').textContent = sym;
+    el('pxh').textContent = `  已填 ${D.generated_utc.slice(5)} UTC 的价格，可改成最新价`;
+    calc();
+  };
+  const calc = () => {
+    const c = C(), atr = atrOf(c), v = Object.fromEntries([...F, 'px'].map(k => [k, rd(k)]));
+    el('dir').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.d === dir)));
+    const bad = [...F, 'px'].filter(k => v[k] !== null && !(num(v[k]) && v[k] > 0));
+    [...F, 'px'].forEach(k => el(k).setAttribute('aria-invalid', String(bad.includes(k))));
+    el('atr').textContent = num(atr) ? `${sym} 日线 ATR（14 天平均波幅）${p5(atr)}，占现价 ${(atr / c.price * 100).toFixed(1)}%。止损距离 = ${r.stop_atr} × ATR。` : `${sym} 本次没有 ATR 数据，算不出止损。`;
+    const out = $('cc-out'), head = '<div class="ph"><h2>止盈止损价位</h2><span class="hint">规则和纸上交易相同</span></div>';
+    if (bad.length) { out.innerHTML = head + '<p class="lg">标红的格子要填大于 0 的数字。</p>'; return; }
+    if (!num(atr)) { out.innerHTML = head + '<p class="lg">缺少 ATR，换一个币或等下次更新。</p>'; return; }
+    if (!v.entry || !v.qty || !(v.lev || v.mar)) { out.innerHTML = head + '<p class="lg">填好开仓价、持仓数量，再填杠杆倍数或保证金，这里会直接显示结果。</p>'; return; }
+    const {entry: e, qty: q} = v, now = v.px || c.price, notional = e * q, need = v.lev ? notional / v.lev : null, mar = v.mar || need, lev = notional / mar;
+    const R1 = r.stop_atr * atr, stop = e - dir * R1, tp = e + dir * r.tp1_r * R1, be = e * (1 + dir * 2 * cost);
+    const net = (px, n) => dir * (px - e) * n - (e + px) * n * cost;          // 含开仓、平仓两边的手续费和滑点
+    const loss = net(stop, q), gain = net(tp, q / 2), pnl = dir * (now - e) * q, rNow = dir * (now - e) / R1;
+    const tier = (c.mmr_tiers || []).find(t => q <= t[0]) || (c.mmr_tiers || []).slice(-1)[0], mmr = tier ? tier[1] : 0.01;
+    const liq = (notional - dir * mar) / (q * (1 - dir * (mmr + r.fee)));      // 做空时 dir=-1：(名义 + 保证金) / (q × (1 + mmr))
+    const L = liq > 0 ? liq : null, early = L !== null && dir * (L - stop) >= 0;
+    // 让爆仓价比止损再远 1% 开仓价所需的保证金
+    const far = stop - dir * 0.01 * e, needMar = dir * (notional - far * q * (1 - dir * (mmr + r.fee)));
+    const T = c.score.total, exitNow = dir * T <= r.exit, hitStop = dir * (now - stop) <= 0, hitTp = dir * (now - tp) >= 0, hitLiq = L !== null && dir * (now - L) <= 0;
+    const away = x => pc((x / now - 1) * 100), side = dir > 0 ? '多单' : '空单';
+    const acts = [];
+    if (stop <= 0) acts.push(['w', `${r.stop_atr} 倍 ATR 已经超过开仓价，这个止损价没有意义。`]);
+    if (hitLiq) acts.push(['w', '按填的保证金，现价已经到了估算的爆仓价，请核对输入的数字。']);
+    else if (hitStop) acts.push(['w', `现价已经越过止损价 ${p5(stop)}，按规则应该全部平仓。`]);
+    else if (hitTp) acts.push(['', `现价已经到 2R，按规则应该先平一半（${+(q / 2).toPrecision(6)} ${sym}），止损移到保本价 ${p5(be)}。`.replace('2R', r.tp1_r + 'R')]);
+    if (exitNow) acts.push(['w', `${sym} 现在总分 ${sgn(T)}，已经满足${side}的分数退出条件，按规则应该全部平仓。`]);
+    if (early && !hitLiq) acts.push(['w', `会先爆仓：估算爆仓价 ${p5(L)} 比止损价 ${p5(stop)} 先碰到，止损起不到作用。${needMar > mar ? `保证金加到约 ${m2(needMar)}，或按比例减小仓位，止损才会先触发。` : ''}`]);
+    if (v.lev && v.mar && Math.abs(v.mar / need - 1) > 0.05) acts.push(['', `按 ${v.lev} 倍杠杆，这个仓位的保证金是 ${m2(need)}，你填的是 ${m2(v.mar)}，相当于实际 ${lev.toFixed(1)} 倍。爆仓价按你填的保证金计算。`]);
+    if (!acts.some(a => a[0] === 'w') && !hitTp) acts.unshift(['', '现在没有触发任何退出条件，按规则继续持有。']);
+    out.innerHTML = head + acts.map(a => `<p class="act ${a[0]}">${esc(a[1])}</p>`).join('') + `<div class="pl3">
+        <div><em>止损（全部平仓）</em><b class="dn">${stop > 0 ? p5(stop) : '—'}</b><small>离现价 ${away(stop)}</small><small>亏 ${m2(loss)}，占保证金 ${(Math.abs(loss) / mar * 100).toFixed(0)}%</small></div>
+        <div><em>止盈 ${r.tp1_r}R（先平一半）</em><b class="up">${tp > 0 ? p5(tp) : '—'}</b><small>${tp > 0 ? `离现价 ${away(tp)}` : '目标低于 0，到不了，只能等分数退出'}</small>${tp > 0 ? `<small>平 ${+(q / 2).toPrecision(6)} ${esc(sym)}，赚 ${m2(gain)}</small>` : ''}</div>
+        <div><em>平一半后的止损（保本）</em><b>${p5(be)}</b><small>剩下的 ${+(q / 2).toPrecision(6)} ${esc(sym)} 用这个止损</small></div>
+        <div><em>估算爆仓价（逐仓）</em><b>${L === null ? '不会爆仓' : p5(L)}</b><small>${L === null ? '保证金足够覆盖全部亏损' : `离现价 ${away(L)}`}</small><small>维持保证金率 ${(mmr * 100).toFixed(2)}%${tier ? '' : '（没取到，按 1% 估）'}</small></div>
+      </div>
+      <h4>分数退出</h4><p style="font-size:14px">${side}在总分回到 ${r.exit} 或${dir > 0 ? '以下' : '以上'}时全部平仓，不管有没有到止盈。${esc(sym)} 现在总分 <b class="v ${vcls(T)}">${sgn(T)}</b>${exitNow ? '，已满足' : `，还差 ${Math.abs(T - r.exit)} 分`}。</p>
+      <h4>仓位情况</h4><div class="kv">
+        <div><em>仓位价值</em><span>${m2(notional)}</span></div><div><em>实际杠杆</em><span>${lev.toFixed(1)} 倍</span></div>
+        <div><em>保证金</em><span>${m2(mar)}${v.mar ? '' : '（按杠杆计算）'}</span></div><div><em>1R（止损距离）</em><span>${p5(R1)}（${(R1 / e * 100).toFixed(1)}%）</span></div>
+        <div><em>浮动盈亏</em><span class="${cls(pnl)}">${sm(pnl)}（${(rNow >= 0 ? '+' : '−') + Math.abs(rNow).toFixed(2)}R）</span></div><div><em>占保证金</em><span class="${cls(pnl)}">${pc(pnl / mar * 100)}</span></div>
+      </div>
+      <ul class="notes" style="margin-top:12px"><li>止损用今天的 ATR 计算。规则要求开仓时定死，所以第一次算出来后请记下价位，不要每次更新都跟着改。</li><li>止损亏损和止盈盈利已扣每边 ${(cost * 100).toFixed(2)}% 的手续费和滑点，没算资金费。</li><li>爆仓价按 OKX 逐仓估算，以交易所显示为准；全仓模式下还取决于账户里的其他资金和仓位。</li><li>输入会记在这台设备的浏览器里，不会上传。</li></ul>`;
+  };
+  const keep = () => { saved.sym = sym; (saved.pos = saved.pos || {})[sym] = {dir, ...Object.fromEntries(F.map(k => [k, el(k).value]))}; store.set('cd-calc', JSON.stringify(saved)); };
+  el('sym').addEventListener('change', () => { sym = el('sym').value; saved.sym = sym; store.set('cd-calc', JSON.stringify(saved)); load(); });
+  el('dir').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; dir = +b.dataset.d; keep(); calc(); });
+  $('cc-form').addEventListener('input', e => { if (e.target.id === 'cc-sym') return; if (e.target.id !== 'cc-px') keep(); calc(); });
+  $('cc-form').addEventListener('submit', e => e.preventDefault());
+  load();
+}
+
 // ---- 市场与宏观 ----
 {
   const mac = M.macro || {}, cb = M.coinbase_premium || {}, cards = [], V = M.macro_view, F = M.fed || {}, FR = F.rates, FO = F.odds, FN = F.news, FV = F.view, CM = M.commodities || {};
@@ -762,7 +868,7 @@ renderWhales();
 $('foot').textContent = `生成于 ${D.generated_utc} UTC，采集用时 ${D.elapsed_s} 秒。数据来自 CoinGecko、币安（现货镜像与公开数据仓库）、OKX、Gate、Hyperliquid、Coinbase、Deribit、CFTC、FRED、美联储官网、Kalshi、alternative.me 的公开接口。`;
 
 // ---- 交互 ----
-const views = ['overview', 'levels', 'options', 'cftc', 'whales', 'paper', 'market', 'rules'];
+const views = ['overview', 'levels', 'options', 'cftc', 'whales', 'paper', 'calc', 'market', 'rules'];
 const show = v => {
   if (!views.includes(v)) v = 'overview';
   views.forEach(x => { $('v-' + x).hidden = x !== v; $('t-' + x).setAttribute('aria-selected', String(x === v)); });

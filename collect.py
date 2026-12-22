@@ -347,6 +347,14 @@ def okx_spot_candles(sym, bar, limit):
              "qv": float(r[7]), "v": float(r[5]), "tbq": None} for r in rows]
 
 
+def margin_tiers(sym, inst):
+    """OKX 逐仓维持保证金率：前几档 [持仓上限（币）, 维持保证金率]，给仓位计算器估算爆仓价。"""
+    ct = float(inst[f"{sym}-USDT-SWAP"].get("ctVal") or 0)
+    rows = okx(f"/api/v5/public/position-tiers?instType=SWAP&tdMode=isolated&instFamily={sym}-USDT")
+    rows = sorted(rows, key=lambda r: int(r["tier"]))[:8]
+    return [[float(r["maxSz"]) * ct, float(r["mmr"])] for r in rows] if ct else None
+
+
 def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
     m = {"sym": sym, "name": mk.get("name"), "price": mk.get("current_price"),
          "chg24": mk.get("price_change_percentage_24h_in_currency"),
@@ -967,6 +975,7 @@ def main():
             walls={"call_wall": o.get("near_call_wall"), "put_wall": o.get("near_put_wall")} if o else None,
             dvol=o.get("dvol"), vol_d1=m.get("_vol_d1"), cvd_h4=m.get("_cvd_h4")), None, f"{sym} levels")
         m["atr1d_closed"] = paper.atr_closed(m.get("_d1"), time.time() * 1000)
+        m["mmr_tiers"] = safe(lambda: margin_tiers(sym, inst), None, f"{sym} margin tiers")
         log(f"  {sym}")
         return m
     with ThreadPoolExecutor(3) as ex:  # 三个币并行；各接口按币种或 IP 限速，超限会自动等待重试
