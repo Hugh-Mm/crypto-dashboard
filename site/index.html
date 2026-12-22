@@ -79,9 +79,22 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .big{font:700 26px Outfit,Inter,sans-serif}
 .chg{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;margin-top:2px}
 .chart{position:relative;margin-top:10px}
-.dg{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.1fr);gap:24px;margin-top:6px;align-items:start}
+.dg{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px 28px;align-items:start}
+.jg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}.jg.j4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.jg li{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13.5px;line-height:1.5}
+.jg .h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;font-size:15px;font-weight:600}
+.jg .ck{min-width:44px;padding:2px 10px;border-radius:10px;text-align:center;font-size:12.5px;font-weight:600;background:var(--line);color:var(--mute)}.jg .ck.p{background:var(--upbg);color:var(--up)}.jg .ck.n{background:var(--dnbg);color:var(--dn)}
+.jg .ru{display:block;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--mute)}.jg .kv{display:block;margin-top:8px}
+.jg .tag:not(.o){background:var(--line);margin-left:4px}.jg .kv div:last-child{border-bottom:0}
+.w2t{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px;margin-top:8px;align-items:start}@media(max-width:900px){.w2t{grid-template-columns:minmax(0,1fr)}.w2t table+table thead{display:none}}@media(max-width:600px){.bt2{table-layout:fixed}.bt2 th,.bt2 td{padding:7px 2px;font-size:12px;white-space:normal}.bt2 th:first-child,.bt2 td:first-child{width:27%}.bt2 th:nth-child(2),.bt2 td:nth-child(2){width:18%}#detail .xt td,#detail .xt th{font-size:11.5px;padding:7px 2px}#detail .xt td:not(:first-child){white-space:nowrap}#detail .xt td .lc{font-size:10px;letter-spacing:-.2px;white-space:nowrap}#detail .xt th:last-child{font-size:10.5px}#detail .xt th:first-child,#detail .xt td:first-child{width:20%}}
+.sh{font-size:16px;font-weight:600;margin:22px 0 10px}.sh small{font-size:12.5px;font-weight:400;color:var(--mute);margin-left:8px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 28px;align-items:start}.g3 .kv,.gs .kv{display:block;font-size:14px}.g3 .kv div{padding:7px 0}.g3 h4{margin:0 0 2px;color:var(--mute);font-size:13px}
+.gs{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px 16px;align-items:start}.gs>div:nth-child(odd){font-size:15px;font-weight:600;padding-top:12px}.gs>div:nth-child(odd) span{display:block;font-size:13px;margin-top:2px}
+@media(min-width:901px){#detail .xt td,#detail .xt th{font-size:14px;padding:9px 8px}#detail .xt th:first-child,#detail .xt td:first-child{width:14%}#detail .xt td .lc{display:inline-block;margin:0 0 0 10px;font-size:12px}#detail .xt td b+.lc{margin-left:0;display:inline-block}#detail .xt td b{display:block}}
+@media(max-width:1000px){.jg,.jg.j4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.gs{grid-template-columns:minmax(0,1fr)}.gs>div:nth-child(odd){display:flex;justify-content:space-between;padding-top:8px}}
+@media(max-width:560px){.jg,.jg.j4,.g3{grid-template-columns:minmax(0,1fr)}.jg li{padding:10px 12px}}
 .dg2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
-@media(max-width:1180px){.dg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dg .dw{grid-column:1/-1}}
 @media(max-width:760px){.dg,.dg2{grid-template-columns:minmax(0,1fr)}}
 .chart svg{display:block}
 .chart .ct{font-size:12px;color:var(--mute);margin-bottom:2px}
@@ -329,14 +342,11 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
       <div class="panel"><div class="ph"><h2>超级评分</h2><span class="hint">15 条共用标准，点一行看明细</span></div>
         <div class="scroll"><table class="mx" id="sptable"></table></div>
         <p class="lg" id="sp-note" style="margin-top:8px"></p></div>
-      <div class="two">
-        <div class="panel" id="spdetail"></div>
-        <div class="stack">
-          <div class="panel"><h2>实时成绩</h2><div id="sp-live" style="margin-top:8px"></div></div>
-          <div class="panel"><h2>历史检验</h2><div id="sp-bt" style="margin-top:8px"></div></div>
-        </div>
-      </div>
+      <div class="panel" id="spdetail"></div>
+      <div class="panel"><h2>历史检验</h2><div id="sp-bt" style="margin-top:8px"></div></div>
       <div class="panel" id="sp-con"></div>
+      <div class="panel"><h2>实时成绩</h2><div id="sp-live" style="margin-top:8px"></div></div>
+    </div>
     </div>
     </div>
 
@@ -347,15 +357,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
         <div class="scroll"><table class="mx" id="cbtable"></table></div>
         <p class="lg" style="margin-top:8px">净分 = 多的条数 − 空的条数，±2 是组合账户的开仓门槛。4 条里有一条没有数据就不给结论。历史检验见“超级评分”里的检验结论。</p>
       </div>
-      <div class="two">
-        <div class="panel" id="cbdetail"></div>
-        <div class="panel"><h2>四条标准怎么判断</h2><ul class="fp">
-          <li><b>均线</b>定方向：MA20 在 MA60 上方且 MA60 上升为多，下方且下降为空；近 10 天内刚金叉或死叉，按交叉方向算。</li>
-          <li><b>持仓量</b>看资金进出：24 小时价涨且持仓增加为多；价跌且持仓增加、费率仍偏高为空；价跌且持仓大减（多头已出清）为多。</li>
-          <li><b>资金费率</b>看拥挤：费率到 30 天最高的一成且明显为正，说明多头太挤，为空；费率为负且在最低的两成，为多。</li>
-          <li><b>散户多空比</b>反着看：散户做多的比例到 30 天最高的四分之一为空，最低的四分之一为多。</li>
-          <li>均线负责跟趋势，另外三条负责避开拥挤。它们说的不是同一件事，所以放在一起比单看趋势更稳。</li></ul></div>
-      </div>
+      <div class="panel" id="cbdetail"></div>
     </div>
     </div>
   </section>
@@ -497,6 +499,7 @@ if (!coins.some(c => c.sym === sel)) sel = 'BTC';
 const lineChart = (el, vals, opt) => {
   const v = (vals || []).map(x => num(x) ? x : null), lab = opt.lab || (i => dayLabel(i, v.length));
   if (v.filter(num).length < 2) { el.innerHTML = '<p class="lg">没有数据</p>'; return; }
+  el.style.position = 'relative';                // 提示框按图表本身定位，不盖住上面的标题
   const w = el.clientWidth || 320, h = opt.h || 120, L = 62, Rp = 8, T = 8, B = 20;
   const vs = v.filter(num); let lo = Math.min(...vs), hi = Math.max(...vs);
   if (opt.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
@@ -520,7 +523,7 @@ const lineChart = (el, vals, opt) => {
     xh.setAttribute('x1', X(i)); xh.setAttribute('x2', X(i)); xh.setAttribute('visibility', 'visible');
     dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(v[i])); dot.setAttribute('visibility', 'visible');
     tip.textContent = `${lab(i)} · ${opt.fmt(v[i])}`; tip.style.display = 'block';
-    tip.style.left = Math.min(Math.max(X(i), 70), w - 70) + 'px'; tip.style.top = (Y(v[i]) - 8) + 'px';
+    tip.style.left = Math.min(Math.max(X(i), 70), w - 70) + 'px'; tip.style.top = (Y(v[i]) < 36 ? Y(v[i]) + 40 : Y(v[i]) - 8) + 'px';
   });
   svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; xh.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
 };
@@ -605,50 +608,50 @@ const xTable = c => {
     ['爆仓多单 24h', usd(c.liq_okx_long_usd), usd(g.liq_long_24h), '—', '—'],
     ['爆仓空单 24h', usd(c.liq_okx_short_usd), usd(g.liq_short_24h), '—', '—'],
   ];
-  return `<h4>多交易所对比</h4><table class="xt"><thead><tr><th>指标</th><th>OKX</th><th>Gate</th><th>币安 ${esc((b.as_of || '').slice(5))}</th><th>Hyperliquid</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r[0])}</td>${[1, 2, 3, 4].map(i => `<td>${r[5] ? r[i] : esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  return `<table class="xt"><thead><tr><th>指标</th><th>OKX</th><th>Gate</th><th>币安 ${esc((b.as_of || '').slice(5))}</th><th>Hyperliquid</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r[0])}</td>${[1, 2, 3, 4].map(i => `<td>${r[5] ? r[i] : esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table>
 `;
 };
 const xNote = c => { const b = c.binance || {}; return `<p class="lg" style="margin-top:8px">持仓变化按币本位；多空比的变化是比值本身的涨跌幅，币安按日数据所以第一项是 1 天。Hyperliquid 没有多空比、主动买卖和爆仓汇总的公开数据，持仓变化靠每次更新时自己记录，和 24 小时、7 天前的记录比较。OKX 爆仓只是最近一批强平单（覆盖近 ${num(c.liq_okx_window_h) ? c.liq_okx_window_h.toFixed(1) : '—'} 小时），Gate 是完整 24 小时统计。币安来自公开数据仓库，截至 ${esc(b.as_of || '—')}${b.cvd_as_of && b.cvd_as_of !== b.as_of ? '，合约 CVD 截至 ' + esc(b.cvd_as_of) : ''}。</p>`;
 };
+const jc = (n, v, why, extra = '') => `<li><span class="h">${esc(n)}<span class="ck ${chipCls(v)}">${chipTxt(v)}</span></span>${esc(why || '无数据')}${extra}</li>`;   // 判断卡片，三种评分共用
 const renderDetail = () => {
   const c = coins.find(x => x.sym === sel); if (!c) return;
-  const why = KEYS.map(k => { const v = c.score.items[k[0]]; return `<li><span class="ck ${chipCls(v)}">${chipTxt(v)}</span><b>${k[1]}</b><span>${esc(c.score.why[k[0]] || '无数据')}</span></li>`; }).join('');
   const a = c.agg || {}, bn = c.binance || {};
   const lt = c.regime_50_200 ? (c.regime_50_200 === 'golden' ? '金叉' : '死叉') + (num(c.cross_50_200_days) ? `（${c.cross_50_200_days} 天）` : num(c.cross_50_200_min) ? `（至少 ${c.cross_50_200_min} 天）` : '') : '—';
-  const kv = [
+  const kv = [['趋势和均线', [
     ['RSI 日线 / 4H', `${f2(c.rsi1d)} / ${f2(c.rsi4h)}`],
     ['MA20 / MA60', `${price(c.ma20)} / ${price(c.ma60)}`],
     ['长期 MA50/MA200', lt],
-    ['本周进行中（周线）', c.weekly && num(c.weekly.cur_close) ? `${price(c.weekly.cur_close)}，${c.weekly.preview > 0 ? '高于' : c.weekly.preview < 0 ? '低于' : '介于'}${c.weekly.preview > 0 ? '近两周最高 ' + price(c.weekly.next_high) : c.weekly.preview < 0 ? '近两周最低 ' + price(c.weekly.next_low) : '近两周区间'}${c.weekly.preview ? '，周收盘维持则下周' + (c.weekly.preview > 0 ? '为多' : '为空') : ''}` : '—'],
     ['距 EMA50 / EMA200', `${pc(c.close && c.ema50 ? (c.close / c.ema50 - 1) * 100 : null)} / ${pc(c.close && c.ema200 ? (c.close / c.ema200 - 1) * 100 : null)}`],
+    ['本周进行中（周线）', c.weekly && num(c.weekly.cur_close) ? `${price(c.weekly.cur_close)}，${c.weekly.preview > 0 ? '高于' : c.weekly.preview < 0 ? '低于' : '介于'}${c.weekly.preview > 0 ? '近两周最高 ' + price(c.weekly.next_high) : c.weekly.preview < 0 ? '近两周最低 ' + price(c.weekly.next_low) : '近两周区间'}${c.weekly.preview ? '，周收盘维持则下周' + (c.weekly.preview > 0 ? '为多' : '为空') : ''}` : '—']]],
+  ['资金流', [
     ['现货 CVD 24h / 7 天', `${susd(c.spot_cvd_24h)} / ${susd(c.spot_cvd_7d)}`],
     ['合约 CVD 24h / 7 天', `${susd(a.fut_cvd_24h)} / ${susd(a.fut_cvd_7d)}`],
+    ['主动买入占比 24h', num(a.taker_buy_ratio_24h) ? (a.taker_buy_ratio_24h * 100).toFixed(1) + '%' : '—'],
+    ['合约/现货成交比（OKX）', num(c.fut_spot_ratio) ? c.fut_spot_ratio.toFixed(1) + ' 倍' : '—'],
+    ['OI / 市值', num(a.oi_mcap_pct) ? a.oi_mcap_pct.toFixed(2) + '%' : '—']]],
+  ['持仓和拥挤程度', [
     ['合计持仓', usd(a.oi_usd)],
     ['合计持仓 24h / 7 天', `${pc(a.oi_chg24)} / ${pc(a.oi_chg7d)}`],
     ['加权资金费率（8h）', fr(a.funding_8h)],
-    ['主动买入占比 24h', num(a.taker_buy_ratio_24h) ? (a.taker_buy_ratio_24h * 100).toFixed(1) + '%' : '—'],
-    ['OI / 市值', num(a.oi_mcap_pct) ? a.oi_mcap_pct.toFixed(2) + '%' : '—'],
     ['加权费率 30 天分位', pt(a.funding_pctile)],
-    ['散户多空分位（平均）', `${pt(a.ls_pctile)}（${Object.entries(a.ls_by || {}).map(([k, v]) => `${k} ${pt(v)}`).join(' / ')}）`],
-    ['合约/现货成交比（OKX）', num(c.fut_spot_ratio) ? c.fut_spot_ratio.toFixed(1) + ' 倍' : '—'],
-  ];
+    [`散户多空分位（${Object.entries(a.ls_by || {}).map(([k, v]) => `${k} ${pt(v)}`).join('、') || '平均'}）`, pt(a.ls_pctile)]]]];
   $('detail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${esc(c.sym)}</span><span class="nm">${esc(c.name)}</span>${c.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</div><span class="big ${cls(c.chg24)}">${price(c.price)}</span></div>
    <div class="chg"><span>24h <b class="${cls(c.chg24)}">${pc(c.chg24)}</b></span><span>7 天 <b class="${cls(c.chg7d)}">${pc(c.chg7d)}</b></span><span>30 天 <b class="${cls(c.chg30d)}">${pc(c.chg30d)}</b></span><span>评分 ${tally(c.score.items)}，<b class="v ${vcls(c.score.total)}">${esc(c.score.verdict)}</b></span></div>
+   <h3 class="sh">九项判断</h3><ul class="jg">${KEYS.map(k => jc({oi: '持仓量', funding: '资金费率', ls: '散户多空比', whale: '链上大户', week: '周线突破', cvd: '现货 CVD'}[k[0]] || k[1], c.score.items[k[0]], c.score.why[k[0]])).join('')}</ul>
+   <h3 class="sh">近 30 天走势</h3>
    <div class="dg">
-     <div class="chart"><div class="ct">价格（近 30 天日线收盘）</div><div id="ch-price"></div></div>
-     <div><div class="chart"><div class="ct">现货 CVD 累计（${esc(J(c.src.cvd))}，30 天）</div><div id="ch-spot"></div></div>
-       <div class="chart"><div class="ct">合约 CVD 累计（${esc(J(a.fut_cvd_src))}，30 天）</div><div id="ch-fut"></div></div></div>
-     <div class="dw"><h4>九项判断</h4><ul class="why">${why}</ul></div>
+     <div class="chart"><div class="ct">价格（日线收盘）</div><div id="ch-price"></div></div>
+     <div><div class="chart"><div class="ct">现货 CVD 累计（${esc(J(c.src.cvd))}）</div><div id="ch-spot"></div></div>
+       <div class="chart"><div class="ct">合约 CVD 累计（${esc(J(a.fut_cvd_src))}）</div><div id="ch-fut"></div></div></div>
    </div>
-   <div class="dg2">
-     <div><h4>关键数据</h4><div class="kv">${kv.map(x => `<div><em>${esc(x[0])}</em><span>${esc(x[1])}</span></div>`).join('')}</div>
-       <p class="lg" style="margin-top:8px">现货主动买卖：${esc(J(c.src.cvd))}。持仓合计：${esc(J(a.oi_src))}（币安截至 ${esc(bn.as_of || '—')}）。24h 持仓变化：${esc(J(a.oi_chg24_src))}；7 天：${esc(J(a.oi_chg7d_src))}。费率按持仓金额加权：${esc(J(a.funding_src))}。合约 CVD 7 天和 30 天：${esc(J(a.fut_cvd_src))}（币安截至 ${esc(bn.cvd_as_of || '—')}）；24h 只有 ${esc(J(a.tk24_src))}。K 线、均线、RSI 用币安现货价格。</p>${xNote(c)}</div>
-     <div>${xTable(c)}</div>
-   </div>`;
+   <h3 class="sh">关键数据</h3><div class="g3">${kv.map(g => `<div><h4>${g[0]}</h4><div class="kv">${g[1].map(x => `<div><em>${esc(x[0])}</em><span>${esc(x[1])}</span></div>`).join('')}</div></div>`).join('')}</div>
+   <h3 class="sh">多交易所对比</h3>${xTable(c)}
+   <div class="nc" style="margin-top:10px"><p class="lg">现货主动买卖：${esc(J(c.src.cvd))}。持仓合计：${esc(J(a.oi_src))}（币安截至 ${esc(bn.as_of || '—')}）。24h 持仓变化：${esc(J(a.oi_chg24_src))}；7 天：${esc(J(a.oi_chg7d_src))}。费率按持仓金额加权：${esc(J(a.funding_src))}。合约 CVD 7 天和 30 天：${esc(J(a.fut_cvd_src))}（币安截至 ${esc(bn.cvd_as_of || '—')}）；24h 只有 ${esc(J(a.tk24_src))}。K 线、均线、RSI 用币安现货价格。</p>${xNote(c)}</div>`;
   charts.length = 0;
-  charts.push(['ch-price', c.price_series, {title: '价格', color: 'var(--ink)', fmt: price, h: innerWidth > 1180 ? 392 : 236}]);
-  charts.push(['ch-spot', c.spot_cvd_series, {title: '现货 CVD', color: 'var(--sky)', fmt: susd, zero: true, h: innerWidth > 1180 ? 172 : 100}]);
-  charts.push(['ch-fut', (c.agg || {}).fut_cvd_series, {title: '合约 CVD', color: 'var(--org)', fmt: susd, zero: true, h: innerWidth > 1180 ? 172 : 100}]);
+  charts.push(['ch-price', c.price_series, {title: '价格', color: 'var(--ink)', fmt: price, h: innerWidth > 760 ? 420 : 240}]);
+  charts.push(['ch-spot', c.spot_cvd_series, {title: '现货 CVD', color: 'var(--sky)', fmt: susd, zero: true, h: innerWidth > 760 ? 184 : 130}]);
+  charts.push(['ch-fut', (c.agg || {}).fut_cvd_series, {title: '合约 CVD', color: 'var(--org)', fmt: susd, zero: true, h: innerWidth > 760 ? 184 : 130}]);
   renderLevel(); renderCombo(); if (spDraw) spDraw();
   document.querySelectorAll('tr[data-sym]').forEach(tr => tr.classList.toggle('sel', tr.dataset.sym === sel));
   drawCharts();
@@ -667,7 +670,7 @@ let spDraw = null;
     const det = spDraw = () => {
       const r = X.rows.find(x => x.sym === sel) || X.rows[0];
       $('spdetail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${esc(r.sym)}</span><span class="nm">15 条明细</span></div><span class="big ${cls(r.dir)}">${esc(r.verdict)}</span></div><p style="font-size:14px">${tally(r.items)}</p>${r.n < 15 ? `<p class="lg">有 ${15 - r.n} 条没有数据，按 0 计。</p>` : ''}` +
-        X.groups.map(g => `<div class="gr"><span>${esc(g.name)}</span><span>${tally(Object.fromEntries(g.items.map(i => [i.key, r.items[i.key]])))}</span></div><ul class="why cw">${g.items.map(i => `<li><span class="ck ${chipCls(r.items[i.key])}">${chipTxt(r.items[i.key])}</span><b>${esc(i.name)}</b><span>${esc(r.why[i.key] || '无数据')}${{key: '<span class="tag o">关键</span>', pair: '<span class="tag">搭配均线有用</span>', weak: '<span class="tag">历史上没用</span>', none: '<span class="tag">未检验</span>'}[i.proof] || ''}</span></li>`).join('')}</ul>`).join('');
+        `<div class="gs" style="margin-top:12px">${X.groups.map(g => `<div>${esc(g.name)}<span>${tally(Object.fromEntries(g.items.map(i => [i.key, r.items[i.key]])))}</span></div><ul class="jg">${g.items.map(i => jc(i.name, r.items[i.key], r.why[i.key], {key: ' <span class="tag o">关键</span>', pair: ' <span class="tag">搭配均线有用</span>', weak: ' <span class="tag">历史上没用</span>', none: ' <span class="tag">未检验</span>'}[i.proof] || '')).join('')}</ul>`).join('')}</div>`;
       document.querySelectorAll('#sptable tr[data-sp]').forEach(t => t.classList.toggle('sel', t.dataset.sp === r.sym));
     };
     const pk = e => { if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return; const t = e.target.closest('tr[data-sp]'); if (!t) return; e.preventDefault(); sel = t.dataset.sp; store.set('cd-coin', sel); renderDetail(); const y = $('spdetail').getBoundingClientRect().top; if (y > innerHeight - 160 || y < 0) $('spdetail').scrollIntoView({block: 'start'}); };
@@ -680,8 +683,8 @@ let spDraw = null;
     const BT = [['均线', '关键', 196, 67, 129, 1.20], ['RSI（50 分界）', '关键', 193, 85, 107, 1.20], ['价格与 EMA50', '关键', 174, 67, 107, 1.06], ['散户多空比（反向）', '关键', 107, 33, 74, 1.38], ['强度', '有帮助', 96, 62, 33, 0.80], ['周线突破', '有帮助', 79, 20, 59, 0.77], ['锚定均价', '有帮助', 72, 29, 42, 0.59], ['多空成本', '有帮助', 59, 42, 16, 0.44], ['价位突破', '有帮助', 53, 69, -16, 0.47], ['持仓量', '有帮助', 39, 31, 8, 0.69], ['现货 CVD', '不稳定', 31, -42, 73, 0.29], ['资金费率', '搭配用', -10, -39, 29, -0.17], ['空间', '没用', -78, -52, -26, -1.12]];
     const g0 = v => `<td class="${cls(v)}">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}%</td>`;
     $('sp-bt').innerHTML = `<p style="font-size:14px">2023 年 10 月到 2026 年 12 月，9 个币。每条标准单独使用，每天按它的方向持有一天，涨跌直接相加，已扣手续费。</p>
-      <div class="scroll sm"><table style="margin-top:8px"><thead><tr><th>标准</th><th class="l">结论</th><th>累计</th><th>前段</th><th>后段</th><th title="收益和波动的比值，越高越稳">夏普</th></tr></thead><tbody>${BT.map(x => `<tr><td>${x[0]}</td><td class="l"><span class="tag ${x[1] === '关键' ? 'o' : ''}" style="margin:0">${x[1]}</span></td>${g0(x[2])}${g0(x[3])}${g0(x[4])}<td>${x[5].toFixed(2)}</td></tr>`).join('')}<tr><td>一直持有</td><td></td>${g0(159)}${g0(154)}${g0(6)}<td>0.78</td></tr></tbody></table></div>`;
-    $('sp-con').innerHTML = `<h2>检验结论</h2><ul class="notes nc"><li>均线、EMA50、RSI 说的基本是同一件事（趋势），散户多空比和它们几乎不相关，所以真正独立的有效信息是两类：<b>跟趋势、和散户反着做</b>。</li><li>按纸上交易规则回放：超级评分 ±5 收益 +441%、回撤 19%；评分矩阵 ±4 为 +407%、18%；关键组合 ±2 为 +281%、14%。前两者收益差不多，但超级评分的信号稳定性较弱（夏普 0.81，矩阵 1.85，关键组合 2.41）。</li><li><b>最稳的搭配是均线 + 持仓量 + 资金费率 + 散户多空比，合计 ±2</b>：夏普 2.2～2.4。均线方向和后三项一致时，每个币平均每天赚 0.56%；不一致时亏 0.06%。资金费率单独用没有效果，用来过滤拥挤才有用。</li><li>前段到 2025 年 4 月，后段从 2025 年 5 月开始。</li><li>币是按今天的名单选的，结果会偏好看；这些组合是从一万多种里挑出来的，也有运气成分，所以用纸上账户实测。多空比只检验过币安的数据。链上大户没有历史数据；宏观只测了几个分项，都没有明显作用。</li></ul>`;
+      <div class="w2t">${[BT.slice(0, 7), BT.slice(7)].map((B, i) => `<table class="bt2"><thead><tr><th>标准</th><th class="l">结论</th><th>累计</th><th>前段</th><th>后段</th><th title="收益和波动的比值，越高越稳">夏普</th></tr></thead><tbody>${B.map(x => `<tr><td>${x[0]}</td><td class="l"><span class="tag ${x[1] === '关键' ? 'o' : ''}" style="margin:0">${x[1]}</span></td>${g0(x[2])}${g0(x[3])}${g0(x[4])}<td>${x[5].toFixed(2)}</td></tr>`).join('')}${i ? `<tr><td>一直持有</td><td></td>${g0(159)}${g0(154)}${g0(6)}<td>0.78</td></tr>` : ''}</tbody></table>`).join('')}</div>`;
+    $('sp-con').innerHTML = `<h2>检验结论</h2><ul class="notes nc" style="font-size:13.5px"><li>均线、EMA50、RSI 说的基本是同一件事（趋势），散户多空比和它们几乎不相关，所以真正独立的有效信息是两类：<b>跟趋势、和散户反着做</b>。</li><li>按纸上交易规则回放：超级评分 ±5 收益 +441%、回撤 19%；评分矩阵 ±4 为 +407%、18%；关键组合 ±2 为 +281%、14%。前两者收益差不多，但超级评分的信号稳定性较弱（夏普 0.81，矩阵 1.85，关键组合 2.41）。</li><li><b>最稳的搭配是均线 + 持仓量 + 资金费率 + 散户多空比，合计 ±2</b>：夏普 2.2～2.4。均线方向和后三项一致时，每个币平均每天赚 0.56%；不一致时亏 0.06%。资金费率单独用没有效果，用来过滤拥挤才有用。</li><li>前段到 2025 年 4 月，后段从 2025 年 5 月开始。</li><li>币是按今天的名单选的，结果会偏好看；这些组合是从一万多种里挑出来的，也有运气成分，所以用纸上账户实测。多空比只检验过币安的数据。链上大户没有历史数据；宏观只测了几个分项，都没有明显作用。</li></ul>`;
   }
 }
 
@@ -703,8 +706,13 @@ const renderCombo = () => {
   const text = !b.ok ? '有标准没有数据，不给结论。' : b.dir ? `${b.dir > 0 ? '多' : '空'}的一边多出 ${Math.abs(b.t)} 条，达到开仓门槛。` : `相差 ${Math.abs(b.t)} 条，没到 2 条的开仓门槛。`;
   $('cbdetail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${esc(c.sym)}</span><span class="nm">4 条明细</span></div><span class="big ${cls(b.dir)}">${!b.ok ? '数据不全' : b.dir > 0 ? '偏多' : b.dir < 0 ? '偏空' : '观望'}</span></div>
     <p style="font-size:14px">${tally(b.it)}　${text}${p ? `组合账户持有${p.dir > 0 ? '多' : '空'}单，开仓价 ${price(p.entry)}。` : ''}</p>
-    <ul class="why cw" style="margin-top:8px">${CB.map(k => `<li><span class="ck ${chipCls(b.it[k[0]])}">${chipTxt(b.it[k[0]])}</span><b>${k[1]}</b><span>${esc(c.score.why[k[0]] || '无数据')}</span></li>`).join('')}</ul>
-    <h4>相关数据</h4><div class="kv">${[['MA20 / MA60', `${price(c.ma20)} / ${price(c.ma60)}`], ['合计持仓', usd(a.oi_usd)], ['合计持仓 24h / 7 天', `${pc(a.oi_chg24)} / ${pc(a.oi_chg7d)}`], ['加权资金费率（8h）', fr(a.funding_8h)], ['加权费率 30 天分位', num(a.funding_pctile) ? a.funding_pctile.toFixed(0) : '—'], ['散户多空比分位（平均）', num(a.ls_pctile) ? a.ls_pctile.toFixed(0) : '—']].map(x => `<div><em>${esc(x[0])}</em><span>${esc(x[1])}</span></div>`).join('')}</div>`;
+    <ul class="jg j4" style="margin-top:12px">${CB.map(k => jc(k[1], b.it[k[0]], c.score.why[k[0]], `<div class="kv">${{ma: [['MA20', price(c.ma20)], ['MA60', price(c.ma60)]], oi: [['合计持仓', usd(a.oi_usd)], ['24h / 7 天', `${pc(a.oi_chg24)} / ${pc(a.oi_chg7d)}`]],
+      funding: [['加权费率（8h）', fr(a.funding_8h)], ['30 天分位', pt(a.funding_pctile)]], ls: [['30 天分位', pt(a.ls_pctile)], ['各家', Object.entries(a.ls_by || {}).map(([n, v]) => `${n} ${pt(v)}`).join('、') || '—']]}[k[0]].map(x => `<div><em>${esc(x[0])}</em><span>${esc(x[1])}</span></div>`).join('')}</div><span class="ru">${{
+      ma: '定方向。MA20 在 MA60 上方且 MA60 上升为多，下方且下降为空；近 10 天内刚金叉或死叉，按交叉方向算。',
+      oi: '看资金进出。24 小时价涨且持仓增加为多；价跌且持仓增加、费率仍偏高为空；价跌且持仓大减（多头已出清）为多。',
+      funding: '看拥挤。费率到 30 天最高的一成且明显为正，说明多头太挤，为空；费率为负且在最低的两成，为多。',
+      ls: '反着看。散户做多的比例到 30 天最高的四分之一为空，最低的四分之一为多。'}[k[0]]}</span>`)).join('')}</ul>
+    <p class="lg" style="margin-top:10px">均线负责跟趋势，另外三条负责避开拥挤。它们说的不是同一件事，所以放在一起比单看趋势更稳。</p>`;
 };
 
 // ---- 支撑压力 ----
