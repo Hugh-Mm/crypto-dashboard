@@ -6,35 +6,38 @@
 <title>加密货币指标仪表盘</title>
 <meta name="claude:search" content="市值前十加密货币的每日指标仪表盘：顶部是 BTC 价格、恐惧贪婪、资金费率等关键指标，首页上方是 15 个币按九项指标打分的评分矩阵，点任一币在下方查看价格走势、CVD、得分理由和 OKX、Gate、币安多交易所对比。其他标签页有支撑压力与大资金足迹、BTC 与 ETH 期权、CME 机构持仓、Hyperliquid 盈利榜（累计和本月）大资金账户在矩阵币上的多空情绪、宏观与稳定币、选币规则和命中率跟踪。类似交易所数据看板或量化监控面板。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eef3f8,#0b1726);--panel:light-dark(#ffffff,#11233a);--ink:light-dark(#10223a,#e8eef6);--mute:light-dark(#53627a,#9fb0c6);--line:light-dark(#dde5ee,#22385a);--soft:light-dark(#f3f7fb,#162c48);--sky:#4fb3e8;--skyink:#06263f;--org:#ff7a1a;--up:light-dark(#0b7a4b,#4cd39a);--dn:light-dark(#c8341c,#ff8a70);--upbg:light-dark(#dcf3e7,#123b2b);--dnbg:light-dark(#fbe3dd,#45211c)}
+:root{color-scheme:light dark;--ft:"IBM Plex Sans","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+--bg:light-dark(#e3e5e2,#141719);--panel:light-dark(#f7f7f5,#1c2023);--ink:light-dark(#23292d,#dfe3e2);--mute:light-dark(#5d666a,#9aa4a6);--line:light-dark(#d5d8d4,#30373a);--soft:light-dark(#ecedea,#242a2d);
+--hd:light-dark(#2b363b,#0f1214);--hdink:#e6e9e7;--hdmute:#a9b4b6;--sky:light-dark(#4d7480,#7d9fa9);--org:light-dark(#8a6234,#966c3c);
+--up:light-dark(#0b7a4b,#4cd39a);--dn:light-dark(#c8341c,#ff8a70);--upbg:light-dark(#dcf3e7,#123b2b);--dnbg:light-dark(#fbe3dd,#45211c);
+--rup:light-dark(#e9f1ea,#1a2823);--rdn:light-dark(#f6ebe7,#2a2120);--ruph:light-dark(#dfece2,#1e3029);--rdnh:light-dark(#f1e0da,#342625)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:60px}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,h4{font-family:Outfit,Inter,"PingFang SC",sans-serif;font-weight:700;line-height:1.15;margin:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--ft);overflow-x:clip}
+h1,h2,h3,h4{font-family:var(--ft);font-weight:700;line-height:1.15;margin:0}
 h1{font-size:clamp(22px,3vw,30px)}
 h2{font-size:18px}
 h3{font-size:16px}
 h4{font-size:14px;font-weight:600;margin:14px 0 6px}
 p{margin:0}
 .wrap{max-width:1360px;margin:0 auto;padding-left:max(16px,2.5vw);padding-right:max(16px,2.5vw)}
-.hd{background:var(--sky);color:var(--skyink);padding:18px 0 16px}
+.hd{background:var(--hd);color:var(--hdink);padding:18px 0 16px}
 .hrow{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
-.hd .meta{font-size:13px;margin-top:4px}
+.hd .meta{color:var(--hdmute);font-size:13px;margin-top:4px}
 .verdict{display:flex;gap:2px;border-radius:8px;overflow:hidden;font-size:13px;min-width:260px}
-.verdict span{padding:6px 12px;background:rgba(255,255,255,.6);text-align:center;flex:1}
-.verdict b{display:block;font:700 20px Outfit,Inter,sans-serif}
+.verdict span{padding:6px 12px;background:var(--soft);text-align:center;flex:1}
+.verdict b{display:block;font:700 20px var(--ft)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:14px}
-.kpi{background:rgba(255,255,255,.62);border-radius:8px;padding:10px 12px}
+.kpi{background:var(--panel);border-radius:8px;padding:10px 12px}
 .kpi span{display:block;font-size:12px}
-.kpi b{display:block;font:700 21px/1.2 Outfit,Inter,sans-serif;margin:2px 0}
+.kpi b{display:block;font:700 21px/1.2 var(--ft);margin:2px 0}
 .kpi small{font-size:12px}
-.kpi .up{color:#0b6b42}.kpi .dn{color:#a82a14}
 .tabs{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
 .tabs .wrap{display:flex;gap:4px;overflow-x:auto}
-.tabs button{flex:none;font:500 15px Inter,"PingFang SC",sans-serif;color:var(--mute);background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;min-height:46px;cursor:pointer}
+.tabs button{flex:none;font:500 15px var(--ft);color:var(--mute);background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;min-height:46px;cursor:pointer}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--org);font-weight:600}
 button:focus-visible,tr:focus-visible{outline:2px solid var(--sky);outline-offset:-2px}
 main{padding-top:16px;padding-bottom:28px}
@@ -53,7 +56,9 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .up{color:var(--up)}.dn{color:var(--dn)}
 .mx tbody tr[data-sym]{cursor:pointer}
 .mx tbody tr[data-sym]:hover{background:var(--soft)}
-.mx tbody tr.sel{background:var(--soft);box-shadow:inset 3px 0 0 var(--org)}
+.mx tbody tr.bu:hover,.mx tbody tr.bu.sel{background:var(--ruph)}.mx tbody tr.be:hover,.mx tbody tr.be.sel{background:var(--rdnh)}
+.mx tbody tr.sel:not(.bu):not(.be){background:var(--soft)}
+.mx tbody tr.sel{box-shadow:inset 3px 0 0 var(--org)}
 #matrix td,#matrix th{padding:9px 12px;font-size:15px}
 #matrix th{font-size:13px}
 #lvtable td,#lvtable th{padding:6px 4px}#lvtable td{font-size:14px}#lvtable .tag{margin-left:2px;padding:1px 5px}
@@ -65,10 +70,18 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .mx td.c span.p{background:var(--upbg);color:var(--up)}.mx td.c span.n{background:var(--dnbg);color:var(--dn)}
 #matrix th.c,.mx th.c{text-align:center;padding:6px 3px;font-size:13px}
 .mx tr.sep td{background:var(--bg);color:var(--mute);font-size:12px;font-weight:600;padding:5px 6px}
-.sym{font:700 15px Outfit,Inter,sans-serif}
+.sym{font:700 15px var(--ft)}
+.ci{display:inline-block;width:1.3em;height:1.3em;margin-right:.45em;border-radius:50%;background:var(--line) center/cover no-repeat;vertical-align:-.28em;flex:none;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 12%,transparent);filter:saturate(.85)}
+.ci.no{position:relative}.ci.no::before{content:attr(data-l);position:absolute;inset:0;display:grid;place-items:center;font:600 .62em/1 var(--ft);color:var(--mute)}
+.mx td.c span.n,.dots .n,.pill.n,.jg .ck.n,.why .ck.n{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dn) 26%,transparent)}.mx td.c span.p,.dots .p,.pill.p,.jg .ck.p,.why .ck.p{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--up) 26%,transparent)}
+.bd button.bu{background:var(--rup)}.bd button.be{background:var(--rdn)}
+.mx tbody tr.bu,.vt>.bu{background:var(--rup)}.mx tbody tr.be,.vt>.be{background:var(--rdn)}
+.vt>div{margin:0 -8px;padding-left:8px!important;padding-right:8px!important}
+#detail,#spdetail,#cbdetail,#lvdetail{--t:var(--panel);background:linear-gradient(var(--t),var(--panel) 150px)}#v-data .panel.bu,#v-levels .panel.bu{--t:var(--ruph)}#v-data .panel.be,#v-levels .panel.be{--t:var(--rdnh)}
+/*LOGOS*/
 .nm{color:var(--mute);font-size:12px;margin-left:6px}
 .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:var(--soft);color:var(--mute);margin-left:4px;vertical-align:1px}
-.tag.o{background:var(--org);color:#fff}
+.tag.o{background:var(--org);color:#fbfaf7}
 .tot{display:inline-flex;align-items:center;gap:6px}
 .meter{width:56px;height:7px;background:var(--soft);border-radius:4px;position:relative}
 .meter i{position:absolute;top:0;bottom:0;border-radius:4px}
@@ -76,7 +89,7 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:8px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .dh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
-.big{font:700 26px Outfit,Inter,sans-serif}
+.big{font:700 26px var(--ft)}
 .chg{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;margin-top:2px}
 .chart{position:relative;margin-top:10px}
 .dg{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:8px 28px;align-items:start}
@@ -118,10 +131,10 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .lr small{display:block;color:var(--mute);font-size:12px;line-height:1.35}
 .lr .d{text-align:right}
 .st{font-size:11px;padding:0 6px;border-radius:10px;margin-left:6px;background:var(--soft);border:1px solid var(--line)}
-.st.强{background:var(--org);color:#fff;border-color:var(--org)}
+.st.强{background:var(--org);color:#fbfaf7;border-color:var(--org)}
 .scale{position:relative;height:28px;margin-top:10px;background:var(--soft);border-radius:6px;overflow:hidden}
 .scale i{position:absolute;top:0;bottom:0}
-.scale .rg{background:rgba(79,179,232,.3);top:8px;bottom:8px}
+.scale .rg{background:color-mix(in srgb,var(--sky) 28%,transparent);top:8px;bottom:8px}
 .scale .zr{background:var(--dn);opacity:.75}.scale .zs{background:var(--up);opacity:.75}
 #lvtable td small.up,#lvtable td small.dn{display:block;font-size:12px}
 @media(max-width:900px){#lvtable .w{display:none}}
@@ -138,14 +151,14 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .mk .big{font-size:22px;margin-top:4px}
 .mk p{font-size:13px;color:var(--mute);margin-top:6px}
 .rank{display:grid;gap:4px;margin-top:8px}
-.rk{display:grid;grid-template-columns:26px 56px minmax(0,1fr) 84px;gap:8px;align-items:center;font-size:13px}
+.rk{display:grid;grid-template-columns:26px 78px minmax(0,1fr) 84px;gap:8px;align-items:center;font-size:13px}
 .rk .bar{height:12px;border-radius:0 3px 3px 0;background:var(--line)}
 .rk .bar.c{background:var(--sky)}.rk .bar.f{background:var(--ink)}.rk .bar.w{background:var(--org)}
 .notes{font-size:13px;color:var(--mute);margin:8px 0 0;padding-left:18px}
 .notes li{margin:3px 0}
 .stack{display:grid;gap:16px}
 .ovd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--soft)}
-.ovd b{font:700 20px Outfit,Inter,sans-serif}
+.ovd b{font:700 20px var(--ft)}
 .why.ow li{grid-template-columns:30px 66px minmax(0,1fr)}
 .why.cw li{grid-template-columns:30px 86px minmax(0,1fr)}
 .ovd small{font-size:12.5px;color:var(--mute)}
@@ -161,14 +174,14 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .lad.sp b{color:var(--sky)}
 
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
-.seg button{font:500 14px Inter,"PingFang SC",sans-serif;padding:10px 16px;min-height:44px;border:0;background:none;color:var(--mute);cursor:pointer}
+.seg button{font:500 14px var(--ft);padding:10px 16px;min-height:44px;border:0;background:none;color:var(--mute);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);font-weight:600}
 .wk .kpi{background:var(--panel);border:1px solid var(--line)}
 .wa{grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr))}
 .acc{border:1px solid var(--line);border-radius:10px;padding:12px}
 .acc.off{opacity:.7}
 .acc table td,.acc table th{font-size:12.5px;padding:4px 5px}
-.nb{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr) 130px;gap:6px;align-items:center;font-size:13px;margin:4px 0}
+.nb{display:grid;grid-template-columns:78px minmax(0,1fr) minmax(0,1fr) 130px;gap:6px;align-items:center;font-size:13px;margin:4px 0}
 .nb .l{display:flex;justify-content:flex-end}
 .nb .b{height:12px}
 .nb .l .b{border-radius:3px 0 0 3px}.nb .r .b{border-radius:0 3px 3px 0}
@@ -185,36 +198,36 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 @media(max-width:900px){.cg{grid-template-columns:minmax(0,1fr)}}
 .ff{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .ff label,.ff .fl{display:grid;gap:4px;font-size:13px;color:var(--mute);align-content:start}
-.ff input,.ff select{font:500 16px Inter,"PingFang SC",sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
+.ff input,.ff select{font:500 16px var(--ft);color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
 .ff input:focus-visible,.ff select:focus-visible{outline:2px solid var(--sky);outline-offset:0}
 .ff input[aria-invalid=true]{border-color:var(--dn)}
 .ff .seg{display:flex}.ff .seg button{flex:1;padding:8px 4px}
 .pl3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-top:12px}
 .pl3>div{border:1px solid var(--line);border-radius:10px;padding:12px}
 .pl3 em{font-style:normal;font-size:13px;color:var(--mute);display:block}
-.pl3 b{font:700 22px/1.3 Outfit,Inter,sans-serif;display:block}
+.pl3 b{font:700 22px/1.3 var(--ft);display:block}
 .pl3 small{font-size:12.5px;color:var(--mute);display:block}
 .act{padding:10px 12px;border-radius:8px;background:var(--soft);font-size:14px;margin-top:10px}
 .act.w{background:var(--dnbg);color:var(--dn)}
 .bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.bt{font:500 14px Inter,"PingFang SC",sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}
+.bt{font:500 14px var(--ft);color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}
 .bt:hover{border-color:var(--sky)}.bt:disabled{opacity:.55;cursor:default}
 .bt.m{background:var(--ink);color:var(--panel);border-color:var(--ink);font-weight:600}
 .bt.x{color:var(--dn)}
 .cf3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px;padding:12px;border-radius:8px;background:var(--soft)}
 .cf3 label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
-.cf3 input{font:500 16px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
+.cf3 input{font:500 16px var(--ft);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
 .cf3 .bts{grid-column:1/-1;margin:0}
 .sm .bt{padding:6px 10px;min-height:36px;font-size:13px}
-#sptable td,#sptable th{padding:9px 10px}#sptable th.c,#sptable td.c{width:auto}#sptable td.c span{min-width:44px}#sptable .meter{width:90px;height:8px}
+#sptable td,#sptable th{padding:9px 6px}#sptable th.c,#sptable td.c{width:auto}#sptable td.c span{min-width:44px}#sptable .meter{width:90px;height:8px}
 .gr{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 2px;font-weight:600;font-size:14px}
 #v-data .verdict{border:1px solid var(--line)}#v-data .verdict span{background:var(--soft)}#da-seg{margin-bottom:16px}
 .wk .kpi .up{color:var(--up)}.wk .kpi .dn{color:var(--dn)}
-.go{font:500 13px Inter,"PingFang SC",sans-serif;color:var(--mute);background:none;border:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 0;margin:-8px 0}
+.go{font:500 13px var(--ft);color:var(--mute);background:none;border:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px 0;margin:-8px 0}
 .bd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media(max-width:900px){.bd{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.bd{grid-template-columns:minmax(0,1fr)}}
-.bd button{display:grid;gap:4px;align-content:start;text-align:left;font:14px/1.45 Inter,"PingFang SC",sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.bd button{display:grid;gap:4px;align-content:start;text-align:left;font:14px/1.45 var(--ft);color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
 .bd button:hover{border-color:var(--sky)}
 .bd span.t{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
 .bd .pill:not(.p):not(.n){background:var(--line)}
@@ -237,14 +250,14 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 .tly{min-width:max-content}#matrix td,#matrix th{padding:9px 9px}#matrix td.c{width:56px;padding:5px 3px}#matrix th.c{padding:6px 2px}#sptable td.c span{padding:0 6px;white-space:nowrap}#cbtable td,#cbtable th{padding:9px 10px}
 @media(max-width:600px){#cbtable td,#cbtable th{padding:8px 4px}#cbtable tr>:nth-child(2),#cbtable tr>:nth-child(3),#cbtable tr>:nth-child(8),#cbtable tr>:nth-child(11){display:none}#cbtable th.c{white-space:normal;font-size:12px}}
 .net{color:var(--mute);font-size:12.5px!important}
-.ovd b~b{font:600 15px Inter,"PingFang SC",sans-serif}
+.ovd b~b{font:600 15px var(--ft)}
 .colx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.colx>div{display:flex;flex-direction:column;gap:16px}.colx>div>.panel:last-child{flex:1}
 @media(max-width:900px){.colx{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:1061px){.two{align-items:stretch}.two>.stack{display:flex;flex-direction:column}.two>.stack>.panel:last-child{flex:1}}
 @media(min-width:901px){.cg,#cmd,.mk{align-items:stretch}.mk{grid-template-columns:repeat(3,minmax(0,1fr))}.wa{grid-template-columns:repeat(2,minmax(0,1fr))}.wa .acc:last-child:nth-child(odd){grid-column:1/-1}
 .w2 .why,.ol.ev{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}.nc{columns:2;column-gap:32px}.nc li{break-inside:avoid}}
 .sc{max-height:178px;overflow-y:auto}
-.vt{display:grid;font-size:14px}.vt>div{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+.vt{display:grid;font-size:14px}.vt>div{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
 @media(min-width:901px){.vt{grid-template-rows:repeat(var(--n),auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);column-gap:32px}}
 @media(min-width:901px){.colx>div>.panel.cap{flex:1 1 0;min-height:300px;display:flex;flex-direction:column}.cap .ol{flex:1 1 0;min-height:0;overflow-y:auto}
 #ov-mine .pt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}}
@@ -486,6 +499,8 @@ const cntOf = it => { const v = Object.values(it || {}); return [v.filter(x => x
 const tally = it => { const [b, s] = cntOf(it); return s || b ? [s ? `<b class="dn">空 ${s}</b>` : '', b ? `<b class="up">多 ${b}</b>` : ''].filter(Boolean).join(' <span class="sp">·</span> ') : '<span class="lg">无信号</span>'; };
 const duo = (it, max) => { const [b, s] = cntOf(it); return `<span class="duo" aria-hidden="true"><i class="n" style="width:${s / max * 50}%"></i><i class="p" style="width:${b / max * 50}%"></i></span>`; };
 const pin = (a, f) => [...['BTC', 'ETH'].flatMap(y => a.filter(x => f(x) === y)), ...a.filter(x => !['BTC', 'ETH'].includes(f(x)))];   // BTC、ETH 固定在前两行，其余保持原顺序
+const ci = y => `<i class="ci${(D.logos || []).includes(y) ? ` c-${y}` : ' no'}" data-l="${esc(String(y).slice(0, 1))}" aria-hidden="true"></i>`, cs = y => ci(y) + esc(y);   // 币种 LOGO；没有图标的用首字母
+const tint = v => v > 0 ? 'bu' : v < 0 ? 'be' : '';   // 偏多绿底、偏空红底
 const chipCls = v => v > 0 ? 'p' : v < 0 ? 'n' : '';
 const meter = t => { const w = Math.min(Math.abs(t), 9) / 9 * 50; return `<span class="meter"><i style="left:${t >= 0 ? 50 : 50 - w}%;width:${w}%;background:${t >= 0 ? 'var(--up)' : 'var(--dn)'}"></i></span>`; };
 const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
@@ -557,10 +572,10 @@ $('kpis').innerHTML = kpis.map(k => `<div class="kpi"><span>${esc(k[0])}</span><
   else {
     const h = O.headline;
     $('ov-head').innerHTML = `<div class="ph"><h2>六个板块现在的方向</h2><span class="hint">${esc(h.text)}。各板块有重叠，不合成总分</span></div>
-      <div class="bd">${O.boards.map(b => `<button type="button" data-go="${esc(b.key)}"><span class="t">${esc(b.name)}${pill(b.dir, b.verdict)}</span><small>${esc(b.text)}</small></button>`).join('')}</div>`;
+      <div class="bd">${O.boards.map(b => `<button type="button" class="${tint(b.dir)}" data-go="${esc(b.key)}"><span class="t">${esc(b.name)}${pill(b.dir, b.verdict)}</span><small>${esc(b.text)}</small></button>`).join('')}</div>`;
     $('ov-prev').innerHTML = O.prev_utc ? `对比 ${bjt(O.prev_utc, true).replace('<small>', ' ').replace('</small>', '')}` : '';
     $('ov-chg').innerHTML = O.changes.map(c => `<li>${mv(c.dir)}<span><button type="button" class="ln" data-go="${esc(c.tab)}">${esc(c.title)}</button>${c.text ? `<small>${esc(c.text)}</small>` : ''}</span></li>`).join('') || '<li style="display:block" class="lg">没有结论变化。</li>';
-    $('ov-focus').innerHTML = O.focus.map(f => `<li>${pill(f.dir, f.dir > 0 ? '偏多' : f.dir < 0 ? '偏空' : '等待')}<span><button type="button" class="ln" data-go="${f.tag.startsWith('靠近') ? 'levels' : 'matrix'}" data-coin="${esc(f.sym)}">${esc(f.sym)}：${esc(f.tag)}</button><small>${esc(f.text)}</small></span></li>`).join('') || '<li style="display:block" class="lg">现在没有特别突出的币。</li>';
+    $('ov-focus').innerHTML = O.focus.map(f => `<li>${pill(f.dir, f.dir > 0 ? '偏多' : f.dir < 0 ? '偏空' : '等待')}<span><button type="button" class="ln" data-go="${f.tag.startsWith('靠近') ? 'levels' : 'matrix'}" data-coin="${esc(f.sym)}">${cs(f.sym)}：${esc(f.tag)}</button><small>${esc(f.text)}</small></span></li>`).join('') || '<li style="display:block" class="lg">现在没有特别突出的币。</li>';
     $('ov-ev').innerHTML = O.events.map(e => `<li><span>${bjt(e.utc, e.timed)}</span><span><button type="button" class="ln" data-go="${esc(e.tab)}">${esc(e.title)}</button><small>${esc(e.text)}</small></span></li>`).join('') || '<li style="display:block" class="lg">近期没有已知事件。</li>';
   }
   const d2 = v => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(2), AC = [['paper', '矩阵账户', '矩阵'], ['paper_combo', '组合账户', '组合'], ['paper_super', '超级账户', '超级'], ['paper_whale', '鲸鱼策略', '鲸鱼']].filter(x => D[x[0]]);
@@ -571,20 +586,20 @@ $('kpis').innerHTML = kpis.map(k => `<div class="kpi"><span>${esc(k[0])}</span><
     const line = (t, f) => `<tr><td>${t}</td>${AC.map(([k]) => `<td>${f(D[k])}</td>`).join('')}</tr>`;
     $('ov-paper').innerHTML = `<table class="np ppt"><thead><tr><th>账户</th>${AC.map(x => `<th>${x[2]}</th>`).join('')}</tr></thead><tbody>
       ${line('权益', x => `<b>$${x.equity.toLocaleString('en-US', {maximumFractionDigits: 0})}</b>`)}${line('盈亏', x => `<span class="${cls(x.pnl)}">${pc(x.pnl_pct, 2)}</span>`)}${line('持仓', x => `${x.positions.length} 笔`)}${line('已平仓', x => x.n_closed ? `${x.n_closed} 笔 ${x.wins} 胜` : '0 笔')}</tbody>
-      ${syms.length ? `<tbody><tr class="s"><td colspan="${AC.length + 1}">每笔持仓的浮动盈亏</td></tr>${syms.map(y => `<tr><td>${esc(y)}</td>${AC.map(([k]) => { const p = D[k].positions.find(q => q.sym === y); return p ? `<td><span class="${p.dir > 0 ? 'up' : 'dn'}">${p.dir > 0 ? '多' : '空'}</span> <span class="${cls(p.net)}">${d2(p.net)}</span></td>` : '<td class="lg">—</td>'; }).join('')}</tr>`).join('')}</tbody>` : ''}</table>
+      ${syms.length ? `<tbody><tr class="s"><td colspan="${AC.length + 1}">每笔持仓的浮动盈亏</td></tr>${syms.map(y => `<tr><td>${cs(y)}</td>${AC.map(([k]) => { const p = D[k].positions.find(q => q.sym === y); return p ? `<td><span class="${p.dir > 0 ? 'up' : 'dn'}">${p.dir > 0 ? '多' : '空'}</span> <span class="${cls(p.net)}">${d2(p.net)}</span></td>` : '<td class="lg">—</td>'; }).join('')}</tr>`).join('')}</tbody>` : ''}</table>
       ${!syms.length ? '<p class="lg" style="margin-top:8px">所有账户现在都没有持仓。</p>' : near ? `<p class="lg" style="margin-top:8px">最近的触发价：${esc(near.p.n)}账户 ${esc(near.p.sym)} ${near.k}，还差 ${near.d.toFixed(1)}%。</p>` : ''}`;
   }
   // 投票：各策略达到自己的开仓门槛才算一票
   {
     const V = {}, VC = AC.filter(x => x[0] !== 'paper_whale'); VC.forEach(([k, , n]) => D[k].signals.forEach(q => { (V[q.sym] = V[q.sym] || []).push([n, q.dir]); }));
     const rows = pin(Object.entries(V).map(([y, v]) => ({y, v, t: v.reduce((a, x) => a + x[1], 0), on: v.some(q => q[1])})).sort((a, b) => Math.abs(b.t) - Math.abs(a.t) || b.on - a.on), x => x.y);
-    $('ov-vote').innerHTML = VC.length < 2 ? '<p class="lg">本次没有足够的策略结果。</p>' : `<div class="vt" style="--n:${Math.ceil(rows.length / 2)}">${rows.map(x => `<div><button type="button" class="ln" data-go="matrix" data-coin="${esc(x.y)}">${esc(x.y)}</button><span class="dots">${x.v.map(q => `<i class="${chipCls(q[1])}">${q[0]}</i>`).join('')}</span><span class="${x.t ? cls(x.t) : 'lg'}">${x.t ? `${Math.abs(x.t)} 票${x.t > 0 ? '做多' : '做空'}` : x.on ? '互相矛盾' : '没有票'}</span></div>`).join('')}</div>
+    $('ov-vote').innerHTML = VC.length < 2 ? '<p class="lg">本次没有足够的策略结果。</p>' : `<div class="vt" style="--n:${Math.ceil(rows.length / 2)}">${rows.map(x => `<div class="${tint(x.t)}"><button type="button" class="ln" data-go="matrix" data-coin="${esc(x.y)}">${cs(x.y)}</button><span class="dots">${x.v.map(q => `<i class="${chipCls(q[1])}">${q[0]}</i>`).join('')}</span><span class="${x.t ? cls(x.t) : 'lg'}">${x.t ? `${Math.abs(x.t)} 票${x.t > 0 ? '做多' : '做空'}` : x.on ? '互相矛盾' : '没有票'}</span></div>`).join('')}</div>
       <p class="lg" style="margin-top:10px">红色为做空，绿色为做多，灰色为没到开仓门槛。历史上三票同向才明显有优势，一两票参考价值不大。只显示，不影响开仓。</p>`;
   }
 }
 
 // ---- 评分矩阵 ----
-const mrow = c => `<tr data-sym="${esc(c.sym)}" tabindex="0"><td><span class="sym">${esc(c.sym)}</span>${c.tier === 'fixed' ? '<span class="tag">固定</span>' : ''}</td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td><td class="${cls(c.chg7d)}">${pc(c.chg7d)}</td><td class="${cls(c.chg30d)}">${pc(c.chg30d)}</td>${KEYS.map(k => { const v = c.score.items[k[0]]; return `<td class="c"><span class="${chipCls(v)}" title="${esc(k[1] + '：' + (c.score.why[k[0]] || '无数据'))}">${chipTxt(v)}</span></td>`; }).join('')}<td class="l"><span class="tly">${duo(c.score.items, 9)}<span>${tally(c.score.items)}</span></span></td><td><span class="pill ${chipCls(Math.abs(c.score.total) >= 3 ? c.score.total : 0)}">${c.score.total >= 3 ? '偏多' : c.score.total <= -3 ? '偏空' : '观望'}</span></td><td class="net">${sgn(c.score.total)}</td></tr>`;
+const mrow = c => `<tr data-sym="${esc(c.sym)}" class="${tint(Math.abs(c.score.total) >= 3 ? c.score.total : 0)}" tabindex="0"><td><span class="sym">${cs(c.sym)}</span>${c.tier === 'fixed' ? '<span class="tag">固定</span>' : ''}</td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td><td class="${cls(c.chg7d)}">${pc(c.chg7d)}</td><td class="${cls(c.chg30d)}">${pc(c.chg30d)}</td>${KEYS.map(k => { const v = c.score.items[k[0]]; return `<td class="c"><span class="${chipCls(v)}" title="${esc(k[1] + '：' + (c.score.why[k[0]] || '无数据'))}">${chipTxt(v)}</span></td>`; }).join('')}<td class="l"><span class="tly">${duo(c.score.items, 9)}<span>${tally(c.score.items)}</span></span></td><td><span class="pill ${chipCls(Math.abs(c.score.total) >= 3 ? c.score.total : 0)}">${c.score.total >= 3 ? '偏多' : c.score.total <= -3 ? '偏空' : '观望'}</span></td><td class="net">${sgn(c.score.total)}</td></tr>`;
 $('matrix').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th>24h</th><th>7 天</th><th>30 天</th>${KEYS.map(k => `<th class="c">${k[1]}</th>`).join('')}<th class="l">空 / 多</th><th>结论</th><th title="多的条数减空的条数，±4 是矩阵账户的开仓门槛">净分</th></tr></thead><tbody>` +
   core.map(mrow).join('') + `<tr class="sep"><td colspan="${8 + KEYS.length}">候补 5 币（连续 ${R.streak_days} 天 30 天平均市值进入前 ${R.promote_rank} 可升入核心）</td></tr>` + watch.map(mrow).join('') + '</tbody>';
 
@@ -636,7 +651,8 @@ const renderDetail = () => {
     ['加权资金费率（8h）', fr(a.funding_8h)],
     ['加权费率 30 天分位', pt(a.funding_pctile)],
     [`散户多空分位（${Object.entries(a.ls_by || {}).map(([k, v]) => `${k} ${pt(v)}`).join('、') || '平均'}）`, pt(a.ls_pctile)]]]];
-  $('detail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${esc(c.sym)}</span><span class="nm">${esc(c.name)}</span>${c.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</div><span class="big ${cls(c.chg24)}">${price(c.price)}</span></div>
+  $('detail').className = 'panel ' + tint(Math.abs(c.score.total) >= 3 ? c.score.total : 0);
+  $('detail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${cs(c.sym)}</span><span class="nm">${esc(c.name)}</span>${c.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</div><span class="big ${cls(c.chg24)}">${price(c.price)}</span></div>
    <div class="chg"><span>24h <b class="${cls(c.chg24)}">${pc(c.chg24)}</b></span><span>7 天 <b class="${cls(c.chg7d)}">${pc(c.chg7d)}</b></span><span>30 天 <b class="${cls(c.chg30d)}">${pc(c.chg30d)}</b></span><span>评分 ${tally(c.score.items)}，<b class="v ${vcls(c.score.total)}">${esc(c.score.verdict)}</b></span></div>
    <h3 class="sh">九项判断</h3><ul class="jg">${KEYS.map(k => jc({oi: '持仓量', funding: '资金费率', ls: '散户多空比', whale: '链上大户', week: '周线突破', cvd: '现货 CVD'}[k[0]] || k[1], c.score.items[k[0]], c.score.why[k[0]])).join('')}</ul>
    <h3 class="sh">近 30 天走势</h3>
@@ -665,11 +681,12 @@ let spDraw = null;
   else {
     const gt = (r, g) => { const [b, n] = cntOf(Object.fromEntries(g.items.map(i => [i.key, r.items[i.key]]))); return n || b ? [n ? '空' + n : '', b ? '多' + b : ''].filter(Boolean).join(' ') : '—'; };
     const mtl = y => { const c = coins.find(x => x.sym === y); return c ? tally(c.score.items) : '—'; };
-    $('sptable').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th class="l">空 / 多</th><th class="l">结论</th>${X.groups.map(g => `<th class="c">${esc(g.name)}</th>`).join('')}<th>矩阵</th><th>组合</th><th class="l">附加参考</th><th title="多的条数减空的条数，±5 是超级账户的开仓门槛">净分</th></tr></thead><tbody>${pin(X.rows, r => r.sym).map(r => `<tr data-sp="${esc(r.sym)}" tabindex="0" style="cursor:pointer"><td><span class="sym">${esc(r.sym)}</span>${r.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</td><td>${price(r.price)}</td><td class="l"><span class="tly">${duo(r.items, 15)}<span>${tally(r.items)}</span></span></td><td class="l"><span class="pill ${chipCls(r.dir)}">${esc(r.verdict)}</span>${r.split ? `<small class="lc">趋势${r.lean > 0 ? '偏多' : r.lean < 0 ? '偏空' : '不明'}</small>` : ''}</td>${X.groups.map(g => { const v = r.groups[g.key]; return `<td class="c"><span class="${chipCls(v)}">${gt(r, g)}</span></td>`; }).join('')}<td>${mtl(r.sym)}</td><td>${num(r.combo) ? tally(Object.fromEntries(['ma', 'oi', 'funding', 'ls'].map(k => [k, r.items[k]]))) : '—'}</td><td class="l">${[['期权', op], ['机构', M.cftc || {}]].filter(([k, o]) => k in r.extra && o[r.sym]).map(([k, o]) => `${k} ${tally(o[r.sym].score.items)}`).join('，') || '—'}</td><td class="net">${sgn(r.total)}</td></tr>`).join('')}</tbody>`;
+    $('sptable').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th class="l">空 / 多</th><th class="l">结论</th>${X.groups.map(g => `<th class="c">${esc(g.name)}</th>`).join('')}<th>矩阵</th><th>组合</th><th class="l">附加参考</th><th title="多的条数减空的条数，±5 是超级账户的开仓门槛">净分</th></tr></thead><tbody>${pin(X.rows, r => r.sym).map(r => `<tr data-sp="${esc(r.sym)}" class="${tint(r.dir)}" tabindex="0" style="cursor:pointer"><td><span class="sym">${cs(r.sym)}</span>${r.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</td><td>${price(r.price)}</td><td class="l"><span class="tly">${duo(r.items, 15)}<span>${tally(r.items)}</span></span></td><td class="l"><span class="pill ${chipCls(r.dir)}">${esc(r.verdict)}</span>${r.split ? `<small class="lc">趋势${r.lean > 0 ? '偏多' : r.lean < 0 ? '偏空' : '不明'}</small>` : ''}</td>${X.groups.map(g => { const v = r.groups[g.key]; return `<td class="c"><span class="${chipCls(v)}">${gt(r, g)}</span></td>`; }).join('')}<td>${mtl(r.sym)}</td><td>${num(r.combo) ? tally(Object.fromEntries(['ma', 'oi', 'funding', 'ls'].map(k => [k, r.items[k]]))) : '—'}</td><td class="l">${[['期权', op], ['机构', M.cftc || {}]].filter(([k, o]) => k in r.extra && o[r.sym]).map(([k, o]) => `${k} ${tally(o[r.sym].score.items)}`).join('，') || '—'}</td><td class="net">${sgn(r.total)}</td></tr>`).join('')}</tbody>`;
     $('sp-note').textContent = `BTC、ETH 固定在前，其余按净分从高到低排列。15 条标准分 5 组，每组 3 条，数一数几条偏空、几条偏多。相差 ${X.lean} 条以上为偏多或偏空，${X.strong} 条以上为强信号；两边都有 3 条以上、相差又不到 ${X.lean} 条时标为“分歧”，这时看趋势和均线偏哪边。组合是均线、持仓量、资金费率、散户多空比 4 条，相差 ${X.combo_entry} 条就有信号，是历史检验里最稳的搭配。期权和机构持仓只有 BTC、ETH 有，不计入。净分 = 多 − 空，±5 是超级账户的开仓门槛。`;
     const det = spDraw = () => {
       const r = X.rows.find(x => x.sym === sel) || X.rows[0];
-      $('spdetail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${esc(r.sym)}</span><span class="nm">15 条明细</span></div><span class="big ${cls(r.dir)}">${esc(r.verdict)}</span></div><p style="font-size:14px">${tally(r.items)}</p>${r.n < 15 ? `<p class="lg">有 ${15 - r.n} 条没有数据，按 0 计。</p>` : ''}` +
+      $('spdetail').className = 'panel ' + tint(r.dir);
+      $('spdetail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${cs(r.sym)}</span><span class="nm">15 条明细</span></div><span class="big ${cls(r.dir)}">${esc(r.verdict)}</span></div><p style="font-size:14px">${tally(r.items)}</p>${r.n < 15 ? `<p class="lg">有 ${15 - r.n} 条没有数据，按 0 计。</p>` : ''}` +
         `<div class="gs" style="margin-top:12px">${X.groups.map(g => `<div>${esc(g.name)}<span>${tally(Object.fromEntries(g.items.map(i => [i.key, r.items[i.key]])))}</span></div><ul class="jg">${g.items.map(i => jc(i.name, r.items[i.key], r.why[i.key], {key: ' <span class="tag o">关键</span>', pair: ' <span class="tag">搭配均线有用</span>', weak: ' <span class="tag">历史上没用</span>', none: ' <span class="tag">未检验</span>'}[i.proof] || '')).join('')}</ul>`).join('')}</div>`;
       document.querySelectorAll('#sptable tr[data-sp]').forEach(t => t.classList.toggle('sel', t.dataset.sp === r.sym));
     };
@@ -695,7 +712,7 @@ const CB = [['ma', '均线'], ['oi', '持仓量'], ['funding', '资金费率'], 
 };
 {
   const st = Object.fromEntries(((D.paper_combo || {}).signals || []).map(q => [q.sym, q.state]));
-  const tr = c => { const b = cbOf(c); return `<tr data-sym="${esc(c.sym)}" tabindex="0"><td><span class="sym">${esc(c.sym)}</span></td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td>${CB.map(k => `<td class="c"><span class="${chipCls(b.it[k[0]])}" title="${esc(k[1] + '：' + (c.score.why[k[0]] || '无数据'))}">${chipTxt(b.it[k[0]])}</span></td>`).join('')}<td class="l"><span class="tly">${duo(b.it, 4)}<span>${tally(b.it)}</span></span></td><td><span class="pill ${chipCls(b.dir)}">${!b.ok ? '数据不全' : b.dir > 0 ? '偏多' : b.dir < 0 ? '偏空' : '观望'}</span></td><td class="net">${sgn(b.t)}</td><td class="l lg">${c.tier === 'watch' ? '候补币，不开仓' : esc(st[c.sym] || '—')}</td></tr>`; };
+  const tr = c => { const b = cbOf(c); return `<tr data-sym="${esc(c.sym)}" class="${tint(b.dir)}" tabindex="0"><td><span class="sym">${cs(c.sym)}</span></td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td>${CB.map(k => `<td class="c"><span class="${chipCls(b.it[k[0]])}" title="${esc(k[1] + '：' + (c.score.why[k[0]] || '无数据'))}">${chipTxt(b.it[k[0]])}</span></td>`).join('')}<td class="l"><span class="tly">${duo(b.it, 4)}<span>${tally(b.it)}</span></span></td><td><span class="pill ${chipCls(b.dir)}">${!b.ok ? '数据不全' : b.dir > 0 ? '偏多' : b.dir < 0 ? '偏空' : '观望'}</span></td><td class="net">${sgn(b.t)}</td><td class="l lg">${c.tier === 'watch' ? '候补币，不开仓' : esc(st[c.sym] || '—')}</td></tr>`; };
   $('cbtable').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th>24h</th>${CB.map(k => `<th class="c">${k[1]}</th>`).join('')}<th class="l">空 / 多</th><th>结论</th><th title="多的条数减空的条数，±2 是组合账户的开仓门槛">净分</th><th class="l">组合账户</th></tr></thead><tbody>${core.map(tr).join('')}<tr class="sep"><td colspan="${7 + CB.length}">候补 5 币</td></tr>${watch.map(tr).join('')}</tbody>`;
   const n = d => core.filter(c => cbOf(c).dir === d).length;
   $('cb-verdict').innerHTML = `<span><b class="up">${n(1)}</b>偏多</span><span><b>${n(0)}</b>观望</span><span><b class="dn">${n(-1)}</b>偏空</span>`;
@@ -704,7 +721,8 @@ const renderCombo = () => {
   const c = coins.find(x => x.sym === sel); if (!c) return;
   const b = cbOf(c), a = c.agg || {}, p = ((D.paper_combo || {}).positions || []).find(q => q.sym === sel);
   const text = !b.ok ? '有标准没有数据，不给结论。' : b.dir ? `${b.dir > 0 ? '多' : '空'}的一边多出 ${Math.abs(b.t)} 条，达到开仓门槛。` : `相差 ${Math.abs(b.t)} 条，没到 2 条的开仓门槛。`;
-  $('cbdetail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${esc(c.sym)}</span><span class="nm">4 条明细</span></div><span class="big ${cls(b.dir)}">${!b.ok ? '数据不全' : b.dir > 0 ? '偏多' : b.dir < 0 ? '偏空' : '观望'}</span></div>
+  $('cbdetail').className = 'panel ' + tint(b.dir);
+  $('cbdetail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${cs(c.sym)}</span><span class="nm">4 条明细</span></div><span class="big ${cls(b.dir)}">${!b.ok ? '数据不全' : b.dir > 0 ? '偏多' : b.dir < 0 ? '偏空' : '观望'}</span></div>
     <p style="font-size:14px">${tally(b.it)}　${text}${p ? `组合账户持有${p.dir > 0 ? '多' : '空'}单，开仓价 ${price(p.entry)}。` : ''}</p>
     <ul class="jg j4" style="margin-top:12px">${CB.map(k => jc(k[1], b.it[k[0]], c.score.why[k[0]], `<div class="kv">${{ma: [['MA20', price(c.ma20)], ['MA60', price(c.ma60)]], oi: [['合计持仓', usd(a.oi_usd)], ['24h / 7 天', `${pc(a.oi_chg24)} / ${pc(a.oi_chg7d)}`]],
       funding: [['加权费率（8h）', fr(a.funding_8h)], ['30 天分位', pt(a.funding_pctile)]], ls: [['30 天分位', pt(a.ls_pctile)], ['各家', Object.entries(a.ls_by || {}).map(([n, v]) => `${n} ${pt(v)}`).join('、') || '—']]}[k[0]].map(x => `<div><em>${esc(x[0])}</em><span>${esc(x[1])}</span></div>`).join('')}</div><span class="ru">${{
@@ -722,7 +740,7 @@ const zc = (z, p, k) => z ? `${zr(z)}<span class="st ${esc(z.label)}">${esc(z.la
 const LK = [['space', '空间'], ['power', '强度'], ['brk', '突破'], ['cost', '成本'], ['avwap', '锚定均价']];
 $('lvtable').innerHTML = `<thead><tr><th>币种</th><th>现价</th><th>方向</th>${LK.map(k => `<th class="c w">${k[1]}</th>`).join('')}<th>最近支撑</th><th>最近压力</th><th class="w">7 天预期范围</th></tr></thead><tbody>` +
   coins.map(c => { const L = c.levels; if (!L) return ''; const s = (L.support || [])[0], r = (L.resistance || [])[0], rg = (L.range7 || {}).implied || (L.range7 || {}).realized;
-    return `<tr data-sym="${esc(c.sym)}" tabindex="0"><td><span class="sym">${esc(c.sym)}</span>${c.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</td><td>${price(L.price)}</td><td>${L.view ? `<span class="pill ${chipCls(L.view.dir)}">${esc(L.view.verdict)}</span><small class="lc">${tally(L.view.items)}</small>` : '—'}</td>${LK.map(k => { const v = ((L.view || {}).items || {})[k[0]]; return `<td class="c w"><span class="${chipCls(v)}" title="${esc(k[1] + '：' + (((L.view || {}).why || {})[k[0]] || '无数据'))}">${chipTxt(v)}</span></td>`; }).join('')}<td>${zc(s, L.price, 'up')}</td><td>${zc(r, L.price, 'dn')}</td><td class="w">${rg ? `${price(rg.lo)}–${price(rg.hi)}` : '—'}</td></tr>`; }).join('') + '</tbody>';
+    return `<tr data-sym="${esc(c.sym)}" class="${tint((L.view || {}).dir)}" tabindex="0"><td><span class="sym">${cs(c.sym)}</span>${c.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</td><td>${price(L.price)}</td><td>${L.view ? `<span class="pill ${chipCls(L.view.dir)}">${esc(L.view.verdict)}</span><small class="lc">${tally(L.view.items)}</small>` : '—'}</td>${LK.map(k => { const v = ((L.view || {}).items || {})[k[0]]; return `<td class="c w"><span class="${chipCls(v)}" title="${esc(k[1] + '：' + (((L.view || {}).why || {})[k[0]] || '无数据'))}">${chipTxt(v)}</span></td>`; }).join('')}<td>${zc(s, L.price, 'up')}</td><td>${zc(r, L.price, 'dn')}</td><td class="w">${rg ? `${price(rg.lo)}–${price(rg.hi)}` : '—'}</td></tr>`; }).join('') + '</tbody>';
 const renderLevel = () => {
   const c = coins.find(x => x.sym === sel), L = c && c.levels;
   if (!L) { $('lvdetail').innerHTML = '<p>这个币今天没有算出支撑压力数据。</p>'; return; }
@@ -750,8 +768,9 @@ const renderLevel = () => {
   const fs = L.fvg_stats || {};
   if (fs['1d'] || fs['4h']) it.push(`<b>FVG 回补率</b>：日线 14 天内 ${fs['1d'] ? (fs['1d'].filled_rate * 100).toFixed(0) + '%（' + fs['1d'].n + ' 个）' : '—'}；4H 7 天内 ${fs['4h'] ? (fs['4h'].filled_rate * 100).toFixed(0) + '%（' + fs['4h'].n + ' 个）' : '—'}`);
   if (L.cme && L.cme.length) { const open = L.cme.filter(g => !g.filled); it.push(`<b>CME 缺口</b>（近似）：${open.length ? open.map(g => `${esc(g.date)} 周 ${price(g.lo)}–${price(g.hi)} 未回补`).join('；') : `近 ${L.cme.length} 个缺口都已回补`}`); }
-  $('lvdetail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${esc(c.sym)}</span><span class="nm">支撑压力与大资金足迹</span></div><span class="big">${price(p)}</span></div>${scale}
-    <div class="legend"><span><i style="background:var(--dn)"></i>压力区</span><span><i style="background:var(--up)"></i>支撑区</span><span><i style="background:rgba(79,179,232,.45)"></i>7 天预期范围</span><span><i style="background:var(--ink)"></i>现价</span></div>
+  $('lvdetail').className = 'panel ' + tint((L.view || {}).dir);
+  $('lvdetail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${cs(c.sym)}</span><span class="nm">支撑压力与大资金足迹</span></div><span class="big">${price(p)}</span></div>${scale}
+    <div class="legend"><span><i style="background:var(--dn)"></i>压力区</span><span><i style="background:var(--up)"></i>支撑区</span><span><i style="background:color-mix(in srgb,var(--sky) 40%,transparent)"></i>7 天预期范围</span><span><i style="background:var(--ink)"></i>现价</span></div>
     <div class="l3"><div>${L.view ? `<div class="ovd" style="margin-bottom:6px"><b class="${cls(L.view.dir)}">${esc(L.view.verdict)}</b>${tally(L.view.items)}<small>共 ${L.view.n} 条，单独判断，不计入评分矩阵</small></div>
     <ul class="why ow">${LK.filter(k => L.view.items[k[0]] !== undefined).map(k => `<li><span class="ck ${chipCls(L.view.items[k[0]])}">${chipTxt(L.view.items[k[0]])}</span><b>${k[1]}</b><span>${esc(L.view.why[k[0]])}</span></li>`).join('')}</ul>` : ''}
     </div><div><div class="lv">${rows}</div></div><div><ul class="fp">${it.map(x => `<li>${x}</li>`).join('')}</ul></div></div>`;
@@ -870,16 +889,16 @@ const renderWhales = () => {
   const bar = c => { const t = c.long + c.short || 1, l = c.long / t * 100; return `<span style="display:flex;width:120px;height:10px;border-radius:3px;overflow:hidden;background:var(--soft)"><i style="width:${l.toFixed(1)}%;background:var(--up)"></i><i style="width:${(100 - l).toFixed(1)}%;background:var(--dn)"></i></span>`; };
   const chg = c => num(c.prev_net) ? susd(c.net - c.prev_net) : (W.prev_date ? '<span class="tag o">新</span>' : '—');
   $('wh-comb').innerHTML = `<thead><tr><th>币种</th><th>多头</th><th>空头</th><th class="l">多 / 空占比</th><th>净额</th><th>做多账户</th><th>做空账户</th><th>${W.prev_date ? '净额较 ' + esc(W.prev_date.slice(5)) : '较上次'}</th></tr></thead><tbody>` +
-    W.sentiment.map(c => `<tr><td><span class="sym">${esc(c.coin)}</span></td><td class="up">${usd(c.long)}</td><td class="dn">${usd(c.short)}</td><td class="l"><span style="display:inline-flex;align-items:center;gap:8px">${bar(c)}<span>${(c.long / ((c.long + c.short) || 1) * 100).toFixed(0)}% / ${(c.short / ((c.long + c.short) || 1) * 100).toFixed(0)}%</span></span></td><td class="${cls(c.net)}"><b>${susd(c.net)}</b></td><td>${c.n_long}${c.n_long_all > c.n_long ? `<small class="lc">另有 ${c.n_long_all - c.n_long} 个小仓位</small>` : ''}</td><td>${c.n_short}${c.n_short_all > c.n_short ? `<small class="lc">另有 ${c.n_short_all - c.n_short} 个小仓位</small>` : ''}</td><td>${chg(c)}</td></tr>`).join('') + '</tbody>';
+    W.sentiment.map(c => `<tr class="${tint(c.signal)}"><td><span class="sym">${cs(c.coin)}</span></td><td class="up">${usd(c.long)}</td><td class="dn">${usd(c.short)}</td><td class="l"><span style="display:inline-flex;align-items:center;gap:8px">${bar(c)}<span>${(c.long / ((c.long + c.short) || 1) * 100).toFixed(0)}% / ${(c.short / ((c.long + c.short) || 1) * 100).toFixed(0)}%</span></span></td><td class="${cls(c.net)}"><b>${susd(c.net)}</b></td><td>${c.n_long}${c.n_long_all > c.n_long ? `<small class="lc">另有 ${c.n_long_all - c.n_long} 个小仓位</small>` : ''}</td><td>${c.n_short}${c.n_short_all > c.n_short ? `<small class="lc">另有 ${c.n_short_all - c.n_short} 个小仓位</small>` : ''}</td><td>${chg(c)}</td></tr>`).join('') + '</tbody>';
   const nm = a => { const x = W.accounts.find(y => y.address === a); return x ? (x.name || short(x.address)) : short(a); };
   $('wh-closed').innerHTML = W.prev_date
     ? `较 ${esc(W.prev_date)}：${W.accounts.filter(a => a.new).length ? '新进入 ' + W.accounts.filter(a => a.new).map(a => `#${a.rank} ${esc(a.name || short(a.address))}`).join('、') : '没有新进入的账户'}；${(W.left || []).length ? '移出 ' + W.left.map(a => esc(short(a))).join('、') + '（空仓、仓位不足 $500 万或排名变化）' : '没有被移出的账户'}。`
     : '"较上次"和名单进出从下一天开始有对比。';
   const mx = Math.max(...W.sentiment.map(n => Math.abs(n.net))) || 1;
-  $('wh-net').innerHTML = pin(W.sentiment.filter(n => Math.abs(n.net) >= 1000).sort((a, b) => Math.abs(b.net) - Math.abs(a.net)), n => n.coin).map(c => `<div class="nb"><b>${esc(c.coin)}</b><span class="l">${c.net < 0 ? `<span class="b" style="width:${(Math.abs(c.net) / mx * 100).toFixed(1)}%;background:var(--dn)"></span>` : ''}</span><span class="r">${c.net > 0 ? `<span class="b" style="display:block;width:${(c.net / mx * 100).toFixed(1)}%;background:var(--up)"></span>` : ''}</span><span style="text-align:right" class="${cls(c.net)}">${c.net >= 0 ? '净多' : '净空'} ${usd(Math.abs(c.net))}</span></div>`).join('') + '<div class="legend"><span><i style="background:var(--dn)"></i>净空（向左）</span><span><i style="background:var(--up)"></i>净多（向右）</span></div>';
+  $('wh-net').innerHTML = pin(W.sentiment.filter(n => Math.abs(n.net) >= 1000).sort((a, b) => Math.abs(b.net) - Math.abs(a.net)), n => n.coin).map(c => `<div class="nb"><b>${cs(c.coin)}</b><span class="l">${c.net < 0 ? `<span class="b" style="width:${(Math.abs(c.net) / mx * 100).toFixed(1)}%;background:var(--dn)"></span>` : ''}</span><span class="r">${c.net > 0 ? `<span class="b" style="display:block;width:${(c.net / mx * 100).toFixed(1)}%;background:var(--up)"></span>` : ''}</span><span style="text-align:right" class="${cls(c.net)}">${c.net >= 0 ? '净多' : '净空'} ${usd(Math.abs(c.net))}</span></div>`).join('') + '<div class="legend"><span><i style="background:var(--dn)"></i>净空（向左）</span><span><i style="background:var(--up)"></i>净多（向右）</span></div>';
   $('wh-acc').innerHTML = W.accounts.map(a => `<div class="acc"><div class="dh"><span><b class="sym">#${a.rank}</b>${a.new ? '<span class="tag o">新进入</span>' : ''}${a.in_both ? '<span class="tag o" title="同时在累计和本月盈利榜入选">两榜都在</span>' : ''} <a href="https://app.hyperliquid.xyz/explorer/address/${esc(a.address)}" style="color:var(--ink)">${esc(a.name || short(a.address))}</a></span><span class="lg">加密仓位 ${usd(a.crypto_total)}</span></div>
     <p class="lg" style="margin-top:2px">监测第 ${a.seq} 个 · 账户 ${usd(a.account_value)} · 累计盈利 ${susd(a.pnl_all)} · 本月 <span class="${cls(a.pnl_month)}">${susd(a.pnl_month)}</span> · 本周 <span class="${cls(a.pnl_week)}">${susd(a.pnl_week)}</span></p>
-    ${a.positions.length ? `<table style="margin-top:6px"><thead><tr><th>币种</th><th class="l">方向</th><th>价值</th><th>开仓价</th><th>浮动盈亏</th><th>杠杆</th></tr></thead><tbody>${a.positions.map(q => `<tr><td>${esc(q.coin)}</td><td class="l">${side(q.side)}</td><td>${usd(q.value)}</td><td>${price(q.entry)}</td><td class="${cls(q.upnl)}">${susd(q.upnl)}</td><td>${q.lev ? q.lev + 'x' : '—'}</td></tr>`).join('')}</tbody></table>` : '<p style="margin-top:8px;font-size:14px">在评分矩阵的币上没有仓位</p>'}
+    ${a.positions.length ? `<table style="margin-top:6px"><thead><tr><th>币种</th><th class="l">方向</th><th>价值</th><th>开仓价</th><th>浮动盈亏</th><th>杠杆</th></tr></thead><tbody>${a.positions.map(q => `<tr><td>${cs(q.coin)}</td><td class="l">${side(q.side)}</td><td>${usd(q.value)}</td><td>${price(q.entry)}</td><td class="${cls(q.upnl)}">${susd(q.upnl)}</td><td>${q.lev ? q.lev + 'x' : '—'}</td></tr>`).join('')}</tbody></table>` : '<p style="margin-top:8px;font-size:14px">在评分矩阵的币上没有仓位</p>'}
     ${a.outside_n ? `<p class="lg" style="margin-top:4px">矩阵以外还有 ${a.outside_n} 个加密货币仓位，合计 ${usd(a.outside_value)}，未计入。</p>` : ''}</div>`).join('');
 };
 $('wh-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; wsel = b.dataset.w; store.set('cd-wh', wsel); renderWhales(); });
@@ -919,7 +938,7 @@ renderWhales();
     ];
     $('pp-kpi').innerHTML = k.map(x => `<div class="kpi"><span>${esc(x[0])}</span><b>${esc(x[1])}</b><small>${x[2]}</small></div>`).join('');
     $('pp-pos').innerHTML = !P.positions.length ? empty('现在没有持仓。') : `<div class="grid">${pin(P.positions, p => p.sym).map(p => {
-      if (wl) return `<div class="acc"><div class="dh"><span><b class="sym">${esc(p.sym)}</b> ${sd(p.dir)}<span class="tag${p.full ? ' o' : ''}">${p.full ? '已补满' : '开了一半'}</span></span><span class="${cls(p.net)}"><b>${sm(p.net)}</b></span></div>
+      if (wl) return `<div class="acc"><div class="dh"><span><b class="sym">${cs(p.sym)}</b> ${sd(p.dir)}<span class="tag${p.full ? ' o' : ''}">${p.full ? '已补满' : '开了一半'}</span></span><span class="${cls(p.net)}"><b>${sm(p.net)}</b></span></div>
         <div class="kv" style="margin-top:8px">
           <div><em>开仓均价</em><span>${px(p.entry)}</span></div><div><em>现价</em><span>${px(p.last)}（${pc((p.last / p.entry - 1) * 100)}）</span></div>
           <div><em>${p.dir < 0 ? '反弹' : '回落'}补仓价</em><span>${p.full ? '已完成' : `${px(p.add_px)}（离现价 ${pc((p.add_px / p.last - 1) * 100)}）`}</span></div><div><em>止损</em><span>不设</span></div>
@@ -928,7 +947,7 @@ renderWhales();
           <div><em>手续费</em><span>${m2(p.fees)}</span></div><div><em>资金费</em><span>${p.funding > 0 ? '付 ' : p.funding < 0 ? '收 ' : ''}${m2(p.funding)}</span></div>
         </div></div>`;
       const dist = v => pc((v / p.last - 1) * 100), t2 = p.tp1_done;
-      return `<div class="acc"><div class="dh"><span><b class="sym">${esc(p.sym)}</b> ${sd(p.dir)}${t2 ? '<span class="tag o">已平一半</span>' : ''}</span><span class="${cls(p.net)}"><b>${sm(p.net)}</b>（${rr(p.r)}）</span></div>
+      return `<div class="acc"><div class="dh"><span><b class="sym">${cs(p.sym)}</b> ${sd(p.dir)}${t2 ? '<span class="tag o">已平一半</span>' : ''}</span><span class="${cls(p.net)}"><b>${sm(p.net)}</b>（${rr(p.r)}）</span></div>
         <div class="kv" style="margin-top:8px">
           <div><em>开仓价</em><span>${px(p.entry)}</span></div><div><em>现价</em><span>${px(p.last)}（${pc((p.last / p.entry - 1) * 100)}）</span></div>
           <div><em>${t2 ? '保本止损' : '止损'}</em><span>${px(p.stop)}（离现价 ${dist(p.stop)}）</span></div><div><em>2R 平一半</em><span>${t2 ? '已完成' : `${px(p.tp1)}（离现价 ${dist(p.tp1)}）`}</span></div>
@@ -940,9 +959,9 @@ renderWhales();
     if (P.curve.length > 1) fixedCharts.push(['ch-paper', P.curve.map(c => c.equity), {title: '纸上交易账户权益', color: 'var(--sky)', h: 180, fmt: v => m2(v), lab: i => bj(P.curve[i].t)}]);
     else $('ch-paper').innerHTML = empty('刚开始记录，下次更新后显示曲线。');
     $('pp-clh').textContent = P.n_closed ? `做多 ${P.side.long.n} 笔 ${sm(P.side.long.pnl)} · 做空 ${P.side.short.n} 笔 ${sm(P.side.short.pnl)}` : '';
-    $('pp-closed').innerHTML = !P.closed.length ? empty('还没有平仓的单子。') : `<div class="scroll"><table><thead><tr><th>币种</th><th class="l">方向</th><th>开仓</th><th>平仓均价</th><th>盈亏</th><th>${wl ? '占账户' : 'R'}</th><th>持有</th><th class="l">原因</th><th>平仓时间</th></tr></thead><tbody>${P.closed.map(c => `<tr><td><b>${esc(c.sym)}</b></td><td class="l">${sd(c.dir)}</td><td>${px(c.entry)}</td><td>${px(c.exit)}</td><td class="${cls(c.pnl)}">${sm(c.pnl)}</td><td class="${cls(c.pnl)}">${wl ? pc(c.pct, 2) : rr(c.r)}</td><td>${c.days.toFixed(1)} 天</td><td class="l">${esc((c.tp1 ? '先平一半，' : '') + c.why)}</td><td>${bj(c.closed)}</td></tr>`).join('')}</tbody></table></div>`;
-    $('pp-sig').innerHTML = `<table><thead><tr><th>币种</th><th>净分</th><th class="l">状态</th></tr></thead><tbody>${P.signals.map(s => `<tr><td><b>${esc(s.sym)}</b></td><td><b class="v ${s.dir > 0 ? 'b' : s.dir < 0 ? 's' : ''}">${sgn(s.total)}</b></td><td class="l" style="white-space:normal">${esc(s.state)}${s.opened ? '<span class="tag o">新</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
-    $('pp-log').innerHTML = P.log.map(l => `<li><span class="lg">${bj(l.t)}</span> <b>${esc(l.sym)} ${esc(l.act)}</b> ${px(l.price)}${num(l.pnl) ? ` <span class="${cls(l.pnl)}">${sm(l.pnl)}</span>` : ''}<small class="lc">${esc(l.note.replace('总分', '净分'))}</small></li>`).join('') || '<li class="lg">还没有操作。</li>';
+    $('pp-closed').innerHTML = !P.closed.length ? empty('还没有平仓的单子。') : `<div class="scroll"><table><thead><tr><th>币种</th><th class="l">方向</th><th>开仓</th><th>平仓均价</th><th>盈亏</th><th>${wl ? '占账户' : 'R'}</th><th>持有</th><th class="l">原因</th><th>平仓时间</th></tr></thead><tbody>${P.closed.map(c => `<tr><td><b>${cs(c.sym)}</b></td><td class="l">${sd(c.dir)}</td><td>${px(c.entry)}</td><td>${px(c.exit)}</td><td class="${cls(c.pnl)}">${sm(c.pnl)}</td><td class="${cls(c.pnl)}">${wl ? pc(c.pct, 2) : rr(c.r)}</td><td>${c.days.toFixed(1)} 天</td><td class="l">${esc((c.tp1 ? '先平一半，' : '') + c.why)}</td><td>${bj(c.closed)}</td></tr>`).join('')}</tbody></table></div>`;
+    $('pp-sig').innerHTML = `<table><thead><tr><th>币种</th><th>净分</th><th class="l">状态</th></tr></thead><tbody>${P.signals.map(s => `<tr><td><b>${cs(s.sym)}</b></td><td><b class="v ${s.dir > 0 ? 'b' : s.dir < 0 ? 's' : ''}">${sgn(s.total)}</b></td><td class="l" style="white-space:normal">${esc(s.state)}${s.opened ? '<span class="tag o">新</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
+    $('pp-log').innerHTML = P.log.map(l => `<li><span class="lg">${bj(l.t)}</span> <b>${cs(l.sym)} ${esc(l.act)}</b> ${px(l.price)}${num(l.pnl) ? ` <span class="${cls(l.pnl)}">${sm(l.pnl)}</span>` : ''}<small class="lc">${esc(l.note.replace('总分', '净分'))}</small></li>`).join('') || '<li class="lg">还没有操作。</li>';
     $('pp-rules').innerHTML = (wl ? [
       `起始资金 ${m2(P.start_equity)}，全仓模式，只做核心 10 币，每个币同时最多一笔。`,
       `信号：和矩阵账户相同，净分 ≤ −${r.entry} 做空，≥ +${r.entry} 做多，每次更新（8 小时）检查一次。`,
@@ -1223,7 +1242,7 @@ renderWhales();
     if (p.gap) w.push(`${hm(p.gap[0])} 到 ${hm(p.gap[1])} 的行情没查到，这段时间有没有碰到止盈止损请自己核对。`);
     if (!c) w.push('这个币已经不在 15 币名单里，没有净分。');
     const away = x => pc((x / now - 1) * 100), f = form && form.id === p.id ? form : null;
-    return `<div class="acc" data-id="${esc(p.id)}"><div class="dh"><span><b class="sym">${esc(p.sym)}</b> ${dirTag(p.dir)}${p.half ? '<span class="tag o">已平一半</span>' : p.exits.length ? '<span class="tag o">已部分平仓</span>' : ''}</span><span class="${cls(g.net)}"><b>${sm(g.net)}</b>（${rr(g.R)}）</span></div>
+    return `<div class="acc" data-id="${esc(p.id)}"><div class="dh"><span><b class="sym">${cs(p.sym)}</b> ${dirTag(p.dir)}${p.half ? '<span class="tag o">已平一半</span>' : p.exits.length ? '<span class="tag o">已部分平仓</span>' : ''}</span><span class="${cls(g.net)}"><b>${sm(g.net)}</b>（${rr(g.R)}）</span></div>
       ${w.map(x => `<p class="act w">${esc(x)}</p>`).join('')}
       <div class="kv" style="margin-top:8px">
         <div><em>开仓价</em><span>${p5(p.entry)}</span></div><div><em>现价${q ? '（' + hm(q.at).slice(q.live ? 6 : 0) + '）' : ''}</em><span>${q ? p5(now) : '—'}</span></div>
@@ -1246,7 +1265,7 @@ renderWhales();
     const sum = rows.reduce((a, x) => a + (x.net || 0), 0);
     $('ov-mine').innerHTML = `<div class="dh"><span class="big ${cls(sum)}">${sm(sum)}</span><span class="lg">${op.length} 笔，合计盈亏</span></div>
       ${note.length ? `<p class="act">${esc(note[0])}</p>` : ''}
-      <div class="pt">${rows.map(x => `<div><span><b>${esc(x.p.sym)}</b> <span class="${x.p.dir > 0 ? 'up' : 'dn'}">${x.p.dir > 0 ? '做多' : '做空'}</span>${x.p.half ? '（已平一半）' : ''}<small>${esc(x.t)}${x.x ? '，<span class="dn">已满足分数退出</span>' : ''}</small></span><span class="${cls(x.net)}">${x.net === null ? '—' : sm(x.net)}</span></div>`).join('')}</div>`;
+      <div class="pt">${rows.map(x => `<div><span><b>${cs(x.p.sym)}</b> <span class="${x.p.dir > 0 ? 'up' : 'dn'}">${x.p.dir > 0 ? '做多' : '做空'}</span>${x.p.half ? '（已平一半）' : ''}<small>${esc(x.t)}${x.x ? '，<span class="dn">已满足分数退出</span>' : ''}</small></span><span class="${cls(x.net)}">${x.net === null ? '—' : sm(x.net)}</span></div>`).join('')}</div>`;
   };
   const drawPos = () => {
     drawMine(); drawSync();
@@ -1257,7 +1276,7 @@ renderWhales();
     const res = cl.map(p => pnlOf(p, 0)), sum = res.reduce((a, x) => a + x.net, 0);
     $('hp-sum').innerHTML = cl.length ? `${cl.length} 笔，${res.filter(x => x.net > 0).length} 笔盈利，合计 <span class="${cls(sum)}">${sm(sum)}</span>` : '';
     $('hp-closed').innerHTML = cl.length ? `<div class="scroll sm"><table><thead><tr><th>币种</th><th class="l">方向</th><th>数量</th><th>开仓价</th><th>平仓均价</th><th>盈亏</th><th>R</th><th class="l">原因</th><th>平仓时间</th><th></th></tr></thead><tbody>${cl.map((p, i) => { const e = p.exits, z = e[e.length - 1], av = e.reduce((a, x) => a + x.px * x.qty, 0) / e.reduce((a, x) => a + x.qty, 0);
-      return `<tr data-id="${esc(p.id)}"><td><b>${esc(p.sym)}</b></td><td class="l">${dirTag(p.dir)}</td><td>${f6(p.qty0)}</td><td>${p5(p.entry)}</td><td>${p5(av)}</td><td class="${cls(res[i].net)}">${sm(res[i].net)}</td><td class="${cls(res[i].net)}">${rr(res[i].R)}</td><td class="l">${esc(e.map(x => x.why + (x.auto ? '（自动）' : '')).join('，'))}</td><td>${hm(z.t)}</td><td><button type="button" class="bt" data-a="undo">撤销</button> <button type="button" class="bt x" data-a="del">${armed === p.id ? '确认删除' : '删除'}</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="lg">还没有平仓记录。</p>';
+      return `<tr data-id="${esc(p.id)}"><td><b>${cs(p.sym)}</b></td><td class="l">${dirTag(p.dir)}</td><td>${f6(p.qty0)}</td><td>${p5(p.entry)}</td><td>${p5(av)}</td><td class="${cls(res[i].net)}">${sm(res[i].net)}</td><td class="${cls(res[i].net)}">${rr(res[i].R)}</td><td class="l">${esc(e.map(x => x.why + (x.auto ? '（自动）' : '')).join('，'))}</td><td>${hm(z.t)}</td><td><button type="button" class="bt" data-a="undo">撤销</button> <button type="button" class="bt x" data-a="del">${armed === p.id ? '确认删除' : '删除'}</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="lg">还没有平仓记录。</p>';
   };
   $('hp-notes').innerHTML = [
     '自动平仓只改这里的记录，<b>不会在交易所下单</b>。真实仓位请在交易所设好止盈止损单。',
@@ -1387,7 +1406,7 @@ renderWhales();
   $('rulelede').textContent = `剔除${R.excluded}，并要求有 OKX USDT 永续合约、OKX 与 Hyperliquid 合约持仓合计不低于 ${usd(R.min_perp_oi_usd)}。BTC、ETH 固定；核心币连续 ${R.streak_days} 天排在第 ${R.demote_rank} 名之后才降级，候补币连续 ${R.streak_days} 天进入前 ${R.promote_rank} 才升级，${R.review}检查一次。`;
   const tierOf = s => (coins.find(c => c.sym === s) || {}).tier;
   const rk = (D.ranking || []).slice(0, 20), mx = Math.max(...rk.map(r => r.mcap30 || 0)) || 1;
-  $('rank').innerHTML = rk.map(r => { const t = tierOf(r.sym), k = t === 'fixed' ? 'f' : t === 'core' ? 'c' : t === 'watch' ? 'w' : ''; return `<div class="rk"><span>${r.rank30}</span><b>${esc(r.sym)}</b><span class="bar ${k}" style="width:${Math.max(1, Math.sqrt((r.mcap30 || 0) / mx) * 100).toFixed(1)}%"></span><span style="text-align:right">${usd(r.mcap30)}</span></div>`; }).join('');
+  $('rank').innerHTML = rk.map(r => { const t = tierOf(r.sym), k = t === 'fixed' ? 'f' : t === 'core' ? 'c' : t === 'watch' ? 'w' : ''; return `<div class="rk"><span>${r.rank30}</span><b>${cs(r.sym)}</b><span class="bar ${k}" style="width:${Math.max(1, Math.sqrt((r.mcap30 || 0) / mx) * 100).toFixed(1)}%"></span><span style="text-align:right">${usd(r.mcap30)}</span></div>`; }).join('');
   const hist = (D.universe_history || []).slice().reverse();
   $('events').innerHTML = (D.events && D.events.length ? `<p><span class="tag o">本次</span> ${esc(D.events.join('；'))}</p>` : '<p>本次运行没有调整名单。</p>') +
     `<p class="lg" style="margin-top:4px">候补升级计数：${watch.map(c => `${esc(c.sym)} ${c.streak_promote || 0}/${R.streak_days}`).join('，')}</p>` +
