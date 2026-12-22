@@ -12,7 +12,6 @@ on:
 
 permissions:
   contents: write # 提交数据
-  pages: write # 用 GITHUB_TOKEN 推送不会自动发布网页，要主动请求一次
   actions: write # 更新后马上跑一次手机提醒
 
 concurrency:
@@ -34,6 +33,4 @@ jobs:
       - if: ${{ !inputs.dry }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --jq .status
-          gh workflow run alert.yml --ref main
+        run: gh workflow run alert.yml --ref main

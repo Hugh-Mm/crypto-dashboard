@@ -58,7 +58,7 @@ Put/Call（持仓和 24h 成交）、25-delta 偏度、期限结构、期权墙�
 `render.py` 同时输出 `docs/index.html`，每日更新会一起提交。在仓库 Settings → Pages 里选择 Deploy from a branch、分支 main、文件夹 /docs 即可发布。
 
 ## 更新频率
-GitHub Actions（`.github/workflows/update.yml`）每 8 小时运行一次 `./update.sh`：UTC 00:05、08:05、16:05（即北京时间 08:05、16:05、次日 00:05，GitHub 繁忙时会推迟），刚好在 OKX 资金费结算（UTC 0、8、16 点）之后。完成后请求发布 Pages，并触发一次手机提醒。
+GitHub Actions（`.github/workflows/update.yml`）每 8 小时运行一次 `./update.sh`：UTC 00:05、08:05、16:05（即北京时间 08:05、16:05、次日 00:05，GitHub 繁忙时会推迟），刚好在 OKX 资金费结算（UTC 0、8、16 点）之后。推送后 Pages 自动发布，再触发一次手机提醒（用 GITHUB_TOKEN 推送不会触发别的工作流，所以要主动触发）。
 - 手动运行：Actions 页面选“更新数据”，勾选 dry 只试跑不提交
 - 备用：Claude 的定时任务晚半小时检查，数据没更新时才补跑 `./update.sh`，并刷新 claude.ai 上的网页、写汇报
 - 超过 10 小时没更新：网页顶部标红，`notify.py` 推送一次手机提醒
