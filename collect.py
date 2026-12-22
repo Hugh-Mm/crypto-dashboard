@@ -15,7 +15,7 @@
 """
 import json, math, os, sys, time, urllib.request, urllib.error, datetime as dt
 from concurrent.futures import ThreadPoolExecutor
-import levels, options_mod, exchanges, whales, merge, paper, macro
+import levels, options_mod, exchanges, whales, merge, paper, macro, overview
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -1032,6 +1032,7 @@ def main():
         "paper": pview,
         "elapsed_s": round(time.time() - t0),
     }
+    out["overview"] = safe(lambda: overview.build(load_json(os.path.join(DATA, "latest.json"), None), out, now), None, "overview")
     if pst:  # 和页面数据一起保存；中途出错时账户状态不变，下次从上次检查的时间补查
         save_json(pstate, pst)
     with open(os.path.join(DATA, "bars.json"), "w") as f:   # 单独存，不进每日历史
