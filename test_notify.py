@@ -91,6 +91,9 @@ class Mine(unittest.TestCase):
     def test_same_bar_is_stop(self):
         self.assertEqual(self.run_([(100, 111, 79, 100)])[0], ["止损"])
 
+    def test_half_of(self):
+        self.assertEqual([N.half_of(0.13, 0.01), N.half_of(5, 1), N.half_of(0.001, 0.001), N.half_of(3, None)], [0.06, 2, 0.001, 1.5])
+
     def test_stale(self):
         t = lambda s: int(__import__("datetime").datetime.fromisoformat(s + "+00:00").timestamp() * 1000)
         self.assertEqual(N.stale_events("2026-12-22 16:09", t("2026-12-23T02:00:00")), [])

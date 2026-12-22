@@ -97,6 +97,12 @@ def usd(v):
     return f"${abs(v):.0f}" if abs(v) >= 100 else f"${abs(v):.2f}"
 
 
+def half_of(qty, step):
+    if not step:
+        return qty / 2
+    return min(qty, max(step, round(math.floor(qty / 2 / step + 1e-7) * step, 10)))
+
+
 def parse_mine(text):
     """Issue 正文里的 JSON 数组；任何一笔格式不对就整份不用，免得按错误的数字提醒。返回 None 表示读不出来。"""
     m = re.search(r"```\w*\s*(\[.*?\])\s*```", text or "", re.S)
@@ -108,7 +114,8 @@ def parse_mine(text):
             v = [float(p[k]) for k in ("entry", "qty", "stop", "tp1", "be", "checked")]
             if not ok or not all(map(math.isfinite, v)) or v[0] <= 0 or v[1] <= 0:
                 return None
-            out.append({"id": p["id"], "sym": p["sym"], "dir": p["dir"], "half": bool(p.get("half")), **dict(zip(("entry", "qty", "stop", "tp1", "be", "checked"), v))})
+            step = p.get("step")
+            out.append({"id": p["id"], "sym": p["sym"], "dir": p["dir"], "half": bool(p.get("half")), "step": float(step) if isinstance(step, (int, float)) and 0 < step < 1e9 else None, **dict(zip(("entry", "qty", "stop", "tp1", "be", "checked"), v))})
         return out
     except Exception:
         return None
@@ -137,7 +144,8 @@ def mine_events(items, sent, totals, get_bars, now_ms):
         name, start = f"我的持仓：{p['sym']} {'多单' if d > 0 else '空单'}", max(p["checked"], now_ms - RECENT_H * 3_600_000)
         if key("2R") in sent:
             half, start = True, max(start, sent[key("2R")])
-        qty = p["qty"] / (2 if half else 1)
+        first = half_of(p["qty"], p["step"])            # 到 2R 先平的数量，按币安的数量单位取整
+        qty = p["qty"] - first if half else p["qty"]
         if p["sym"] not in cache:
             try:
                 cache[p["sym"]] = get_bars(p["sym"], int(now_ms - RECENT_H * 3_600_000))[0]
@@ -156,9 +164,9 @@ def mine_events(items, sent, totals, get_bars, now_ms):
                 closed = True
                 break
             if not half and d * (fav - p["tp1"]) >= 0:
-                qty /= 2
+                qty = first
                 out.append((key("2R"), f"{name}到 2R 止盈价 {fmt(p['tp1'])}，按规则平一半（{qty:.6g} {p['sym']}，约赚 {usd(abs(p['tp1'] - p['entry']) * qty)}），止损移到 {fmt(p['be'])}"))
-                half = True
+                half, qty = True, p["qty"] - first
         t = totals.get(p["sym"])
         if not closed and t is not None and d * t <= paper.EXIT:
             out.append((key("分数退出"), f"{name}的超级分已到 {t:+d}，满足分数退出条件，按规则全部平仓"))

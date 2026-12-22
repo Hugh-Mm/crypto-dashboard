@@ -1,5 +1,5 @@
 """更多交易所与机构数据：Gate（实时）、币安公开数据仓库（约晚 1 天）、CFTC 持仓报告（每周）。"""
-import csv, io, json, os, threading, time, zipfile, datetime as dt, urllib.request, urllib.error
+import csv, io, json, math, os, threading, time, zipfile, datetime as dt, urllib.request, urllib.error
 from concurrent.futures import ThreadPoolExecutor
 
 UA = {"User-Agent": "crypto-indicator-dashboard/1.0"}
@@ -328,3 +328,38 @@ def hyperliquid(sym, ctxs, state_dir):
     out["oi_chg7d_coin"] = _pct(oi_coin, out["_oi_7d"])
     out["oi_history_days"] = round((now - sn[0][0]) / 86400, 1)
     return out
+
+
+# ---------------- 币安合约下单规则 ----------------
+# 币安合约接口在部分地区不可用，步长从公开的 1 分钟 K 线反推：成交量、价格都是步长的整数倍，取最大公约数。
+# 最小下单额按公告手动维护：BTC 50（2026-04-14 起），其余默认 5；ETH、LINK、LTC、BCH、ETC 按较高的 20 估，宁可多跳过
+MIN_USD = {"BTC": 50, "ETH": 20, "LINK": 20, "LTC": 20, "BCH": 20, "ETC": 20}
+
+
+def _step(texts):
+    d = max((len(t.split(".")[1].rstrip("0")) if "." in t else 0) for t in texts)
+    g = 0
+    for t in texts:
+        g = math.gcd(g, round(float(t) * 10 ** d))
+    return g / 10 ** d if g else None
+
+
+def binance_lots(syms, cache):
+    """{币: {step 数量步长, tick 价格步长, min_usd 最小下单额}}；取不到的沿用上次的。"""
+    today = dt.datetime.now(dt.timezone.utc).date()
+    def one(sym):
+        old = cache.get(sym) or {}
+        if old.get("day") and (today - dt.date.fromisoformat(old["day"])).days < 7:      # 很少变，一周查一次
+            return sym, old
+        for n in (1, 2, 3):
+            day = str(today - dt.timedelta(days=n))
+            try:
+                r = _zip_csv(f"{BV}/klines/{sym}USDT/1m/{sym}USDT-1m-{day}.zip")[1]
+                step, tick = _step([x[5] for x in r]), _step([v for x in r for v in x[1:5]])
+                if len(r) > 600 and step and tick:
+                    return sym, {"step": step, "tick": tick, "day": day}
+            except Exception:
+                continue
+        return sym, old or None
+    with ThreadPoolExecutor(5) as ex:
+        return {s: x for s, x in ex.map(one, syms) if x}

@@ -994,6 +994,12 @@ def main():
         return m
     with ThreadPoolExecutor(3) as ex:  # 三个币并行；各接口按币种或 IP 限速，超限会自动等待重试
         coins = list(ex.map(one, core + watch))
+    lots = safe(lambda: exchanges.binance_lots([c["sym"] for c in coins], load_json(os.path.join(STATE, "binance_lots.json"), {})), {}, "binance lots")
+    if lots:
+        save_json(os.path.join(STATE, "binance_lots.json"), lots)
+    for c in coins:
+        if lots.get(c["sym"]):
+            c["lot"] = {**lots[c["sym"]], "min_usd": exchanges.MIN_USD.get(c["sym"], 5)}
     tracking = safe(lambda: track_levels(coins, dt.datetime.now(dt.timezone.utc).date()), None, "tracking")
     lv_log = load_json(os.path.join(DATA, "levels_log.json"), {})
     for m in coins:
