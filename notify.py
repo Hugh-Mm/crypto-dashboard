@@ -202,7 +202,7 @@ def main():
     root = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(root, "data", "latest.json")) as f:
         latest = json.load(f)
-    states = [(k, n, s) for k, f, n, *_ in paper.ACCOUNTS if (s := paper.load(os.path.join(root, "state", f)))]
+    states = [(k, n, s) for k, f, n, *_ in paper.ACCOUNTS if k == paper.MAIN and (s := paper.load(os.path.join(root, "state", f)))]
     ev, src = events(states, bars, int(time.time() * 1000))
     if not issue["comments"] and not comments:
         held = sum(len(s["positions"]) for _, _, s in states)

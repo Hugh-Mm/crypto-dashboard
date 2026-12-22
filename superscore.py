@@ -1,4 +1,6 @@
-"""超级评分：15 条所有币共用的标准，5 组每组 3 条，直接相加，满分 ±15。只展示，不影响评分矩阵和纸上交易。
+"""超级评分：12 条所有币共用的标准，分 5 组，直接相加，满分 ±12。仓位计算器、五仓策略、超级账户、限时止盈用它开仓和退出。
+
+2026-12-22 由 15 条精简：去掉现货 CVD、资金费率（两段历史方向都是反的）和空间（没有预测作用，天天乱跳），见 README“没见过的数据检验”。
 
 期权、机构持仓只有 BTC、ETH 有，不计分，只作附加参考。每次更新把超级分、矩阵总分和价格记入
 data/super_log.json，3 天和 7 天后和实际涨跌对照。
@@ -7,15 +9,16 @@ import math, time
 import paper
 from overview import tally
 
-GROUPS = [("trend", "趋势", ["trend", "ma", "week"]), ("flow", "资金动能", ["rsi", "cvd", "oi"]), ("mood", "情绪环境", ["funding", "ls", "macro"]),
-          ("place", "位置", ["space", "power", "brk"]), ("big", "大资金", ["whale", "cost", "avwap"])]
-NAMES = {"trend": "价格与 EMA50", "ma": "均线", "week": "周线突破", "rsi": "RSI", "cvd": "现货 CVD", "oi": "持仓量", "funding": "资金费率", "ls": "散户多空比",
-         "macro": "宏观", "space": "空间", "power": "强度", "brk": "突破", "whale": "链上大户", "cost": "多空成本", "avwap": "锚定均价"}
-LEAN, STRONG, MIN_ITEMS = 5, 8, 12       # 少于 12 条有数据时不给结论
+GROUPS = [("trend", "趋势", ["trend", "ma", "week"]), ("flow", "资金动能", ["rsi", "oi"]), ("mood", "情绪环境", ["ls", "macro"]),
+          ("place", "位置", ["power", "brk"]), ("big", "大资金", ["whale", "cost", "avwap"])]
+NAMES = {"trend": "价格与 EMA50", "ma": "均线", "week": "周线突破", "rsi": "RSI", "oi": "持仓量", "ls": "散户多空比",
+         "macro": "宏观", "power": "强度", "brk": "突破", "whale": "链上大户", "cost": "多空成本", "avwap": "锚定均价"}
+LEAN, STRONG, MIN_ITEMS = 5, 8, 10       # 少于 10 条有数据时不给结论
 SPLIT = 3                                # 多空两边都至少 3 分、合计又没到 ±5 时标为“分歧”
-# 历史检验（2023-10 至 2026-12，9 个币）：key 关键，help 有帮助但靠少数大行情或不够显著，weak 没有判断力，pair 单独没用、和均线搭配有用，none 没有历史数据
-PROOF = {"trend": "key", "ma": "key", "rsi": "key", "ls": "key", "power": "help", "avwap": "help", "week": "help", "oi": "help", "cost": "help", "brk": "help",
-         "cvd": "help", "space": "weak", "funding": "pair", "macro": "none", "whale": "none"}
+# 历史检验（没见过的 2020-10～2023-10 和调规则用的 2023-10～2026-12）：both 两段都有效，weak 有一段很弱，none 没有历史数据
+PROOF = {"trend": "both", "week": "both", "rsi": "both", "ls": "both", "power": "both", "brk": "both", "avwap": "both", "ma": "weak", "oi": "weak", "cost": "weak",
+         "macro": "none", "whale": "none"}
+LOG_V = 2                                # 评分口径的版本，换口径后旧记录不再参与对照
 HORIZONS = (3, 7)
 KEEP_DAYS = 200
 
@@ -82,7 +85,7 @@ def build(d, log, now=None):
     """返回 (页面数据, 新的记录)。"""
     now = int(now or time.time())
     rows = sorted((row(c, d["market"]) for c in d["coins"]), key=lambda r: (-r["total"], -r["matrix"]))
-    log = [r for r in log or [] if r["ts"] > now - KEEP_DAYS * 86400]
-    log.append({"ts": now, "r": {r["sym"]: [r["total"], r["matrix"], r["price"]] for r in rows if r["n"] >= MIN_ITEMS}})
+    log = [r for r in log or [] if r.get("v") == LOG_V and r["ts"] > now - KEEP_DAYS * 86400]
+    log.append({"ts": now, "v": LOG_V, "r": {r["sym"]: [r["total"], r["matrix"], r["price"]] for r in rows if r["n"] >= MIN_ITEMS}})
     return {"rows": rows, "groups": [{"key": k, "name": n, "items": [{"key": x, "name": NAMES[x], "proof": PROOF[x]} for x in ks]} for k, n, ks in GROUPS],
             "lean": LEAN, "strong": STRONG, "combo_entry": paper.COMBO_ENTRY, "since": log[0]["ts"], "runs": len(log), "eval": evaluate(log)}, log

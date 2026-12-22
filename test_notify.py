@@ -98,7 +98,7 @@ class Mine(unittest.TestCase):
         self.assertEqual((len(e), e[0][0]), (1, "stale:2026-12-22T16:09"))
 
     def test_super_totals(self):
-        self.assertEqual(N.super_totals({"super": {"rows": [{"sym": "BNB", "total": -5, "n": 15}, {"sym": "ADA", "total": 1, "n": 11}]}}), {"BNB": -5})
+        self.assertEqual(N.super_totals({"super": {"rows": [{"sym": "BNB", "total": -5, "n": 15}, {"sym": "ADA", "total": 1, "n": 9}]}}), {"BNB": -5})
         self.assertEqual(N.super_totals({}), {})
 
     def test_score_exit_once(self):

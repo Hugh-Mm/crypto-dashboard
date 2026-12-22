@@ -16,18 +16,19 @@ MK = {"macro_view": {"n": 9, "dir": 1, "total": 4, "verdict": "偏多", "items":
 
 class T(unittest.TestCase):
     def test_shape(self):
-        self.assertEqual([len(k) for _, _, k in S.GROUPS], [3] * 5)
-        self.assertEqual(len({k for _, _, g in S.GROUPS for k in g}), 15)
+        self.assertEqual([len(k) for _, _, k in S.GROUPS], [3, 2, 2, 2, 3])
+        self.assertEqual(len({k for _, _, g in S.GROUPS for k in g}), 12)
 
     def test_total_and_extra(self):
         r = S.row(coin("BTC"), MK)
-        self.assertEqual((r["total"], r["n"], r["verdict"], r["extra"]), (15, 15, "强偏多", {"期权": 5, "机构": 0}))   # 附加项不计分
+        self.assertEqual((r["total"], r["n"], r["verdict"], r["extra"]), (12, 12, "强偏多", {"期权": 5, "机构": 0}))   # 附加项不计分
         self.assertEqual(S.row(coin("X"), MK)["extra"], {})
-        self.assertEqual(set(r["groups"].values()), {3})
+        self.assertEqual(sorted(r["groups"].values()), [2, 2, 2, 3, 3])
+        self.assertEqual(set(r["items"]) & {"cvd", "funding", "space"}, set())
 
     def test_missing(self):
-        self.assertEqual(S.row(coin(drop=M1[:3]), MK)["verdict"], "强偏多")
-        self.assertEqual(S.row(coin(drop=M1[:4]), MK)["verdict"], "数据不全")
+        self.assertEqual(S.row(coin(drop=M1[:2]), MK)["verdict"], "强偏多")
+        self.assertEqual(S.row(coin(drop=M1[:3]), MK)["verdict"], "数据不全")
 
     def test_thresholds(self):
         self.assertEqual([S.verdict(t) for t in (8, 7, 5, 4, -4, -5, -8)], ["强偏多", "偏多", "偏多", "中性", "中性", "偏空", "强偏空"])
@@ -36,10 +37,14 @@ class T(unittest.TestCase):
         c = coin(v=1)
         for k in ("trend", "ma", "week", "rsi"):
             c["score"]["items"][k] = -1
-        c["levels"]["view"]["items"].update(space=-1, power=-1)
+        c["levels"]["view"]["items"].update(space=-1)
         r = S.row(c, MK)
-        self.assertEqual((r["bull"], r["bear"], r["total"], r["verdict"], r["lean"]), (9, 6, 3, "分歧", -1))
+        self.assertEqual((r["bull"], r["bear"], r["total"], r["verdict"], r["lean"]), (8, 4, 4, "分歧", -1))
         self.assertEqual(set(S.PROOF), {k for _, _, g in S.GROUPS for k in g})
+
+    def test_old_formula_dropped(self):
+        _, log = S.build({"coins": [coin()], "market": MK}, [{"ts": 10**9 - 60, "r": {"A": [15, 9, 100]}}], now=10**9)
+        self.assertEqual(len(log), 1)
 
     def test_evaluate(self):
         D = 86400
@@ -53,7 +58,7 @@ class T(unittest.TestCase):
         d = {"coins": [coin()], "market": MK}
         v, log = S.build(d, [], 1000)
         v, log = S.build(d, log, 2000)
-        self.assertEqual((v["runs"], log[-1]["r"]["A"]), (2, [15, 9, 100]))
+        self.assertEqual((v["runs"], log[-1]["r"]["A"]), (2, [12, 9, 100]))
 
 
 if __name__ == "__main__":

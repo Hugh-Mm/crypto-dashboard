@@ -7,7 +7,7 @@
 前三个账户只有开仓信号不同，其余规则一样；第四个用和 A 相同的信号，换成大户的打法：
   A 评分矩阵：9 项总分，±4 开仓（state/paper.json）
   B 关键组合：均线 + 持仓量 + 资金费率 + 散户多空比，±2 开仓（state/paper_combo.json）
-  C 超级评分：15 条共用标准，±5 开仓（state/paper_super.json）
+  C 超级评分：12 条共用标准，±5 开仓（state/paper_super.json）
   D 鲸鱼策略：信号同 A；目标 3 倍杠杆，BTC、ETH 各占 1/3，先开一半、反弹 1 ATR 补满；不设止损、不提前止盈，
     只按分数退出，权益不够维持保证金就全部爆仓（state/paper_whale.json，run_whale）
   E 十天止亏：信号和规则同 A，另加：满 10 天还在亏就平（state/paper_10d.json）
@@ -32,9 +32,12 @@ COMBO = ("ma", "oi", "funding", "ls")   # 关键组合：均线定方向，另�
 COMBO_ENTRY, COMBO_MIN = 2, 4
 # (页面数据的键, 状态文件, 名称, 开仓门槛, 至少要有几项数据)
 ACCOUNTS = [("paper", "paper.json", "矩阵账户", ENTRY, MIN_ITEMS), ("paper_combo", "paper_combo.json", "组合账户", COMBO_ENTRY, COMBO_MIN),
-            ("paper_super", "paper_super.json", "超级账户", 5, 12), ("paper_whale", "paper_whale.json", "鲸鱼策略", ENTRY, MIN_ITEMS),
-            ("paper_10d", "paper_10d.json", "十天止亏", ENTRY, MIN_ITEMS), ("paper_714", "paper_714.json", "限时止盈", 5, 12),
-            ("paper_sw", "paper_sw.json", "强弱分工", ENTRY, MIN_ITEMS), ("paper_five", "paper_five.json", "五仓策略", 5, 12)]
+            ("paper_super", "paper_super.json", "超级账户", 5, 10), ("paper_whale", "paper_whale.json", "鲸鱼策略", ENTRY, MIN_ITEMS),
+            ("paper_10d", "paper_10d.json", "十天止亏", ENTRY, MIN_ITEMS), ("paper_714", "paper_714.json", "限时止盈", 5, 10),
+            ("paper_sw", "paper_sw.json", "强弱分工", ENTRY, MIN_ITEMS), ("paper_five", "paper_five.json", "五仓策略", 5, 10)]
+MAIN = "paper_five"       # 只以它为准：手机推送和总览只报它，其他账户当参考
+# 规则冻结：期间只修错，不改 MAIN 的开仓、退出、仓位规则和超级评分的条目；test_freeze.py 会核对
+FREEZE = {"since": "2026-12-22 17:36", "until": "2027-06-22", "goal": 200}
 SIGNAL = {"paper_whale": "paper", "paper_10d": "paper", "paper_714": "paper_super", "paper_sw": "paper", "paper_five": "paper_super"}   # 信号和哪个账户相同
 # 到期规则，只对还没到 2R 的仓位：(满几天, 只平亏损的, 平掉现有仓位的比例, 原因)。到期全平后，等信号消失过一次才再开同方向
 LIMITS = {"paper_10d": ((10, True, 1.0, "满 10 天还亏"),),
@@ -527,7 +530,7 @@ def view(st, eq, signals, warn, entry=ENTRY, min_items=MIN_ITEMS):
         "realized": sum(c["pnl"] for c in cl), "open_net": sum(p["net"] for p in pos),
         "max_dd": st["max_dd"] * 100, "gross": gross, "lev": gross / eq if eq > 0 else None, "margin": gross / MAX_LEV,
         "heat": heat(st), "heat_pct": heat(st) / eq * 100 if eq > 0 else None,
-        "n_closed": len(cl), "wins": len(win), "avg_r": sum(c["r"] for c in cl) / len(cl) if cl and all(c["r"] is not None for c in cl) else None,
+        "n_closed": len(cl), "n_frozen": sum(c["opened"] >= FREEZE["since"] for c in cl), "wins": len(win), "avg_r": sum(c["r"] for c in cl) / len(cl) if cl and all(c["r"] is not None for c in cl) else None,
         "pf": sum(win) / -sum(los) if los and sum(los) < 0 else None, "side": side,
         "positions": pos, "closed": sorted(cl, key=lambda c: c["closed"])[::-1][:50],
         "log": sorted(st["log"], key=lambda x: x["t"])[::-1][:20], "curve": st["curve"][-730:], "signals": signals, "warn": warn,

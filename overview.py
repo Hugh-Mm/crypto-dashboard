@@ -124,6 +124,8 @@ def changes(prev, d, now_boards):
         if x and y and x["dir"] != y["dir"]:
             add("market", x["dir"] - y["dir"], f"{x['name']}：{y['verdict']} → {x['verdict']}")
     for key, _, acct, *_ in paper.ACCOUNTS:
+        if key != paper.MAIN:                      # 其他账户只作参考，不列进变化
+            continue
         pa, pb = prev.get(key), d.get(key)
         if not pb:
             continue
@@ -148,12 +150,16 @@ def focus(d):
         if c["sym"] not in used and len(out) < 3:
             used.add(c["sym"])
             out.append({"sym": c["sym"], "dir": di, "tag": tag, "text": text, "total": c["score"]["total"]})
-    held = {p["sym"] for p in ((d.get("paper") or {}).get("positions") or [])}
-    best = max(core, key=lambda c: (abs(c["score"]["total"]), abs(view(c)["total"]) if view(c) else 0))
-    t, v = best["score"]["total"], view(best)
-    if abs(t) >= 3:
+    held = {p["sym"] for p in ((d.get(paper.MAIN) or {}).get("positions") or [])}
+    # 以超级评分为准（开仓门槛 ±5）；没有超级评分时退回矩阵
+    sup = {r["sym"]: r for r in ((d.get("super") or {}).get("rows") or [])}
+    name, need = ("超级", 5) if sup else ("矩阵", 4)
+    S = lambda c: (sup[c["sym"]]["total"], sup[c["sym"]]["items"]) if c["sym"] in sup else (c["score"]["total"], c["score"]["items"])
+    best = max(core, key=lambda c: (abs(S(c)[0]), abs(view(c)["total"]) if view(c) else 0))
+    t, v = S(best)[0], view(best)
+    if abs(t) >= need - 1:
         same = v and v["dir"] == dir_of(t)
-        put(best, dir_of(t), "信号最强", f"矩阵 {tally(best['score']['items'])}" + (f"；支撑压力 {tally(v['items'])}" + ("，方向一致" if same else "，没有同时确认") if v else ""))
+        put(best, dir_of(t), "信号最强", f"{name} {tally(S(best)[1])}" + (f"；支撑压力 {tally(v['items'])}" + ("，方向一致" if same else "，没有同时确认") if v else ""))
     for c in sorted(core, key=lambda c: -abs(c["score"]["total"])):
         v = view(c)
         if v and v["dir"] and v["dir"] == -dir_of(c["score"]["total"]):
@@ -162,18 +168,18 @@ def focus(d):
     near = []
     for c in core:
         L = c.get("levels") or {}
-        for side, name, di in (("support", "支撑", 1), ("resistance", "压力", -1)):
+        for side, zn, di in (("support", "支撑", 1), ("resistance", "压力", -1)):
             z = (L.get(side) or [None])[0]
             if z and z["label"] != "弱" and L.get("atr1d"):
                 g = (L["price"] - z["hi"] if di > 0 else z["lo"] - L["price"]) / L["atr1d"]
-                near.append((max(g, 0), -z["strength"], c["sym"], c, z, name, di))
-    for g, _, _, c, z, name, di in sorted(near, key=lambda x: x[:3]):
+                near.append((max(g, 0), -z["strength"], c["sym"], c, z, zn, di))
+    for g, _, _, c, z, zn, di in sorted(near, key=lambda x: x[:3]):
         if g <= 0.25 and c["sym"] not in used:
-            put(c, di, f"靠近{name}", f"离{z['label']}{name}区 {z['lo']:.5g}–{z['hi']:.5g} 只有 {g:.2f} ATR，{'守住看反弹，跌破转弱' if di > 0 else '过不去容易回落，站上转强'}")
+            put(c, di, f"靠近{zn}", f"离{z['label']}{zn}区 {z['lo']:.5g}–{z['hi']:.5g} 只有 {g:.2f} ATR，{'守住看反弹，跌破转弱' if di > 0 else '过不去容易回落，站上转强'}")
             break
     for c in sorted(core, key=lambda c: -abs((view(c) or {"total": 0})["total"])):
-        if abs(c["score"]["total"]) == 3 and c["sym"] not in held:
-            put(c, dir_of(c["score"]["total"]), "接近开仓", f"矩阵 {tally(c['score']['items'])}，再差 1 条到矩阵账户开仓门槛" + (f"；支撑压力 {tally(view(c)['items'])}" if view(c) else ""))
+        if abs(S(c)[0]) == need - 1 and c["sym"] not in held:
+            put(c, dir_of(S(c)[0]), "接近开仓", f"{name} {tally(S(c)[1])}，再差 1 分到开仓门槛 ±{need}" + (f"；支撑压力 {tally(view(c)['items'])}" if view(c) else ""))
     return out
 
 

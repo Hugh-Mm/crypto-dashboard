@@ -41,13 +41,17 @@ class T(unittest.TestCase):
     def test_paper_opens_grouped(self):
         l = lambda s, act, pnl=None: {"t": "2026-12-22 09:00", "sym": s, "act": act, "price": 1.5, "pnl": pnl}
         a, b = data([coin("A", 0)]), data([coin("A", 0)])
-        a["paper"], b["paper"] = {"updated": "2026-12-22 08:00", "log": []}, {"log": [l("X", "开空"), l("Y", "开空"), l("Z", "止损", -9.0)]}
-        self.assertEqual([(c["title"], c["text"]) for c in O.changes(a, b, O.boards(b))], [("矩阵账户：开空 2 笔", "Y 1.5，X 1.5"), ("矩阵账户：Z 止损", "价格 1.5，盈亏 −$9.00")])
+        a["paper_five"], b["paper_five"] = {"updated": "2026-12-22 08:00", "log": []}, {"log": [l("X", "开空"), l("Y", "开空"), l("Z", "止损", -9.0)]}
+        self.assertEqual([(c["title"], c["text"]) for c in O.changes(a, b, O.boards(b))], [("五仓策略：开空 2 笔", "Y 1.5，X 1.5"), ("五仓策略：Z 止损", "价格 1.5，盈亏 −$9.00")])
 
     def test_focus(self):
         f = O.focus(data([coin("A", -6, -4), coin("B", 4, -3), coin("C", 0, 0, dist=0.5), coin("D", 3, 1)]))
         self.assertEqual([(x["sym"], x["tag"]) for x in f], [("A", "信号最强"), ("B", "信号打架"), ("C", "靠近压力")])
         self.assertEqual(O.focus(data([coin("A", 0)])), [])
+        d = data([coin("A", -6), coin("B", 0)])                          # 有超级评分时以它为准
+        d["super"] = {"rows": [{"sym": "A", "total": -1, "items": {"trend": -1}}, {"sym": "B", "total": -4, "items": {"trend": -1, "ma": -1, "rsi": -1, "oi": -1}}]}
+        f = O.focus(d)
+        self.assertEqual((f[0]["sym"], f[0]["tag"], f[0]["text"][:4]), ("B", "信号最强", "超级 空"))
 
     def test_events(self):
         e = O.events(data([], fed={"odds": {"meetings": [{"utc": "2027-01-27 18:59", "hike": 80, "hold": 19, "cut": 1}]}}), NOW)
