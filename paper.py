@@ -18,7 +18,7 @@
 """
 import datetime as dt, json, math, os
 
-START_EQUITY = 20000.0
+START_EQUITY = 20000.0   # 五仓策略单独用 313.42，见 OPTS
 MAX_LEV = 5.0            # 全部仓位名义价值 / 权益 的上限（全仓模式）
 ENTRY = 4                # |总分| ≥ 4 开仓
 EXIT = 0                 # 多单 ≤ 0、空单 ≥ 0 平仓
@@ -47,7 +47,7 @@ BAR = 300_000            # 5 分钟
 COST = FEE + SLIP
 
 
-OPTS = {**{k: {"limits": v} for k, v in LIMITS.items()}, "paper_sw": {"side": True, "risk": 0.015}, "paper_five": {"max_pos": 5, "risk": 0.015}}   # 传给 run() 的额外参数
+OPTS = {**{k: {"limits": v} for k, v in LIMITS.items()}, "paper_sw": {"side": True, "risk": 0.015}, "paper_five": {"max_pos": 5, "risk": 0.015, "start": 313.42}}   # 传给 run() 的额外参数
 
 
 def iso(ms):
@@ -96,8 +96,8 @@ def load(path):
         return json.load(f)
 
 
-def new_state(now):
-    return {"started": iso(now), "start_equity": START_EQUITY, "balance": START_EQUITY, "peak": START_EQUITY, "max_dd": 0.0,
+def new_state(now, start=START_EQUITY):
+    return {"started": iso(now), "start_equity": start, "balance": start, "peak": start, "max_dd": 0.0,
             "positions": {}, "closed": [], "stops": {}, "curve": [], "log": [], "seq": 0}
 
 
@@ -236,10 +236,10 @@ def time_limits(st, p, limits, now):
     return False
 
 
-def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS, limits=(), side=False, risk=RISK, max_pos=None):
-    """coins：[{sym, tier, atr, total, n, rank}]。side：只做多排名前一半、只做空后一半。risk：每笔风险。max_pos：最多几仓，设了就按市值排名先后开。返回 (新状态, 页面数据)。"""
+def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS, limits=(), side=False, risk=RISK, max_pos=None, start=START_EQUITY):
+    """coins：[{sym, tier, atr, total, n, rank}]。side：只做多排名前一半、只做空后一半。risk：每笔风险。max_pos：最多几仓，设了就按市值排名先后开。start：新开账户时的起始资金。返回 (新状态, 页面数据)。"""
     each = risk
-    st = st or new_state(now)
+    st = st or new_state(now, start)
     warn, last, by = [], {}, {c["sym"]: c for c in coins}
     core = [c for c in coins if c["tier"] != "watch"]
 

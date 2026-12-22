@@ -52,7 +52,7 @@ def fmt(v):
 
 
 def line(name, l):
-    pnl = "" if l.get("pnl") is None else f"，盈亏 {'+' if l['pnl'] >= 0 else '−'}${abs(l['pnl']):.0f}"
+    pnl = "" if l.get("pnl") is None else f"，盈亏 {'+' if l['pnl'] >= 0 else '−'}{usd(l['pnl'])}"
     return f"{name}：{l['sym']} {l['act']}，价格 {fmt(l['price'])}{pnl}" + (f"（{l['note']}）" if l.get("note") else "")
 
 
@@ -86,6 +86,10 @@ def events(states, get_bars, now_ms):
 
 
 # ---------- 我的持仓 ----------
+def usd(v):
+    return f"${abs(v):.0f}" if abs(v) >= 100 else f"${abs(v):.2f}"
+
+
 def parse_mine(text):
     """Issue 正文里的 JSON 数组；任何一笔格式不对就整份不用，免得按错误的数字提醒。返回 None 表示读不出来。"""
     m = re.search(r"```\w*\s*(\[.*?\])\s*```", text or "", re.S)
@@ -135,12 +139,12 @@ def mine_events(items, sent, totals, get_bars, now_ms):
             adv, fav = (b["l"], b["h"]) if d > 0 else (b["h"], b["l"])
             if d * (adv - stop) <= 0:                      # 同一根里两边都碰到按止损算，和纸上交易一致
                 act, pnl = "保本止损" if half else "止损", d * (stop - p["entry"]) * qty
-                out.append((key(act), f"{name}碰到{act}价 {fmt(stop)}" + ("，剩下的一半按规则保本平仓" if half else f"，按规则全部平仓，约{'亏' if pnl < 0 else '赚'} ${abs(pnl):.0f}")))
+                out.append((key(act), f"{name}碰到{act}价 {fmt(stop)}" + ("，剩下的一半按规则保本平仓" if half else f"，按规则全部平仓，约{'亏' if pnl < 0 else '赚'} {usd(pnl)}")))
                 closed = True
                 break
             if not half and d * (fav - p["tp1"]) >= 0:
                 qty /= 2
-                out.append((key("2R"), f"{name}到 2R 止盈价 {fmt(p['tp1'])}，按规则平一半（{qty:.6g} {p['sym']}，约赚 ${abs(p['tp1'] - p['entry']) * qty:.0f}），止损移到 {fmt(p['be'])}"))
+                out.append((key("2R"), f"{name}到 2R 止盈价 {fmt(p['tp1'])}，按规则平一半（{qty:.6g} {p['sym']}，约赚 {usd(abs(p['tp1'] - p['entry']) * qty)}），止损移到 {fmt(p['be'])}"))
                 half = True
         t = totals.get(p["sym"])
         if not closed and t is not None and d * t <= paper.EXIT:
