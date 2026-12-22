@@ -11,7 +11,7 @@ def coin(sym="A", v=1, price=100, drop=()):
     return {"sym": sym, "tier": "core", "price": price, "score": {"items": f(M1), "why": {}, "total": v * 9}, "levels": {"view": {"items": f(L1), "why": {}}}}
 
 
-MK = {"macro_view": {"n": 9, "dir": 1, "total": 4, "verdict": "偏多"}, "options": {"BTC": {"score": {"total": 5}}}, "cftc": {"BTC": {"score": {"total": 0}}}}
+MK = {"macro_view": {"n": 9, "dir": 1, "total": 4, "verdict": "偏多", "items": {}}, "options": {"BTC": {"score": {"total": 5}}}, "cftc": {"BTC": {"score": {"total": 0}}}}
 
 
 class T(unittest.TestCase):

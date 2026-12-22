@@ -5,6 +5,7 @@ data/super_log.json，3 天和 7 天后和实际涨跌对照。
 """
 import math, time
 import paper
+from overview import tally
 
 GROUPS = [("trend", "趋势", ["trend", "ma", "week"]), ("flow", "资金动能", ["rsi", "cvd", "oi"]), ("mood", "情绪环境", ["funding", "ls", "macro"]),
           ("place", "位置", ["space", "power", "brk"]), ("big", "大资金", ["whale", "cost", "avwap"])]
@@ -28,7 +29,7 @@ def row(c, m):
     mv = m.get("macro_view") or {}
     it, why = {**c["score"]["items"], **v["items"]}, {**c["score"]["why"], **v["why"]}
     if mv.get("n"):
-        it["macro"], why["macro"] = mv["dir"], f"宏观 {mv['n']} 项合计 {mv['total']:+d}，{mv['verdict']}（所有币相同）"
+        it["macro"], why["macro"] = mv["dir"], f"宏观 {mv['n']} 项：{tally(mv['items'])}，{mv['verdict']}（所有币相同）"
     keys = [k for _, _, ks in GROUPS for k in ks]
     it = {k: it[k] for k in keys if it.get(k) is not None}
     t = sum(it.values())

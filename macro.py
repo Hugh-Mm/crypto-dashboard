@@ -3,6 +3,7 @@
 数据：FRED（联邦基金利率、国债、CPI、PCE、失业率）、Kalshi（每次议息会议的加息 / 降息概率）、美联储官网（声明与讲话原文）、OKX 永续（XAU、CL 日线和周线）、CFTC 分类持仓报告（管理基金）。
 """
 import csv, datetime as dt, email.utils, html, io, json, math, os, re, time, urllib.parse, urllib.request, zipfile
+from overview import tally
 
 UA = {"User-Agent": "crypto-indicator-dashboard/1.0", "Accept": "*/*"}   # 缺 Accept 时 FRED 不响应
 CPI_TARGET = 2.0
@@ -324,7 +325,7 @@ def crypto_view(mkt):
     mac, fed, com = mkt.get("macro") or {}, mkt.get("fed") or {}, mkt.get("commodities") or {}
     v = fed.get("view")
     if v and v["n"]:
-        s["fed"], why["fed"] = v["dir"], f"美联储情绪{v['verdict']}（{v['total']:+d}）" + {1: "，利率压力减轻", -1: "，资金成本上升，压制风险资产", 0: ""}[v["dir"]]
+        s["fed"], why["fed"] = v["dir"], f"美联储情绪{v['verdict']}（{tally(v['items'])}）" + {1: "，利率压力减轻", -1: "，资金成本上升，压制风险资产", 0: ""}[v["dir"]]
     x = mac.get("us10y")
     if x and len(x.get("series") or []) > 20:
         bp = round((x["series"][-1] - x["series"][-21]) * 100)

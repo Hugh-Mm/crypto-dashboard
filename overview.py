@@ -7,6 +7,13 @@ import paper
 
 WORD = {1: "偏多", 0: "中性", -1: "偏空"}
 sgn = lambda v: f"+{v}" if v > 0 else f"−{-v}" if v < 0 else "0"
+def tally(items):
+    """多空条数，例如“空 4、多 1”；都没有时写“无信号”。"""
+    b, s = sum(v > 0 for v in items.values() if v is not None), sum(v < 0 for v in items.values() if v is not None)
+    return "、".join(f"{n} {k}" for n, k in (("空", s), ("多", b)) if k) or "无信号"
+
+
+SIDE = lambda v: "多" if v > 0 else "空" if v < 0 else "无"
 dir_of = lambda v, th=3: 1 if v >= th else -1 if v <= -th else 0
 
 
@@ -42,7 +49,7 @@ def boards(d):
         x = {c: v for c, v in x.items() if v and v.get("total") is not None}
         ds = [1 if v["verdict"] == "偏多" else -1 if v["verdict"] == "偏空" else 0 for v in x.values()]
         t = sum(ds)
-        add(k, name, (t > 0) - (t < 0) if x else None, "，".join(f"{c} {v['verdict']} {sgn(v['total'])}" for c, v in x.items()) or "本次没有取到")
+        add(k, name, (t > 0) - (t < 0) if x else None, "，".join(f"{c} {v['verdict']}（{tally(v['items'])}）" for c, v in x.items()) or "本次没有取到")
     w = m.get("hl_whales") or {}
     sh = []
     for k, name in (("allTime", "累计榜"), ("month", "本月榜")):
@@ -58,7 +65,7 @@ def boards(d):
     v, f = m.get("macro_view") or {}, (m.get("fed") or {}).get("view") or {}
     if v.get("n"):
         g = [f"{x['name'].split()[0]}{x['verdict']}" for x in (m.get("commodities") or {}).values() if x]
-        add("market", "市场与宏观", v["dir"], f"合计 {sgn(v['total'])}" + (f"，美联储{f['verdict']}" if f.get("n") else "") + ("，" + "，".join(g) if g else ""))
+        add("market", "市场与宏观", v["dir"], tally(v["items"]) + (f"，美联储{f['verdict']}" if f.get("n") else "") + ("，" + "，".join(g) if g else ""))
     else:
         add("market", "市场与宏观", None, "本次没有取到")
     return out
@@ -96,14 +103,14 @@ def changes(prev, d, now_boards):
         a, b = p["score"]["total"], c["score"]["total"]
         if dir_of(a) != dir_of(b) or abs(a - b) >= 2:
             ia, ib = p["score"]["items"], c["score"]["items"]
-            diff = [f"{names[k]} {sgn(ia[k])} → {sgn(v)}" for k, v in ib.items() if k in ia and ia[k] != v]
-            t = f"：{label[dir_of(a)]} → {label[dir_of(b)]}" if dir_of(a) != dir_of(b) else "：总分变动较大"
-            add("matrix", (b > a) - (b < a), c["sym"] + t, f"总分 {sgn(a)} → {sgn(b)}" + ("（" + "，".join(diff) + "）" if diff else ""))
+            diff = [f"{names[k]} {SIDE(ia[k])} → {SIDE(v)}" for k, v in ib.items() if k in ia and ia[k] != v]
+            t = f"：{label[dir_of(a)]} → {label[dir_of(b)]}" if dir_of(a) != dir_of(b) else "：多空变化较大"
+            add("matrix", (b > a) - (b < a), c["sym"] + t, f"{tally(ia)} → {tally(ib)}" + ("（" + "，".join(diff) + "）" if diff else ""))
         va, vb = (p.get("levels") or {}).get("view"), (c.get("levels") or {}).get("view")
         if vb and vb["items"].get("brk") and (not va or va["items"].get("brk") != vb["items"]["brk"]):
             add("levels", vb["items"]["brk"], c["sym"] + ("突破压力" if vb["items"]["brk"] > 0 else "跌破支撑"), vb["why"]["brk"])
         elif va and vb and va["dir"] != vb["dir"]:
-            add("levels", vb["dir"] - va["dir"], f"{c['sym']} 支撑压力：{va['verdict']} → {vb['verdict']}", f"方向分 {sgn(va['total'])} → {sgn(vb['total'])}")
+            add("levels", vb["dir"] - va["dir"], f"{c['sym']} 支撑压力：{va['verdict']} → {vb['verdict']}", f"{tally(va['items'])} → {tally(vb['items'])}")
     ma, mb = prev["market"], d["market"]
     fa, fb = ((x.get("fed") or {}) for x in (ma, mb))
     va, vb = fa.get("view") or {}, fb.get("view") or {}
@@ -121,9 +128,14 @@ def changes(prev, d, now_boards):
         if not pb:
             continue
         since = (pa or {}).get("updated") or prev["generated_utc"]
-        for l in pb["log"]:
-            if l["t"] > since:
-                add("paper", 0 if l["pnl"] is None else (l["pnl"] > 0) - (l["pnl"] < 0), f"{acct}：{l['sym']} {l['act']}", f"价格 {l['price']:.6g}" + ("" if l["pnl"] is None else f"，盈亏 {'+' if l['pnl'] >= 0 else '−'}${abs(l['pnl']):.2f}"))
+        new = [l for l in pb["log"] if l["t"] > since]
+        for word, di in (("开多", 1), ("开空", -1)):          # 开仓按账户合并成一条，平仓逐笔列
+            x = [l for l in new if l["act"] == word]
+            if x:
+                add("paper", 0, f"{acct}：{word} {len(x)} 笔", "，".join(f"{l['sym']} {l['price']:.5g}" for l in x[::-1]))
+        for l in new:
+            if l["pnl"] is not None:
+                add("paper", (l["pnl"] > 0) - (l["pnl"] < 0), f"{acct}：{l['sym']} {l['act']}", f"价格 {l['price']:.6g}，盈亏 {'+' if l['pnl'] >= 0 else '−'}${abs(l['pnl']):.2f}")
     return out
 
 
@@ -141,11 +153,11 @@ def focus(d):
     t, v = best["score"]["total"], view(best)
     if abs(t) >= 3:
         same = v and v["dir"] == dir_of(t)
-        put(best, dir_of(t), "信号最强", f"总分 {sgn(t)}" + (f"，支撑压力 {sgn(v['total'])}" + ("，方向一致" if same else "，没有同时确认") if v else ""))
+        put(best, dir_of(t), "信号最强", f"矩阵 {tally(best['score']['items'])}" + (f"；支撑压力 {tally(v['items'])}" + ("，方向一致" if same else "，没有同时确认") if v else ""))
     for c in sorted(core, key=lambda c: -abs(c["score"]["total"])):
         v = view(c)
         if v and v["dir"] and v["dir"] == -dir_of(c["score"]["total"]):
-            put(c, 0, "信号打架", f"总分 {sgn(c['score']['total'])}（{WORD[dir_of(c['score']['total'])]}），支撑压力 {sgn(v['total'])}（{v['verdict']}），先等方向明确")
+            put(c, 0, "信号打架", f"矩阵{WORD[dir_of(c['score']['total'])]}（{tally(c['score']['items'])}），支撑压力{v['verdict']}（{tally(v['items'])}），先等方向明确")
             break
     near = []
     for c in core:
@@ -161,7 +173,7 @@ def focus(d):
             break
     for c in sorted(core, key=lambda c: -abs((view(c) or {"total": 0})["total"])):
         if abs(c["score"]["total"]) == 3 and c["sym"] not in held:
-            put(c, dir_of(c["score"]["total"]), "接近开仓", f"总分 {sgn(c['score']['total'])}，再{'加' if c['score']['total'] > 0 else '减'} 1 分到纸上交易开仓门槛" + (f"；支撑压力 {sgn(view(c)['total'])}" if view(c) else ""))
+            put(c, dir_of(c["score"]["total"]), "接近开仓", f"矩阵 {tally(c['score']['items'])}，再差 1 条到矩阵账户开仓门槛" + (f"；支撑压力 {tally(view(c)['items'])}" if view(c) else ""))
     return out
 
 

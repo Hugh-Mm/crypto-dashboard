@@ -198,7 +198,7 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS)
                 why = "分数退出"
         if why:
             net = _reduce(st, p, p["qty"], last[sym], now, why)
-            _log(st, now, sym, why, last[sym], f"总分 {c['total']:+d}" if c else "不再有评分", net)
+            _log(st, now, sym, why, last[sym], f"净分 {c['total']:+d}" if c else "不再有评分", net)
 
     # 3) 新开仓：总分绝对值大的优先，同分按市值排名
     for c in core:
@@ -254,7 +254,7 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS)
             "risk": qty * dist, "realized": 0.0, "fees": fee, "funding": 0.0, "exits": [], "score_in": s, "score": s,
             "last": px, "checked": -(-now // BAR) * BAR, "fund_to": now}
         row["state"], row["opened"] = ("本次开多" if d > 0 else "本次开空"), True
-        _log(st, now, sym, "开多" if d > 0 else "开空", px, f"总分 {s:+d}，止损 {px - d * dist:.6g}")
+        _log(st, now, sym, "开多" if d > 0 else "开空", px, f"净分 {s:+d}，止损 {px - d * dist:.6g}")
 
     eq = equity()
     st["peak"] = max(st["peak"], eq)
