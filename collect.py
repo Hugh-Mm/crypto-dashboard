@@ -15,7 +15,7 @@
 """
 import json, math, os, sys, time, urllib.request, urllib.error, datetime as dt
 from concurrent.futures import ThreadPoolExecutor
-import levels, options_mod, exchanges, whales, merge, paper
+import levels, options_mod, exchanges, whales, merge, paper, macro
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -984,6 +984,7 @@ def main():
     mkt["cftc"] = safe(exchanges.cftc, None, "cftc")
     mkt["cftc"] = safe(lambda: cftc_view(mkt["cftc"], coins, dt.datetime.now(dt.timezone.utc).date()), mkt["cftc"], "cftc view")
     mkt["hl_whales"] = hl_whales
+    safe(lambda: macro.attach(mkt, sys.modules[__name__], STATE), None, "macro")
 
     pstate = os.path.join(STATE, "paper.json")
     pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": c["score"]["total"], "n": c["score"]["n"]} for c in coins]

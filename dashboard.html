@@ -167,6 +167,15 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 .c2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
 .c2 .n{min-width:58px;text-align:right;font-variant-numeric:tabular-nums}
 .c2 .tk i{display:block;height:11px;border-radius:0 3px 3px 0}
+.odds{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center;font-size:13px;margin:6px 0}
+.odds .b{display:flex;gap:2px;height:24px}
+.odds .b i{font-style:normal;font-size:12px;font-weight:600;display:grid;place-items:center;overflow:hidden;white-space:nowrap;border-radius:3px}
+.odds .h{background:var(--dnbg);color:var(--dn)}.odds .k{background:var(--soft);color:var(--mute)}.odds .c{background:var(--upbg);color:var(--up)}
+.nl{margin:6px 0 0;padding:0;list-style:none;font-size:13.5px}
+.nl li{display:grid;grid-template-columns:46px minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.nl a{color:var(--ink)}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:10px;background:var(--soft);color:var(--mute);text-align:center;height:max-content}
+.pill.p{background:var(--upbg);color:var(--up)}.pill.n{background:var(--dnbg);color:var(--dn)}
 @media(max-width:600px){.cf2{gap:8px;font-size:12px}.ct{table-layout:fixed}.ct th,.ct td{white-space:normal;padding:6px 2px;font-size:12px}.ct td b{white-space:nowrap}.ct th:nth-child(1){width:18%}.ct th:nth-child(2){width:20%}.ct th:nth-child(5){width:13%}.ct .lc{font-size:11px;letter-spacing:-.2px}}
 </style>
 </head>
@@ -252,7 +261,15 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   </section>
 
   <section id="v-market" hidden>
-    <div class="mk" id="mkt"></div>
+    <div class="stack">
+      <div class="panel" id="mv"></div>
+      <div class="two">
+        <div class="panel" id="fed"></div>
+        <div class="panel" id="fednews"></div>
+      </div>
+      <div class="dg2" id="cmd" style="gap:16px"></div>
+      <div class="mk" id="mkt"></div>
+    </div>
   </section>
 
   <section id="v-rules" hidden>
@@ -277,7 +294,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
             <li>合约侧合并 OKX、Gate、Hyperliquid（实时）和币安公开数据仓库（晚 1～2 天）：持仓变化只合计实时且两头都有数据的交易所，按币本位计算；资金费率换算为 8 小时后按持仓金额加权；合约 CVD 合计 OKX、Gate、币安；散户多空比各家口径不同，只平均各自的 30 天分位；多空成本区合并 OKX、Gate、币安。</li>
             <li>没有合并的：爆仓（只有 Gate 有完整统计）、大户持仓多空比（各家对大户的定义不同）、合约/现货成交比（只用 OKX，保证口径一致）。</li>
             <li>币安和 Bybit 的实时接口对服务器所在地区屏蔽，所以没有实时数据。</li>
-            <li>Coinbase 溢价为 Coinbase BTC-USD 相对币安 BTC-USDT 的偏离。期权来自 Deribit。机构持仓来自 CFTC。宏观来自美联储 FRED（美元为广义指数，有 1～3 天延迟）。恐惧贪婪指数来自 alternative.me。</li>
+            <li>Coinbase 溢价为 Coinbase BTC-USD 相对币安 BTC-USDT 的偏离。期权来自 Deribit。机构持仓来自 CFTC。宏观来自美联储 FRED（美元为广义指数，有 1～3 天延迟）；声明和讲话来自美联储官网；加息降息概率来自 Kalshi；黄金和原油价格为 OKX 永续合约，和现货、期货会有小幅偏差。恐惧贪婪指数来自 alternative.me。</li>
             <li>背离用简单规则：最近 5 根日线与之前 25 根比较。</li>
             <li>这是数据整理和规则打分，不构成投资建议。</li>
           </ul></div>
@@ -669,15 +686,53 @@ renderWhales();
 
 // ---- 市场与宏观 ----
 {
-  const mac = M.macro || {}, cb = M.coinbase_premium || {}, cards = [];
+  const mac = M.macro || {}, cb = M.coinbase_premium || {}, cards = [], V = M.macro_view, F = M.fed || {}, FR = F.rates, FO = F.odds, FN = F.news, FV = F.view, CM = M.commodities || {};
   const stale = x => x.stale ? '（今天获取失败，沿用上次数据）' : '';
-  cards.push(['Coinbase 溢价', ['BTC', 'ETH'].map(s => cb[s] ? `${s} ${pc(cb[s].premium_pct, 3)}` : `${s} —`).join(' · '), '正值说明美国现货买盘强于离岸市场，持续为负说明美国资金在卖。']);
-  if (fg) cards.push(['恐惧贪婪指数', `${fg.value} · ${fg.label}`, `一周前 ${fg.value_7d_ago}。低于 20 为极度恐慌，往往出现在阶段性低点附近，但不能单独作为买入信号。`]);
-  if (st) cards.push(['稳定币供应', usd(st.total), Object.entries(st.parts).map(([k, v]) => `${k === 'tether' ? 'USDT' : 'USDC'} ${usd(v.now)}，7 天 ${pc(v.chg7d, 2)}，30 天 ${pc(v.chg30d, 2)}`).join('；') + '。持续增长代表场外资金在进场。']);
-  if (mac.usd_broad) cards.push(['美元（广义指数）', f2(mac.usd_broad.value), `5 日 ${pc(mac.usd_broad.chg5, 2)}，20 日 ${pc(mac.usd_broad.chg20, 2)}，截至 ${mac.usd_broad.date}${stale(mac.usd_broad)}。美元走强通常压制加密资产。`]);
-  if (mac.nasdaq) cards.push(['纳斯达克综合指数', mac.nasdaq.value.toLocaleString('en-US', {maximumFractionDigits: 0}), `5 日 ${pc(mac.nasdaq.chg5)}，20 日 ${pc(mac.nasdaq.chg20)}，截至 ${mac.nasdaq.date}${stale(mac.nasdaq)}。`]);
-  if (mac.us10y) cards.push(['美国 10 年期国债', mac.us10y.value.toFixed(2) + '%', `5 日 ${pc(mac.us10y.chg5)}，20 日 ${pc(mac.us10y.chg20)}（收益率的相对变化），截至 ${mac.us10y.date}${stale(mac.us10y)}。`]);
-  $('mkt').innerHTML = cards.map(c => `<div class="panel"><h3>${esc(c[0])}</h3><div class="big">${esc(c[1])}</div><p>${esc(c[2])}</p></div>`).join('');
+  const pill = (v, t) => `<span class="pill ${chipCls(v)}">${t || (v > 0 ? '偏多' : v < 0 ? '偏空' : '中性')}</span>`;
+  const list = (o, names) => `<ul class="why cw">${names.filter(n => o.items[n[0]] !== undefined).map(n => `<li><span class="ck ${chipCls(o.items[n[0]])}">${chipTxt(o.items[n[0]])}</span><b>${n[1]}</b><span>${esc(o.why[n[0]])}</span></li>`).join('')}</ul>`;
+  const VN = [['fed','美联储'],['us10y','10 年国债'],['usd','美元'],['nasdaq','纳斯达克'],['gold','黄金'],['oil','原油'],['stable','稳定币'],['premium','Coinbase'],['fng','恐惧贪婪']];
+  if (V) $('mv').innerHTML = `<div class="ph"><h2>宏观对加密货币的影响</h2><span class="hint">单独判断，不计入 9 项评分</span></div><div class="ovd" style="margin:0 0 8px"><b class="${cls(V.dir)}">${esc(V.verdict)} ${sgn(V.total)}</b><small>${V.n} 项合计，+3 或以上偏多，−3 或以下偏空</small></div>${list(V, VN)}`;
+  else $('mv').innerHTML = '<p>本次没有算出宏观判断。</p>';
+
+  // 美联储
+  if (FR || FO) {
+    const mt = d => { const x = new Date(d.replace(' ', 'T') + ':00Z').getTime() + 8 * 3600000 + 60000; const s = new Date(x).toISOString(); return s.slice(5, 10) + ' ' + s.slice(11, 16); };
+    const seg = (c, v, t) => v >= 0.5 ? `<i class="${c}" style="flex:${v.toFixed(1)} 0 0" title="${t} ${v.toFixed(0)}%">${v >= 14 ? `${t} ${v.toFixed(0)}%` : v >= 7 ? v.toFixed(0) + '%' : ''}</i>` : '';
+    const wa = FO && FO.week_ago;
+    $('fed').innerHTML = `<div class="ph"><h2>美联储情绪</h2><span class="hint">偏鸽利好加密，偏鹰利空加密</span></div>
+      <div class="ovd" style="margin:0 0 8px"><b class="${cls(FV.dir)}">${esc(FV.verdict)} ${sgn(FV.total)}</b><small>${FV.n} 项合计，+2 或以上偏鸽，−2 或以下偏鹰</small></div>
+      ${FR ? `<div class="kv"><div><em>联邦基金利率</em><span>${FR.lower.toFixed(2)}%–${FR.upper.toFixed(2)}%</span></div><div><em>2 年期 / 10 年期国债</em><span>${FR.y2.toFixed(2)}% / ${FR.y10.toFixed(2)}%</span></div></div>${FR.stale ? '<p class="lg">利率数据今天获取失败，沿用上次数据。</p>' : ''}` : '<p class="lg">利率数据没取到。</p>'}
+      <h4>下次会议加息还是降息</h4>
+      ${FO ? `${FO.meetings.map(m => `<div class="odds"><span>${esc(m.date.slice(2))}</span><div class="b">${seg('h', m.hike, '加息')}${seg('k', m.hold, '不变')}${seg('c', m.cut, '降息')}</div></div>`).join('')}
+        <p class="lg">下次决议公布：北京时间 ${mt(FO.meetings[0].utc)}。${wa ? `一周前加息概率 ${wa.hike.toFixed(0)}%，降息 ${wa.cut.toFixed(0)}%。` : '一周变化从下周开始显示。'}概率来自预测市场 Kalshi 的成交报价${FO.stale ? '（今天获取失败，沿用上次数据）' : ''}，越远的会议成交越少。</p>` : '<p class="lg">会议概率没取到。</p>'}
+      <h4>判断依据</h4>${list(FV, [['move','最近动作'],['next','下次会议'],['path','后续路径'],['y2','2 年国债'],['infl','通胀'],['jobs','就业'],['talk','官员措辞']])}`;
+  } else $('fed').innerHTML = '<h2>美联储情绪</h2><p style="margin-top:8px">利率和会议概率都没取到。</p>';
+  const PT = t => /Minutes of the Federal Open Market/.test(t) ? 'FOMC 会议纪要' : /economic projections/.test(t) ? '经济预测（点阵图）' : /discount rate/.test(t) ? '贴现率会议纪要' : /schedule/.test(t) ? '会议日程调整' : t;
+  $('fednews').innerHTML = `<h2>利率消息</h2>
+    ${FR ? `<h4>加息 / 降息记录</h4><ul class="nl" style="margin-top:0">${FR.moves.slice(0, 6).map(m => `<li>${pill(-m.bp, m.bp > 0 ? '加息' : '降息')}<span>${esc(m.date)}：${Math.abs(m.bp)} 个基点，上限到 ${m.upper.toFixed(2)}%</span></li>`).join('')}</ul>` : ''}
+    <h4>声明与官员讲话</h4>
+    ${FN && FN.items.length ? `<ul class="nl" style="margin-top:0">${FN.items.map(i => `<li>${pill(i.dir, i.dir > 0 ? '偏鸽' : i.dir < 0 ? '偏鹰' : '中性')}<span><a href="${esc(i.url)}">${esc(i.who)}：${esc(i.title)}</a><small class="lc">${esc(i.date)} · 偏鹰措辞 ${i.hawk} 处，偏鸽 ${i.dove} 处</small></span></li>`).join('')}</ul><p class="lg" style="margin-top:6px">按原文里的关键短语计数判断，看不出语气和上下文，重要讲话请点开原文。只列谈到通胀和利率的讲话，最近 45 天。</p>` : '<p class="lg">没取到声明和讲话。</p>'}
+    ${FN && FN.press.length ? `<h4>其他公告</h4><ul class="nl" style="margin-top:0">${FN.press.map(p => `<li><span class="lg">${esc(p.date.slice(5))}</span><a href="${esc(p.url)}">${esc(PT(p.title))}</a></li>`).join('')}</ul>` : ''}`;
+
+  // 黄金、原油
+  const CN = [['trend','趋势'],['ma','均线'],['week','周线'],['rsi','RSI'],['fund','基金持仓'],['usd','美元'],['real','实际利率']];
+  $('cmd').innerHTML = [['gold', '黄金'], ['oil', '原油 WTI']].map(([k, nm]) => { const x = CM[k]; if (!x) return `<div class="panel"><h2>${nm}</h2><p style="margin-top:8px">本次没取到价格。</p></div>`;
+    return `<div class="panel"><div class="dh"><h2>${esc(x.name)}</h2><span class="hint">OKX ${k === 'gold' ? 'XAU' : 'CL'} 永续，${esc(x.unit)}</span></div>
+      <div class="dh" style="margin-top:6px"><span class="big">$${x.price.toLocaleString('en-US', {maximumFractionDigits: 2, minimumFractionDigits: 2})}</span><span class="big ${cls(x.dir)}">${esc(x.verdict)} ${sgn(x.total)}</span></div>
+      <div class="chg"><span>24h <b class="${cls(x.chg1)}">${pc(x.chg1)}</b></span><span>7 天 <b class="${cls(x.chg7)}">${pc(x.chg7)}</b></span><span>30 天 <b class="${cls(x.chg30)}">${pc(x.chg30)}</b></span></div>
+      <div class="chart"><div class="ct">近 90 天日线收盘</div><div id="ch-${k}"></div></div>
+      <h4>判断依据</h4>${list(x, CN)}<p class="lg" style="margin-top:8px">${x.n} 项合计，+2 或以上看涨，−2 或以下看跌。</p></div>`; }).join('');
+  ['gold', 'oil'].forEach(k => CM[k] && fixedCharts.push(['ch-' + k, CM[k].series, {title: CM[k].name + '价格', color: 'var(--sky)', h: 130, fmt: v => '$' + v.toLocaleString('en-US', {maximumFractionDigits: v >= 1000 ? 0 : 1})}]));
+
+  // 其他指标：标签为对加密货币的方向
+  const vi = (V || {}).items || {}, add = (k, t, b, p) => cards.push([k, t, b, p]);
+  add('premium', 'Coinbase 溢价', ['BTC', 'ETH'].map(s => cb[s] ? `${s} ${pc(cb[s].premium_pct, 3)}` : `${s} —`).join(' · '), '正值说明美国现货买盘强于离岸市场，持续为负说明美国资金在卖。');
+  if (fg) add('fng', '恐惧贪婪指数', `${fg.value} · ${fg.label}`, `一周前 ${fg.value_7d_ago}。低于 20 为极度恐慌，往往出现在阶段性低点附近，所以反向看偏多，但不能单独作为买入信号。`);
+  if (st) add('stable', '稳定币供应', usd(st.total), Object.entries(st.parts).map(([k, v]) => `${k === 'tether' ? 'USDT' : 'USDC'} ${usd(v.now)}，7 天 ${pc(v.chg7d, 2)}，30 天 ${pc(v.chg30d, 2)}`).join('；') + '。增长代表场外资金在进场，减少代表资金流出。');
+  if (mac.usd_broad) add('usd', '美元（广义指数）', f2(mac.usd_broad.value), `5 日 ${pc(mac.usd_broad.chg5, 2)}，20 日 ${pc(mac.usd_broad.chg20, 2)}，截至 ${mac.usd_broad.date}${stale(mac.usd_broad)}。美元走强通常压制加密资产。`);
+  if (mac.nasdaq) add('nasdaq', '纳斯达克综合指数', mac.nasdaq.value.toLocaleString('en-US', {maximumFractionDigits: 0}), `5 日 ${pc(mac.nasdaq.chg5)}，20 日 ${pc(mac.nasdaq.chg20)}，截至 ${mac.nasdaq.date}${stale(mac.nasdaq)}。上涨说明风险偏好好，通常利好加密资产。`);
+  if (mac.us10y) { const y = mac.us10y.series, bp = n => { const v = Math.round((y[y.length - 1] - y[y.length - 1 - n]) * 100); return (v >= 0 ? '+' : '−') + Math.abs(v) + ' 个基点'; }; add('us10y', '美国 10 年期国债', mac.us10y.value.toFixed(2) + '%', `5 日 ${bp(5)}，20 日 ${bp(20)}，截至 ${mac.us10y.date}${stale(mac.us10y)}。收益率上升会压制风险资产。`); }
+  $('mkt').innerHTML = cards.map(c => `<div class="panel"><div class="dh"><h3>${esc(c[1])}</h3>${vi[c[0]] === undefined ? '' : pill(vi[c[0]])}</div><div class="big">${esc(c[2])}</div><p>${esc(c[3])}</p></div>`).join('');
 }
 
 // ---- 规则与跟踪 ----
@@ -704,7 +759,7 @@ renderWhales();
     (hist.length ? '<p class="lg" style="margin-top:4px">名单变动记录：' + hist.map(x => `${esc(x.date)} ${esc(x.event)}`).join('；') + '</p>' : '');
 }
 
-$('foot').textContent = `生成于 ${D.generated_utc} UTC，采集用时 ${D.elapsed_s} 秒。数据来自 CoinGecko、币安（现货镜像与公开数据仓库）、OKX、Gate、Hyperliquid、Coinbase、Deribit、CFTC、FRED、alternative.me 的公开接口。`;
+$('foot').textContent = `生成于 ${D.generated_utc} UTC，采集用时 ${D.elapsed_s} 秒。数据来自 CoinGecko、币安（现货镜像与公开数据仓库）、OKX、Gate、Hyperliquid、Coinbase、Deribit、CFTC、FRED、美联储官网、Kalshi、alternative.me 的公开接口。`;
 
 // ---- 交互 ----
 const views = ['overview', 'levels', 'options', 'cftc', 'whales', 'paper', 'market', 'rules'];
@@ -727,6 +782,7 @@ const pick = e => {
 const detailRO = new ResizeObserver(() => drawCharts());
 detailRO.observe($('detail'));
 detailRO.observe($('v-paper'));
+detailRO.observe($('v-market'));
 addEventListener('claude:export', e => e.detail.setRows('#matrix', coins.map(c => ({币种: c.sym, 层级: c.tier === 'watch' ? '候补' : '核心', 价格: price(c.price), '24h': pc(c.chg24), '7 天': pc(c.chg7d), '30 天': pc(c.chg30d), 总分: c.score.total, 结论: c.score.verdict, ...Object.fromEntries(KEYS.map(k => [k[1], `${chipTxt(c.score.items[k[0]])} ${c.score.why[k[0]] || ''}`]))}))));
 
 renderDetail();
