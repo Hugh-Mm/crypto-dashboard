@@ -4,10 +4,12 @@
   1) 用 OKX 永续 5 分钟 K 线补查上次检查以来有没有碰到止损 / 止盈，并按实际结算的费率计资金费
   2) 分数退出：空单总分回到 0 或以上、多单回到 0 或以下时平仓
   3) 新开仓：总分 ≤ −4 开空，≥ +4 开多
-三个账户同时跑，只有开仓信号不同，其余规则一样：
+前三个账户只有开仓信号不同，其余规则一样；第四个用和 A 相同的信号，换成大户的打法：
   A 评分矩阵：9 项总分，±4 开仓（state/paper.json）
   B 关键组合：均线 + 持仓量 + 资金费率 + 散户多空比，±2 开仓（state/paper_combo.json）
   C 超级评分：15 条共用标准，±5 开仓（state/paper_super.json）
+  D 鲸鱼策略：信号同 A；目标 3 倍杠杆，BTC、ETH 各占 1/3，先开一半、反弹 1 ATR 补满；不设止损、不提前止盈，
+    只按分数退出，权益不够维持保证金就全部爆仓（state/paper_whale.json，run_whale）
 状态文件里有全部成交记录，页面用的数据由 run() 返回。
 """
 import datetime as dt, json, math, os
@@ -27,7 +29,11 @@ COMBO = ("ma", "oi", "funding", "ls")   # 关键组合：均线定方向，另�
 COMBO_ENTRY, COMBO_MIN = 2, 4
 # (页面数据的键, 状态文件, 名称, 开仓门槛, 至少要有几项数据)
 ACCOUNTS = [("paper", "paper.json", "矩阵账户", ENTRY, MIN_ITEMS), ("paper_combo", "paper_combo.json", "组合账户", COMBO_ENTRY, COMBO_MIN),
-            ("paper_super", "paper_super.json", "超级账户", 5, 12)]
+            ("paper_super", "paper_super.json", "超级账户", 5, 12), ("paper_whale", "paper_whale.json", "鲸鱼策略", ENTRY, MIN_ITEMS)]
+WHALE = "paper_whale"
+W_LEV, W_MAJOR = 3.0, {"BTC": 1 / 3, "ETH": 1 / 3}   # 目标总杠杆；其余核心币平分剩下的 1/3
+W_FIRST, W_ADD_ATR = 0.5, 1.0                         # 先开一半；从开仓后最有利的价格回撤 1 ATR 时补满
+W_MMR = 0.01                                          # 权益低于仓位名义价值的 1% 时爆仓
 BAR = 300_000            # 5 分钟
 COST = FEE + SLIP
 
@@ -103,7 +109,8 @@ def _reduce(st, p, qty, px, t, why):
     st["closed"].append({
         "id": p["id"], "sym": p["sym"], "dir": p["dir"], "opened": p["opened"], "closed": iso(t), "entry": p["entry"],
         "exit": sum(e["price"] * e["qty"] for e in p["exits"]) / sum(e["qty"] for e in p["exits"]),
-        "notional": p["entry"] * p["qty0"], "risk": p["risk"], "pnl": net, "r": net / p["risk"], "fees": p["fees"],
+        "notional": p["entry"] * p["qty0"], "risk": p["risk"], "pnl": net, "r": net / p["risk"] if p["risk"] else None,
+        "pct": net / p["eq0"] * 100 if p.get("eq0") else None, "fees": p["fees"],
         "funding": p["funding"], "tp1": p["tp1_done"], "why": why, "score_in": p["score_in"], "score_out": p.get("score"),
         "days": (t - p["opened_ms"]) / 86_400_000})
     del st["positions"][p["sym"]]
@@ -122,6 +129,10 @@ def replay(st, p, bars, funding):
     """逐根检查已收盘的 5 分钟 K 线。同一根里止损和止盈都碰到时按止损算；开盘已越过止损时按开盘价成交。"""
     d, sym = p["dir"], p["sym"]
     fq = [f for f in funding if f[0] > p["fund_to"]]
+    if p.get("style") == "whale":
+        for b in bars:
+            _whale_bar(st, p, b, fq)
+        return
     for b in bars:
         if not b["done"] or b["t"] < p["checked"]:
             continue
@@ -145,9 +156,43 @@ def replay(st, p, bars, funding):
         _fund(st, p, *f, bars[-1]["c"])
 
 
+def _gross(st):
+    return sum(p["qty"] * p["last"] for p in st["positions"].values())
+
+
+def _equity(st, px=None):
+    """按最新价算权益；px：{币: 价格} 用来代替最新价。"""
+    return st["balance"] + sum(p["dir"] * ((px or {}).get(s, p["last"]) - p["entry"]) * p["qty"] for s, p in st["positions"].items())
+
+
+def _whale_bar(st, p, b, fq):
+    """鲸鱼仓位走一根已收盘的 5 分钟 K 线：结资金费，分数仍支持时从最有利价回撤 1 ATR 补满另一半。"""
+    if not b["done"] or b["t"] < p["checked"]:
+        return
+    while fq and fq[0][0] <= b["t"]:
+        _fund(st, p, *fq.pop(0), b["o"])
+    d, (adv, fav) = p["dir"], ((b["l"], b["h"]) if p["dir"] > 0 else (b["h"], b["l"]))
+    lim = p["best"] - d * W_ADD_ATR * p["atr"]
+    if not p["full"] and d * p["score"] > 0 and d * (adv - lim) <= 0:
+        px = b["o"] if d * (b["o"] - lim) < 0 else lim
+        room = max(0.0, MAX_LEV * _equity(st) - _gross(st)) / (1 + MAX_LEV * COST)
+        q = min(p["qty0"] * (1 - W_FIRST) / W_FIRST, room / px)
+        p["full"] = True
+        if q * px >= 10:
+            fee = q * px * COST
+            st["balance"] -= fee
+            p["fees"] += fee
+            p["entry"] = (p["entry"] * p["qty"] + px * q) / (p["qty"] + q)
+            p["qty"] += q
+            p["qty0"] = p["qty"]
+            _log(st, b["t"], p["sym"], "反弹补满", px, f"均价变为 {p['entry']:.6g}", p["id"])
+    p["best"] = max(p["best"], fav) if d > 0 else min(p["best"], fav)
+    p["last"], p["checked"] = b["c"], b["t"] + BAR
+
+
 def heat(st):
     """已有仓位从开仓价到止损还会亏的金额（保本后为 0）。"""
-    return sum(max(0.0, p["dir"] * (p["entry"] - p["stop"]) * p["qty"]) for p in st["positions"].values())
+    return sum(max(0.0, p["dir"] * (p["entry"] - p["stop"]) * p["qty"]) for p in st["positions"].values() if p.get("stop"))
 
 
 def combo(items):
@@ -265,6 +310,117 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS)
     return st, view(st, eq, [signals[c["sym"]] for c in core], warn, entry, min_items)
 
 
+def run_whale(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS):
+    """鲸鱼策略。参数和返回值同 run()。"""
+    st = st or new_state(now)
+    warn, last, by = [], {}, {c["sym"]: c for c in coins}
+    core = [c for c in coins if c["tier"] != "watch"]
+    others = max(1, sum(c["sym"] not in W_MAJOR for c in core))
+    weight = lambda s: W_MAJOR.get(s, (1 - sum(W_MAJOR.values())) / others)
+
+    def bars_of(sym, since):
+        try:
+            b = get_bars(sym, since)
+            if not b or (since is not None and b[0]["t"] > since):
+                raise ValueError("K 线缺失或不连续")
+            last[sym] = b[-1]["c"]
+            return b
+        except Exception as e:
+            warn.append(f"{sym} 的 OKX K 线没取到（{type(e).__name__}），本次不处理这个币，下次补查")
+
+    # 1) 所有仓位按时间一起走：全仓模式下爆仓看的是整个账户
+    got = {}
+    for sym, p in st["positions"].items():
+        b = bars_of(sym, p["checked"])
+        if b:
+            try:
+                fq = [f for f in get_funding(sym, p["fund_to"]) if f[0] > p["fund_to"]]
+                got[sym] = ({x["t"]: x for x in b if x["done"] and x["t"] >= p["checked"]}, fq, b)
+            except Exception as e:
+                last.pop(sym, None)
+                warn.append(f"{sym} 的资金费率没取到（{type(e).__name__}），本次不处理这个币，下次补查")
+    for t in sorted({t for g in got.values() for t in g[0]}):
+        row = {s: g[0][t] for s, g in got.items() if t in g[0]}
+        worst = {s: b["l"] if st["positions"][s]["dir"] > 0 else b["h"] for s, b in row.items()}   # 按各币同时到最不利价算，偏保守
+        if _equity(st, worst) <= W_MMR * sum(p["qty"] * worst.get(s, p["last"]) for s, p in st["positions"].items()):
+            for s, p in list(st["positions"].items()):
+                px = worst.get(s, p["last"])
+                net = _reduce(st, p, p["qty"], px, t, "爆仓")
+                _log(st, t, s, "爆仓", px, "账户权益不够维持保证金，全部强平", p["id"], net)
+            st["dead"] = iso(t)
+            break
+        for s, b in row.items():
+            _whale_bar(st, st["positions"][s], b, got[s][1])
+    for sym, p in list(st["positions"].items()):
+        if sym not in got:
+            continue
+        for f in got[sym][1]:                    # 刚结算、对应的 K 线还没收盘
+            _fund(st, p, *f, last[sym])
+        p["last"] = last[sym]
+        # 2) 分数退出
+        c, why = by.get(sym), None
+        if c is None:
+            why = "移出 15 币名单"
+        elif c["n"] >= min_items:
+            p["score"] = c["total"]
+            if p["dir"] * c["total"] <= EXIT:
+                why = "分数退出"
+        if why:
+            net = _reduce(st, p, p["qty"], last[sym], now, why)
+            _log(st, now, sym, why, last[sym], f"净分 {c['total']:+d}" if c else "不再有评分", p["id"], net)
+
+    # 3) 新开仓：先开目标仓位的一半
+    for c in core:
+        if c["sym"] not in last and c["sym"] not in st["positions"]:
+            bars_of(c["sym"], None)
+    signals = {}
+    for c in sorted(core, key=lambda c: -abs(c["total"])):
+        sym, s = c["sym"], c["total"]
+        d = 1 if s >= entry else -1 if s <= -entry else 0
+        row = signals[sym] = {"sym": sym, "total": s, "dir": d, "state": "", "opened": False}
+        p = st["positions"].get(sym)
+        if p:
+            row["state"] = f"持有{'多' if p['dir'] > 0 else '空'}单，" + ("已补满" if p["full"] else "等反弹补另一半" if p["dir"] < 0 else "等回落补另一半")
+            continue
+        if st.get("dead"):
+            row["state"] = "账户已爆仓，不再开仓"
+            continue
+        if not d:
+            row["state"] = f"分数未到 ±{entry}"
+            continue
+        if c["n"] < min_items:
+            row["state"] = f"只拿到 {c['n']} 项评分，不开仓"
+            continue
+        if sym not in last or not c["atr"]:
+            row["state"] = "缺少价格或 ATR，不开仓"
+            continue
+        eq, px = _equity(st), last[sym]
+        qty = min(eq * W_LEV * weight(sym) * W_FIRST, max(0.0, MAX_LEV * eq - _gross(st)) / (1 + MAX_LEV * COST)) / px
+        if qty * px < 10:
+            row["state"] = "总杠杆已到 5 倍上限，不开仓"
+            continue
+        fee = qty * px * COST
+        st["balance"] -= fee
+        st["seq"] += 1
+        st["positions"][sym] = {
+            "id": st["seq"], "sym": sym, "style": "whale", "dir": d, "opened": iso(now), "opened_ms": now, "entry": px, "qty0": qty, "qty": qty,
+            "atr": c["atr"], "best": px, "full": False, "eq0": eq, "risk": None, "tp1_done": False, "realized": 0.0, "fees": fee, "funding": 0.0,
+            "exits": [], "score_in": s, "score": s, "last": px, "checked": -(-now // BAR) * BAR, "fund_to": now}
+        row["state"], row["opened"] = ("本次开多" if d > 0 else "本次开空") + "，先开一半", True
+        _log(st, now, sym, "开多" if d > 0 else "开空", px, f"净分 {s:+d}，先开目标仓位的一半", st["seq"])
+
+    eq = _equity(st)
+    st["peak"] = max(st["peak"], eq)
+    st["max_dd"] = max(st["max_dd"], 1 - eq / st["peak"])
+    st["curve"].append({"t": iso(now), "equity": round(eq, 2), "balance": round(st["balance"], 2)})
+    st["updated"] = iso(now)
+    v = view(st, eq, [signals[c["sym"]] for c in core], warn, entry, min_items)
+    g = _gross(st)
+    v.update(heat=None, heat_pct=None, dead=st.get("dead"), liq_move=(eq - W_MMR * g) / g * 100 if g else None)
+    v["rules"].update(style="whale", lev=W_LEV, major=sum(W_MAJOR.values()), first=W_FIRST, add_atr=W_ADD_ATR, mmr=W_MMR)
+    return st, v
+
+
 def compare(states):
     """从最晚开始的那个账户的第一次记录起，比较各账户的收益；states：{键: 状态}。"""
     if len(states) < 2 or not all(s and s["curve"] for s in states.values()):
@@ -291,9 +447,10 @@ def view(st, eq, signals, warn, entry=ENTRY, min_items=MIN_ITEMS):
     for p in sorted(st["positions"].values(), key=lambda p: p["opened_ms"]):
         up = p["dir"] * (p["last"] - p["entry"]) * p["qty"]
         net = p["realized"] + up - p["fees"] - p["funding"]
-        pos.append({**{k: p[k] for k in ("id", "sym", "dir", "opened", "entry", "last", "stop", "stop0", "tp1", "tp1_done", "risk", "fees",
+        pos.append({**{k: p.get(k) for k in ("id", "sym", "dir", "opened", "entry", "last", "stop", "stop0", "tp1", "tp1_done", "risk", "fees",
                                          "funding", "score_in", "score", "atr")},
-                    "notional": p["qty"] * p["last"], "margin": p["qty"] * p["last"] / MAX_LEV, "upnl": up, "net": net, "r": net / p["risk"]})
+                    "notional": p["qty"] * p["last"], "margin": p["qty"] * p["last"] / MAX_LEV, "upnl": up, "net": net, "r": net / p["risk"] if p["risk"] else None,
+                    **({"full": p["full"], "pct": net / p["eq0"] * 100, "add_px": None if p["full"] else p["best"] - p["dir"] * W_ADD_ATR * p["atr"]} if p.get("style") == "whale" else {})})
     cl = st["closed"]
     win, los = [c["pnl"] for c in cl if c["pnl"] > 0], [c["pnl"] for c in cl if c["pnl"] <= 0]
     gross = sum(p["notional"] for p in pos)
@@ -307,7 +464,7 @@ def view(st, eq, signals, warn, entry=ENTRY, min_items=MIN_ITEMS):
         "realized": sum(c["pnl"] for c in cl), "open_net": sum(p["net"] for p in pos),
         "max_dd": st["max_dd"] * 100, "gross": gross, "lev": gross / eq if eq > 0 else None, "margin": gross / MAX_LEV,
         "heat": heat(st), "heat_pct": heat(st) / eq * 100 if eq > 0 else None,
-        "n_closed": len(cl), "wins": len(win), "avg_r": sum(c["r"] for c in cl) / len(cl) if cl else None,
+        "n_closed": len(cl), "wins": len(win), "avg_r": sum(c["r"] for c in cl) / len(cl) if cl and all(c["r"] is not None for c in cl) else None,
         "pf": sum(win) / -sum(los) if los and sum(los) < 0 else None, "side": side,
         "positions": pos, "closed": sorted(cl, key=lambda c: c["closed"])[::-1][:50],
         "log": sorted(st["log"], key=lambda x: x["t"])[::-1][:20], "curve": st["curve"][-730:], "signals": signals, "warn": warn,

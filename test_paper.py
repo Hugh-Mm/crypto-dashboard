@@ -151,6 +151,56 @@ class T(unittest.TestCase):
         self.assertEqual([(x["name"], round(x["ret"], 6), x["n"]) for x in r["rows"]], [("矩阵账户", 5.0, 1), ("超级账户", 1.0, 0)])
         self.assertIsNone(P.compare({"paper": a}))
 
+    # ---------- 鲸鱼策略 ----------
+    def whale(self, st, coins, now, rows=(), last=100.0, funding=()):
+        st = copy.deepcopy(st)
+        gb = lambda s, since: bars(since if since is not None else now // P.BAR * P.BAR, rows, last)
+        st, v = P.run_whale(st, coins, now, gb, lambda s, since: [f for f in funding if f[0] > since])
+        self.assertAlmostEqual(v["equity"], 20000 + v["realized"] + v["open_net"], 6)
+        return st, v
+
+    CORE = [("BTC", -4), ("ETH", -5), ("SOL", 4), ("XRP", 0)]
+
+    def test_whale_sizes(self):
+        st, v = self.whale(None, [coin(s, t) for s, t in self.CORE] + [coin("LTC", -9, tier="watch")], T0)
+        n = {p["sym"]: (p["dir"], round(p["notional"], -1)) for p in v["positions"]}
+        self.assertEqual(n, {"ETH": (-1, 10000), "BTC": (-1, 10000), "SOL": (1, 5000)})   # 目标 3 倍的一半；SOL、XRP 平分 1/3
+        self.assertIsNone(v["heat"])
+        self.assertAlmostEqual(v["positions"][0]["add_px"], 105)
+
+    def test_whale_adds_on_bounce(self):
+        st, _ = self.whale(None, [coin()], T0)
+        q = st["positions"]["BTC"]["qty"]
+        rows = [(100, 101, 90, 91), (91, 94, 90, 93), (93, 96, 92, 95)]          # 最低 90，反弹到 95 补满
+        st, v = self.whale(st, [coin()], T0 + 8 * H, rows, 95)
+        p = st["positions"]["BTC"]
+        self.assertEqual((p["full"], round(p["qty"] / q, 9), round(p["entry"], 6)), (True, 2, 97.5))
+        self.assertEqual([l["act"] for l in st["log"]], ["开空", "反弹补满"])
+        st, _ = self.whale(st, [coin()], T0 + 16 * H, [(95, 99, 80, 98)], 98)     # 只补一次，也没有止损
+        self.assertAlmostEqual(st["positions"]["BTC"]["qty"], 2 * q)
+        st, v = self.whale(st, [coin(total=0)], T0 + 24 * H, [(98, 98, 98, 98)], 98)
+        self.assertEqual((v["closed"][0]["why"], v["closed"][0]["r"], v["avg_r"]), ("分数退出", None, None))
+
+    def test_whale_no_add_when_signal_gone(self):
+        st, _ = self.whale(None, [coin()], T0)
+        st["positions"]["BTC"]["score"] = 0
+        st, _ = self.whale(st, [coin(total=-1)], T0 + 8 * H, [(100, 106, 99, 105)], 105)
+        self.assertFalse(st["positions"]["BTC"]["full"])
+
+    def test_whale_liquidation(self):
+        cs = [coin("BTC", -4), coin("ETH", -4)]
+        st, _ = self.whale(None, cs, T0)
+        st, v = self.whale(st, cs, T0 + 8 * H, [(100, 106, 100, 105), (105, 160, 105, 150)], 100)
+        self.assertEqual([c["why"] for c in v["closed"]], ["爆仓", "爆仓"])
+        self.assertTrue(v["dead"])
+        st, v = self.whale(st, cs, T0 + 16 * H, [(100, 100, 100, 100)], 100)
+        self.assertEqual((v["positions"], v["signals"][0]["state"]), ([], "账户已爆仓，不再开仓"))
+
+    def test_whale_replay_for_alerts(self):
+        st, _ = self.whale(None, [coin()], T0)
+        P.replay(st, st["positions"]["BTC"], bars(T0, [(100, 106, 99, 105)]), [])
+        self.assertEqual(st["log"][-1]["act"], "反弹补满")
+
     def test_atr_ignores_today(self):
         d = 86_400_000
         k = [{"t": i * d, "h": 102, "l": 98, "c": 100} for i in range(20)] + [{"t": 20 * d, "h": 100, "l": 100, "c": 100}]

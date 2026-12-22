@@ -129,7 +129,7 @@ def changes(prev, d, now_boards):
             continue
         since = (pa or {}).get("updated") or prev["generated_utc"]
         new = [l for l in pb["log"] if l["t"] > since]
-        for word, di in (("开多", 1), ("开空", -1)):          # 开仓按账户合并成一条，平仓逐笔列
+        for word in ("开多", "开空", "反弹补满"):          # 开仓、补仓按账户合并成一条，平仓逐笔列
             x = [l for l in new if l["act"] == word]
             if x:
                 add("paper", 0, f"{acct}：{word} {len(x)} 笔", "，".join(f"{l['sym']} {l['price']:.5g}" for l in x[::-1]))

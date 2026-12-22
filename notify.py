@@ -167,7 +167,7 @@ def main():
     syncs = [i for i in get(f"{api}/issues?state=all&creator={owner}&per_page=50", h) if i["title"] == SYNC and i["user"]["login"] == owner]
     mine = parse_mine(syncs[0]["body"]) if syncs else []
     if not issue:
-        issue = get(f"{api}/issues", h, {"title": TITLE, "body": "三个纸上账户的开仓、平仓提醒会发在这里。关掉提醒：在本页取消订阅，或停用 Actions 里的“纸上交易提醒”。内容是模拟盘，不构成投资建议。"}, "POST")
+        issue = get(f"{api}/issues", h, {"title": TITLE, "body": "纸上账户的开仓、平仓提醒会发在这里。关掉提醒：在本页取消订阅，或停用 Actions 里的“纸上交易提醒”。内容是模拟盘，不构成投资建议。"}, "POST")
     num, comments, page = issue["number"], [], 1
     since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=60 if mine else 3)   # 持仓可能拿很久，要记得以前发过什么
     while True:

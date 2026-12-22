@@ -1012,7 +1012,7 @@ def main():
     mkt["hl_whales"] = hl_whales
     safe(lambda: macro.attach(mkt, sys.modules[__name__], STATE), None, "macro")
 
-    # 三个纸上账户：只有开仓分数不同，行情只取一次
+    # 纸上账户：前三个只有开仓分数不同，鲸鱼策略用矩阵分数、换打法；行情只取一次
     memo = {}
     def once(kind, fn):
         def f(s, t):
@@ -1031,7 +1031,7 @@ def main():
     for key, fname, name, entry, least in paper.ACCOUNTS:
         def go():
             pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": t, "n": n} for c in coins for t, n in [signal(key, c)]]
-            return paper.run(paper.load(os.path.join(STATE, fname)), pin, int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), entry, least)
+            return (paper.run_whale if key == paper.WHALE else paper.run)(paper.load(os.path.join(STATE, fname)), pin, int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), entry, least)
         pstates[key], pviews[key] = safe(go, (None, None), name)
         for w in (pviews[key] or {}).get("warn", []):
             log(f"  [paper] {name}：{w}")
