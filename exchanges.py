@@ -1,5 +1,6 @@
 """更多交易所与机构数据：Gate（实时）、币安公开数据仓库（约晚 1 天）、CFTC 持仓报告（每周）。"""
-import csv, io, json, os, time, zipfile, datetime as dt, urllib.request, urllib.error
+import csv, io, json, os, threading, time, zipfile, datetime as dt, urllib.request, urllib.error
+from concurrent.futures import ThreadPoolExecutor
 
 UA = {"User-Agent": "crypto-indicator-dashboard/1.0"}
 
@@ -88,6 +89,8 @@ def gate(sym, contracts):
         "funding_8h": float(c.get("funding_rate") or 0) * 8 / interval_h,
         "liq_hourly": [[r["time"], round(r.get("long_liq_usd") or 0), round(r.get("short_liq_usd") or 0)] for r in d24],
     }
+    out["_oi"] = (oi_coin(last), oi_coin(rows[-25]) if len(rows) >= 25 else None, oi_coin(rows[0]) if len(rows) >= 160 else None)
+    out["_tk24"] = [sum(r.get(k) or 0 for r in d24) * mult * (last.get("mark_price") or 0) for k in ("long_taker_size", "short_taker_size")]
     g = lambda r, k: r.get(k) if r else None
     ago24 = rows[-25] if len(rows) >= 25 else None
     ago7 = rows[0] if len(rows) >= 160 else None
@@ -122,41 +125,55 @@ def _zip_csv(url):
     return hdr, rows
 
 
+def _bn_metrics(sym, d):
+    got = _zip_csv(f"{BV}/metrics/{sym}USDT/{sym}USDT-metrics-{d}.zip")
+    if not got:
+        return None
+    hdr, rows = got
+    ix = {k: i for i, k in enumerate(hdr or [])}
+    rows.sort(key=lambda r: r[ix["create_time"]])  # 官方文件不保证按时间排序，必须先排
+    f = lambda r, k: float(r[ix[k]]) if r[ix[k]] not in ("", None) else None
+    last = rows[-1]
+    tk = [f(r, "sum_taker_long_short_vol_ratio") for r in rows if r[ix["sum_taker_long_short_vol_ratio"]]]
+    oi4 = [None] * 6  # 每根 4H K 线结束时的持仓（币）
+    for r in rows:
+        oi4[int(r[ix["create_time"]][11:13]) // 4] = f(r, "sum_open_interest")
+    return {"oi_coin": f(last, "sum_open_interest"), "oi_usd": f(last, "sum_open_interest_value"),
+            "ls_acct": f(last, "count_long_short_ratio"), "top_acct": f(last, "count_toptrader_long_short_ratio"),
+            "top_pos": f(last, "sum_toptrader_long_short_ratio"), "taker": sum(tk) / len(tk) if tk else None, "oi4": oi4}
+
+
+def _bn_kline(sym, d):
+    got = _zip_csv(f"{BV}/klines/{sym}USDT/4h/{sym}USDT-4h-{d}.zip")
+    if not got:
+        return None
+    rows = sorted(got[1], key=lambda r: int(r[0]))
+    dl = [round(2 * float(r[10]) - float(r[7])) for r in rows]
+    return {"close": float(rows[-1][4]), "qv": sum(float(r[7]) for r in rows), "delta": sum(dl),
+            "d4": {str(int(r[0])): x for r, x in zip(rows, dl)}}
+
+
 def binance(sym, state_dir, days=31):
-    """按天缓存汇总值：metrics（持仓、多空比、主动买卖比）和 1d 合约 K 线（合约 CVD）。"""
+    """按天缓存汇总值：metrics（持仓、多空比、主动买卖比）和 4H 合约 K 线（合约 CVD）。只下载缺少的日期。"""
     path = os.path.join(state_dir, "binance", f"{sym}.json")
-    st = _load(path, {"metrics": {}, "kl": {}, "missing": {}})
+    st = _load(path, {})
+    if st.get("v") != 2:  # v1 没有给原始行排序，数值不可靠，整体重新下载
+        st = {"v": 2, "metrics": {}, "kl": {}, "missing": {}}
     today = dt.datetime.now(dt.timezone.utc).date()
     want = [str(today - dt.timedelta(days=i)) for i in range(1, days + 1)]
-    for d in want:
-        if d not in st["metrics"] and st["missing"].get("m" + d) != str(today):
-            got = _zip_csv(f"{BV}/metrics/{sym}USDT/{sym}USDT-metrics-{d}.zip")
+    hour = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H")
+    jobs = [(k, fn, d) for k, fn in (("metrics", _bn_metrics), ("kl", _bn_kline)) for d in want
+            if d not in st[k] and st["missing"].get(k + d) != hour]
+    with ThreadPoolExecutor(6) as ex:
+        for (k, _, d), got in zip(jobs, ex.map(lambda j: j[1](sym, j[2]), jobs)):
             if got:
-                hdr, rows = got
-                ix = {k: i for i, k in enumerate(hdr or [])}
-                f = lambda r, k: float(r[ix[k]]) if r[ix[k]] not in ("", None) else None
-                last = rows[-1]
-                tk = [f(r, "sum_taker_long_short_vol_ratio") for r in rows if r[ix["sum_taker_long_short_vol_ratio"]]]
-                st["metrics"][d] = {"oi_coin": f(last, "sum_open_interest"), "oi_usd": f(last, "sum_open_interest_value"),
-                                    "ls_acct": f(last, "count_long_short_ratio"), "top_acct": f(last, "count_toptrader_long_short_ratio"),
-                                    "top_pos": f(last, "sum_toptrader_long_short_ratio"), "taker": sum(tk) / len(tk) if tk else None}
+                st[k][d] = got
             else:
-                st["missing"]["m" + d] = str(today)
-            time.sleep(0.05)
-        if d not in st["kl"] and st["missing"].get("k" + d) != str(today):
-            got = _zip_csv(f"{BV}/klines/{sym}USDT/1d/{sym}USDT-1d-{d}.zip")
-            if got:
-                _, rows = got
-                r = rows[0]
-                qv, tbq = float(r[7]), float(r[10])
-                st["kl"][d] = {"close": float(r[4]), "qv": qv, "delta": 2 * tbq - qv}
-            else:
-                st["missing"]["k" + d] = str(today)
-            time.sleep(0.05)
+                st["missing"][k + d] = hour
     keep = set(want)
-    st["metrics"] = {d: v for d, v in st["metrics"].items() if d in keep}
-    st["kl"] = {d: v for d, v in st["kl"].items() if d in keep}
-    st["missing"] = {k: v for k, v in st["missing"].items() if v == str(today)}
+    for k in ("metrics", "kl"):
+        st[k] = {d: v for d, v in st[k].items() if d in keep}
+    st["missing"] = {k: v for k, v in st["missing"].items() if v == hour}
     _save(path, st)
 
     md = sorted(st["metrics"])
@@ -186,6 +203,10 @@ def binance(sym, state_dir, days=31):
             acc += st["kl"][d]["delta"]
             s.append(round(acc))
         out["fut_cvd_series"] = s
+    base = lambda d: int(dt.datetime.fromisoformat(d + "T00:00:00+00:00").timestamp() * 1000)
+    out["_raw"] = {"delta_d": {d: st["kl"][d]["delta"] for d in kd}, "gross_d": {d: st["kl"][d]["qv"] for d in kd},
+                   "oi4h": [(base(d) + i * 14400000, v) for d in md for i, v in enumerate(m[d]["oi4"]) if v],
+                   "side4h": {int(t): x for d in kd for t, x in st["kl"][d]["d4"].items()}}
     return out
 
 
@@ -243,18 +264,19 @@ def cftc(weeks=52):
 
 # ---------------- Hyperliquid ----------------
 HL = "https://api.hyperliquid.xyz/info"
+HL_LOCK = threading.Lock()
 
 
 def _hl(body):
     req = urllib.request.Request(HL, data=json.dumps(body).encode(), headers=dict(UA, **{"Content-Type": "application/json"}))
-    for i in range(3):
+    for i in range(5):
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
                 return json.loads(r.read().decode())
-        except Exception:
-            if i == 2:
+        except Exception as e:
+            if i == 4:
                 raise
-            time.sleep(2 * (i + 1))
+            time.sleep((8 if getattr(e, "code", 0) == 429 else 2) * (i + 1))
 
 
 def hl_contexts():
@@ -285,18 +307,24 @@ def hyperliquid(sym, ctxs, state_dir):
     if rates:
         out["funding_pctile"] = _pctile(rates, f1h * 8)
         out["funding_30d_avg"] = sum(rates) / len(rates)
-    # 持仓量快照：每个 UTC 日保留最后一次
+    out["_f8h"] = sum(rates[-7:] + [f1h * 8]) / (len(rates[-7:]) + 1)  # 最近 8 小时平均，和其他交易所的 8 小时费率可比
+    out["_funding"] = [(int(r["time"]) // 1000, float(r["fundingRate"])) for r in hist]
+    # 持仓量快照：接口不给历史，每次运行带时间戳记一条，变化只和真正隔了 24 小时 / 7 天的快照比
     path = os.path.join(state_dir, "hyperliquid_oi.json")
-    st = _load(path, {})
-    today = dt.datetime.now(dt.timezone.utc).date()
-    st.setdefault(str(today), {})[sym] = oi_coin
-    for d in sorted(st)[:-40]:
-        del st[d]
-    _save(path, st)
-    def ago(n):
-        d = str(today - dt.timedelta(days=n))
-        return (st.get(d) or {}).get(sym)
-    out["oi_chg24_coin"] = _pct(oi_coin, ago(1))
-    out["oi_chg7d_coin"] = _pct(oi_coin, ago(7))
-    out["oi_history_days"] = sum(1 for d in st if sym in st[d])
+    now = int(time.time())
+    with HL_LOCK:
+        st = _load(path, {})
+        if st.get("v") != 2:
+            st = {"v": 2, "snaps": {}}
+        sn = st["snaps"].setdefault(sym, [])
+        sn.append([now, oi_coin])
+        st["snaps"][sym] = sn = sorted(x for x in sn if x[0] > now - 40 * 86400)
+        _save(path, st)
+    def ago(sec, tol):
+        c = [x for x in sn if abs(now - sec - x[0]) <= tol]
+        return min(c, key=lambda x: abs(now - sec - x[0]))[1] if c else None
+    out["_oi_24h"], out["_oi_7d"] = ago(86400, 3 * 3600), ago(7 * 86400, 12 * 3600)
+    out["oi_chg24_coin"] = _pct(oi_coin, out["_oi_24h"])
+    out["oi_chg7d_coin"] = _pct(oi_coin, out["_oi_7d"])
+    out["oi_history_days"] = round((now - sn[0][0]) / 86400, 1)
     return out

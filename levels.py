@@ -200,31 +200,45 @@ def delta_nodes(k, bins=60):
             "sell": [{"lo": zone(j)[0], "hi": zone(j)[1], "usd": dlt[j]} for j in sell if dlt[j] < 0]}
 
 
-def oi_buildup(h4, oi4h, tk4h, bins=40):
-    """持仓增加时按当根 K 线的主动买卖方向判断是多单还是空单在建仓，按价位累计名义金额。"""
+def oi_buildup(h4, venues, bins=40):
+    """持仓增加时按当根 K 线的主动买卖方向判断是多单还是空单在建仓，按价位累计名义金额。
+    venues：{交易所: {"oi4h": [(毫秒, K 线结束时的持仓币数)], "side4h": {毫秒: 净主动买入}}}。
+    每家先各自判断方向，再把金额加到同一组价位上。"""
     bars = {b["t"]: b for b in h4}
-    pts = []
-    for i in range(1, len(oi4h)):
-        t, prev = oi4h[i], oi4h[i - 1]
-        d = t[1] - prev[1]
-        b, tk = bars.get(t[0]), tk4h.get(t[0])
-        if d <= 0 or not b or not tk:
-            continue
-        px = (b["h"] + b["l"] + b["c"]) / 3
-        pts.append((px, d * px, "long" if tk[1] > tk[0] else "short"))
+    pts, used, t0, t1 = [], {}, None, None
+    # 各家历史长度不同，只用所有交易所都有数据的时间段，避免较早的部分只有一家说话
+    starts = [max(min(t for t, _ in v["oi4h"]), min(v["side4h"])) for v in (venues or {}).values() if v.get("oi4h") and v.get("side4h")]
+    since = max(starts) if starts else 0
+    for name, v in (venues or {}).items():
+        oi, side, n = sorted(v.get("oi4h") or []), v.get("side4h") or {}, 0
+        for (tp, op), (t, o) in zip(oi, oi[1:]):
+            b, sd = bars.get(t), side.get(t)
+            if t < since or t - tp != 14400000 or not b or sd is None:  # 只用相邻两根，跳过缺口
+                continue
+            n += 1
+            t0, t1 = min(t0 or t, t), max(t1 or t, t)
+            if o > op and sd:
+                px = (b["h"] + b["l"] + b["c"]) / 3
+                pts.append((px, (o - op) * px, "long" if sd > 0 else "short", name))
+        if n:
+            used[name] = n
     if len(pts) < 5:
         return None
     lo, hi = min(p[0] for p in pts), max(p[0] for p in pts)
     w = (hi - lo) / bins or 1e-12
     acc = {"long": [0.0] * bins, "short": [0.0] * bins}
-    for px, usd, side in pts:
-        acc[side][min(int((px - lo) / w), bins - 1)] += usd
+    for px, usd, sd, _ in pts:
+        acc[sd][min(int((px - lo) / w), bins - 1)] += usd
     out = {}
-    for side in ("long", "short"):
-        j = max(range(bins), key=lambda j: acc[side][j])
-        if acc[side][j] > 0:
-            out[side] = {"lo": lo + j * w, "hi": lo + (j + 1) * w, "usd": acc[side][j], "total": sum(acc[side])}
-    out["days"] = round((oi4h[-1][0] - oi4h[0][0]) / DAY, 1)
+    for sd in ("long", "short"):
+        j = max(range(bins), key=lambda j: acc[sd][j])
+        if acc[sd][j] > 0:
+            by = {}
+            for px, usd, s2, name in pts:
+                if s2 == sd and min(int((px - lo) / w), bins - 1) == j:
+                    by[name] = by.get(name, 0) + usd
+            out[sd] = {"lo": lo + j * w, "hi": lo + (j + 1) * w, "usd": acc[sd][j], "total": sum(acc[sd]), "by": by}
+    out["days"], out["src"] = round((t1 - t0) / DAY + 1 / 6, 1), list(used)
     return out
 
 
@@ -295,7 +309,7 @@ def expected_range(d1, price, dvol=None, days=7):
     return out
 
 
-def build(d1, h4, h1=None, oi4h=None, tk4h=None, ma=None, walls=None, dvol=None):
+def build(d1, h4, h1=None, venues=None, ma=None, walls=None, dvol=None, vol_d1=None, cvd_h4=None):
     """返回一个币的全部支撑压力分析结果。"""
     if not d1 or len(d1) < 60:
         return None
@@ -309,23 +323,24 @@ def build(d1, h4, h1=None, oi4h=None, tk4h=None, ma=None, walls=None, dvol=None)
     if h4:
         for kind, px, _ in swings(h4, 4, 4, 300):
             add("4H 高点" if kind == "high" else "4H 低点", px)
-    poc, peaks = hvns(d1[-180:])
+    vol_d1, cvd_h4 = vol_d1 or d1, cvd_h4 or h4  # 合并多家成交量；价格结构仍用 d1/h4
+    poc, peaks = hvns(vol_d1[-180:])
     add("成交最密集价(POC)", *poc)
     for z in peaks:
         add("筹码峰", *z)
-    dn = delta_nodes(h4[-180:]) if h4 else None
+    dn = delta_nodes(cvd_h4[-180:]) if cvd_h4 else None
     if dn:
         for z in dn["buy"]:
             add("主动买入集中", z["lo"], z["hi"])
         for z in dn["sell"]:
             add("主动卖出集中", z["lo"], z["hi"])
-    ob = oi_buildup(h4, oi4h, tk4h) if h4 and oi4h and tk4h else None
+    ob = oi_buildup(h4, venues) if h4 and venues else None
     if ob:
         if "long" in ob:
             add("多单成本区", ob["long"]["lo"], ob["long"]["hi"])
         if "short" in ob:
             add("空单成本区", ob["short"]["lo"], ob["short"]["hi"])
-    av = anchored_vwap(d1)
+    av = anchored_vwap(vol_d1)
     if av.get("from_high"):
         add("高点锚定均价", av["from_high"])
     if av.get("from_low"):

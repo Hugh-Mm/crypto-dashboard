@@ -14,7 +14,8 @@
 用法：python3 collect.py        -> 生成 data/latest.json，并更新 state/universe.json
 """
 import json, math, os, sys, time, urllib.request, urllib.error, datetime as dt
-import levels, options_mod, exchanges, whales
+from concurrent.futures import ThreadPoolExecutor
+import levels, options_mod, exchanges, whales, merge
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -363,6 +364,13 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
         w1 = safe(lambda: okx_spot_candles(sym, "1Wutc", 6), [], f"{sym} okx 1W")
         m["src"]["spot"] = "OKX 现货（无现货 CVD）"
     m["weekly"] = weekly_breakout(w1)
+    dd = d1
+    if d1:
+        errs = []
+        m["_vol_d1"], dd, m["_cvd_h4"], vsrc, csrc = merge.spot(sym, d1, h4, errs)
+        m["src"].update({"vol": vsrc, "cvd": csrc})
+        for e in errs:
+            log(f"  [skip] {sym} {e}")
     if d1:
         closes = [k["c"] for k in d1]
         m["ema50"], m["ema200"] = ema(closes, 50), ema(closes, 200)
@@ -383,11 +391,11 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
         m["rsi1d_3ago"] = r1[-4] if len(r1) > 4 else None
         m["rsi_div"] = divergence([k["l"] for k in d1], [k["h"] for k in d1], r1)
         m["close"] = closes[-1]
-        if d1[-1]["tbq"] is not None:
-            deltas = [2 * k["tbq"] - k["qv"] for k in d1]
+        if dd[-1]["tbq"] is not None:  # 币安 + OKX 现货主动买卖
+            deltas = [2 * k["tbq"] - k["qv"] for k in dd]
             m["spot_cvd_7d"] = sum(deltas[-7:])
             m["spot_cvd_30d"] = sum(deltas[-30:])
-            m["spot_qv_7d"] = sum(k["qv"] for k in d1[-7:])
+            m["spot_qv_7d"] = sum(k["qv"] for k in dd[-7:])
             cvd = []
             acc = 0
             for x in deltas:
@@ -400,7 +408,7 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
         r4 = rsi_series([k["c"] for k in h4])
         m["rsi4h"] = r4[-1] if r4 else None
         if h4[-1]["tbq"] is not None:
-            m["spot_cvd_24h"] = sum(2 * k["tbq"] - k["qv"] for k in h4[-6:])
+            m["spot_cvd_24h"] = sum(2 * k["tbq"] - k["qv"] for k in (m.get("_cvd_h4") or h4)[-6:])
 
     m["_d1"], m["_h4"] = d1, h4
     if sym == "BTC":
@@ -410,8 +418,8 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
         return m
     oi4 = safe(lambda: okx(f"/api/v5/rubik/stat/contracts/open-interest-history?instId={swap}&period=4H&limit=100"), [], f"{sym} oi 4H")
     tk4 = safe(lambda: okx(f"/api/v5/rubik/stat/taker-volume-contract?instId={swap}&period=4H&unit=2&limit=100"), [], f"{sym} taker 4H100")
-    m["_oi4h"] = [(int(r[0]), float(r[2])) for r in reversed(oi4)]
-    m["_tk4h"] = {int(r[0]): (float(r[1]), float(r[2])) for r in tk4}
+    ox = m["_okx"] = {"oi4h": [(int(r[0]), float(r[2])) for r in oi4],
+                      "side4h": {int(r[0]): float(r[2]) - float(r[1]) for r in tk4}}
     m["src"]["futures"] = "OKX USDT 永续"
     ct_val = float(inst[swap].get("ctVal") or 0)
 
@@ -419,6 +427,8 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
     tv = safe(lambda: okx(f"/api/v5/rubik/stat/taker-volume-contract?instId={swap}&period=1Dutc&unit=2&limit=30"), [], f"{sym} taker 1D")
     if tv:
         tv = list(reversed(tv))  # 旧 -> 新
+        ox["delta_d"] = {merge._day(int(r[0]) / 1000): float(r[2]) - float(r[1]) for r in tv}
+        ox["gross_d"] = {merge._day(int(r[0]) / 1000): float(r[2]) + float(r[1]) for r in tv}
         deltas = [float(r[2]) - float(r[1]) for r in tv]
         m["fut_cvd_7d"] = sum(deltas[-7:])
         m["fut_cvd_30d"] = sum(deltas)
@@ -434,12 +444,14 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
         b = sum(float(r[2]) for r in tv4)
         sv = sum(float(r[1]) for r in tv4)
         m["taker_buy_ratio_24h"] = b / (b + sv) if b + sv else None
+        ox["tk24"] = [b, sv]
 
     # --- OI：OKX 持仓历史（币本位变化 + 美元值） ---
     oih = safe(lambda: okx(f"/api/v5/rubik/stat/contracts/open-interest-history?instId={swap}&period=1H&limit=25"), [], f"{sym} oi 1H")
     if oih:
         m["oi_okx_usd"] = float(oih[0][3])
         m["oi_okx_coin"] = float(oih[0][2])
+        ox["oi24"] = (float(oih[0][2]), float(oih[24][2])) if len(oih) >= 25 else None
         if len(oih) >= 25:
             m["oi_chg24_coin"] = pct(float(oih[0][2]), float(oih[24][2]))
             m["oi_chg24_usd"] = pct(float(oih[0][3]), float(oih[24][3]))
@@ -449,17 +461,16 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
         m["oi_series_coin"] = [round(float(r[2]), 2) for r in oid]
         if len(oid) >= 8:
             m["oi_chg7d_coin"] = pct(float(oid[-1][2]), float(oid[-8][2]))
+            ox["oi7"] = (float(oid[-1][2]), float(oid[-8][2]))
     hl = hlmap.get(sym)
     if hl:
         m["oi_hl_usd"] = hl["oi_usd"]
         m["funding_hl_8h"] = hl["funding_1h"] * 8
-    tot_oi = (m.get("oi_okx_usd") or 0) + (m.get("oi_hl_usd") or 0)
-    m["oi_two_venue_usd"] = tot_oi
-    m["oi_mcap_pct"] = tot_oi / m["mcap"] * 100 if m.get("mcap") else None
 
     # --- 资金费率：统一换算成 8 小时费率，并算 30 天分位数 ---
     fr = safe(lambda: okx(f"/api/v5/public/funding-rate?instId={swap}"), [], f"{sym} funding")
     frh = safe(lambda: okx(f"/api/v5/public/funding-rate-history?instId={swap}&limit=400"), [], f"{sym} funding hist")
+    ox["funding"] = [(int(r["fundingTime"]) // 1000, float(r["realizedRate"] or r["fundingRate"])) for r in frh or []]
     if frh:
         times = [int(r["fundingTime"]) for r in frh]
         gaps = sorted(times[i] - times[i + 1] for i in range(len(times) - 1)) or [8 * 3600e3]
@@ -528,6 +539,51 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
     return m
 
 
+# ---------------- 多交易所合并 ----------------
+def combine(m, gs):
+    """把 OKX、Gate、币安（晚 1～2 天）、Hyperliquid 合并成 m["agg"]，打分和支撑压力都用它。"""
+    ox, g, b, h = m.get("_okx") or {}, m.get("gate") or {}, m.get("binance") or {}, m.get("hyperliquid") or {}
+    gs, br, a = gs or {}, b.get("_raw") or {}, {}
+    # 持仓：总量含币安（截至最近一份文件）；变化只比较实时且两头都有数据的交易所
+    oi = {"OKX": m.get("oi_okx_usd"), "Gate": g.get("oi_usd"), "币安": b.get("oi_usd"), "Hyperliquid": h.get("oi_usd")}
+    oi = {k: v for k, v in oi.items() if v}
+    a["oi_usd"], a["oi_src"], a["oi_by"] = sum(oi.values()) or None, list(oi), oi
+    a["oi_mcap_pct"] = a["oi_usd"] / m["mcap"] * 100 if a["oi_usd"] and m.get("mcap") else None
+    go = g.get("_oi") or (None, None, None)
+    a["oi_chg24"], a["oi_chg24_src"] = merge.oi_change({"OKX": ox.get("oi24"), "Gate": (go[0], go[1]), "Hyperliquid": (h.get("oi_coin"), h.get("_oi_24h"))})
+    a["oi_chg7d"], a["oi_chg7d_src"] = merge.oi_change({"OKX": ox.get("oi7"), "Gate": (go[0], go[2]), "Hyperliquid": (h.get("oi_coin"), h.get("_oi_7d"))})
+    # 资金费率：按持仓金额加权
+    f = merge.funding({"OKX": m.get("funding_8h"), "Gate": g.get("funding_8h"), "Hyperliquid": h.get("_f8h")},
+                      {"OKX": merge.funding_buckets(ox.get("funding") or []), "Gate": merge.funding_buckets(gs.get("funding") or []),
+                       "Hyperliquid": merge.funding_buckets(h.get("_funding") or [])}, oi)
+    if f:
+        a["funding_8h"], a["funding_pctile"], a["funding_src"] = f["now"], f["pctile"], f["src"]
+    # 合约 CVD：按 UTC 日合计；币安缺最近 1～2 天
+    parts = {k: v for k, v in (("OKX", ox.get("delta_d")), ("Gate", gs.get("delta_d")), ("币安", br.get("delta_d"))) if v}
+    if parts:
+        ds, dl = merge.cvd_daily(parts)
+        acc, ser = 0, []
+        for x in dl:
+            acc += x
+            ser.append(round(acc))
+        a["fut_cvd_series"], a["fut_cvd_7d"], a["fut_cvd_30d"], a["fut_cvd_src"] = ser, sum(dl[-7:]), sum(dl), list(parts)
+        a["fut_cvd_end"] = ds[-1]
+    tk = [t for t in (ox.get("tk24"), g.get("_tk24")) if t and sum(t)]
+    if tk:
+        buy, sell = sum(t[0] for t in tk), sum(t[1] for t in tk)
+        a["fut_cvd_24h"], a["taker_buy_ratio_24h"] = buy - sell, buy / (buy + sell)
+        a["tk24_src"] = [n for n, t in (("OKX", ox.get("tk24")), ("Gate", g.get("_tk24"))) if t and sum(t)]
+    # 散户多空比：各家口径不同，数值不能相加，只平均各自的 30 天分位
+    ls = [x for x in gs.get("ls_d") or [] if x]
+    gp = percentile(ls, g.get("ls_acct")) if len(ls) >= 25 else None
+    if m.get("gate"):
+        m["gate"]["ls_acct_pctile"] = gp
+    pp = {k: v for k, v in (("OKX", m.get("ls_acct_pctile")), ("Gate", gp), ("币安", b.get("ls_acct_pctile"))) if v is not None}
+    a["ls_pctile"], a["ls_src"], a["ls_by"] = (sum(pp.values()) / len(pp) if pp else None), list(pp), pp
+    m["agg"] = a
+    m["_venues"] = {k: v for k, v in (("OKX", ox), ("Gate", gs), ("币安", br)) if v.get("oi4h") and v.get("side4h")}
+
+
 # ---------------- 第三步：打分 ----------------
 def weekly_breakout(w1):
     """已收盘的最新周线：收盘高于前两周最高点 +1，低于前两周最低点 −1，否则 0；另给本周进行中的预览。"""
@@ -582,8 +638,11 @@ def score(m):
             s["cvd"] = -1
         else:
             s["cvd"] = 0
-        why["cvd"] = f"现货 7 日净主动买入 {c7/q7*100:+.1f}% 成交额" + ({"bull": "，底背离", "bear": "，顶背离"}.get(cd, ""))
-    pc, oc, fp, f8 = m.get("chg24"), m.get("oi_chg24_coin"), m.get("funding_pctile"), m.get("funding_8h")
+        why["cvd"] = (f"现货 7 日净主动买入 {c7/q7*100:+.1f}% 成交额" + ({"bull": "，底背离", "bear": "，顶背离"}.get(cd, ""))
+                      + f"（{' + '.join(m['src'].get('cvd') or [])}）")
+    ag = m.get("agg") or {}
+    pc, oc, fp, f8 = m.get("chg24"), ag.get("oi_chg24"), ag.get("funding_pctile"), ag.get("funding_8h")
+    nm = lambda k: " + ".join(ag.get(k) or [])
     if pc is not None and oc is not None:
         if pc > 1 and oc > 2:
             s["oi"], why["oi"] = (-1, "价涨仓增但费率过热") if (fp or 0) >= 90 else (1, "价涨仓增，费率温和")
@@ -595,6 +654,7 @@ def score(m):
             s["oi"], why["oi"] = 0, "价涨仓降，空头回补"
         else:
             s["oi"], why["oi"] = 0, "价格或持仓变化不明显"
+        why["oi"] += f"；合计持仓 24h {oc:+.1f}%（{nm('oi_chg24_src')}）"
     if fp is not None and f8 is not None:
         if f8 < 0 and fp <= 20:
             s["funding"], why["funding"] = 1, "费率为负且处于 30 天低位（空头拥挤）"
@@ -602,6 +662,7 @@ def score(m):
             s["funding"], why["funding"] = -1, "费率处于 30 天高位（多头拥挤）"
         else:
             s["funding"], why["funding"] = 0, f"费率处于 30 天第 {fp:.0f} 百分位"
+        why["funding"] += f"；按持仓加权 {f8 * 100:+.4f}%（{nm('funding_src')}）"
     m20, m60, m60o, cx = m.get("ma20"), m.get("ma60"), m.get("ma60_5ago"), m.get("cross_20_60")
     if m20 is not None and m60 is not None:
         if cx and cx["days_ago"] <= 10:
@@ -617,9 +678,7 @@ def score(m):
         if rg:
             d = m.get("cross_50_200_days")
             why["ma"] += f"；长期 MA50/MA200 {'金叉' if rg == 'golden' else '死叉'}中" + (f"，已 {d} 天" if d is not None else f"，至少 {m.get('cross_50_200_min')} 天")
-    vals = [x for x in (m.get("ls_acct_pctile"), (m.get("binance") or {}).get("ls_acct_pctile")) if x is not None]
-    lp = sum(vals) / len(vals) if vals else None
-    src = "OKX 与币安平均" if len(vals) == 2 else "OKX" if m.get("ls_acct_pctile") is not None else "币安"
+    lp, src = ag.get("ls_pctile"), nm("ls_src") + (" 平均" if len(ag.get("ls_src") or []) > 1 else "")
     if lp is not None:
         if lp >= 85:
             s["ls"], why["ls"] = -1, f"散户多空比处于 30 天高位（散户极度偏多，{src}）"
@@ -880,9 +939,7 @@ def main():
     whale_map, whale_accts = safe(lambda: whales.coin_view(hl_whales), ({}, 0), "whale coin view")
     okx_spot_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SPOT")}
     okx_swap_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SWAP")}
-    coins = []
-    for sym in core + watch:
-        log(f"  {sym}")
+    def one(sym):
         m = coin_metrics(sym, mk.get(sym, {}), inst, hlmap, okx_spot_tk, okx_swap_tk)
         e = info.get(sym, {})
         m["tier"] = "fixed" if sym in FIXED else "core" if sym in core else "watch"
@@ -892,20 +949,25 @@ def main():
         m["gate"] = safe(lambda: exchanges.gate(sym, gate_c), None, f"{sym} gate")
         m["binance"] = safe(lambda: exchanges.binance(sym, STATE), None, f"{sym} binance")
         m["hyperliquid"] = safe(lambda: exchanges.hyperliquid(sym, hl_ctx, STATE), None, f"{sym} hyperliquid")
+        combine(m, safe(lambda: merge.gate_series(sym, gate_c), None, f"{sym} gate series"))
         m["whale"] = whale_map.get(sym)
         m["whale_accounts"] = whale_accts
         m["score"] = score(m)
         o = opts.get(sym) or {}
         m["levels"] = safe(lambda: levels.build(
-            m.get("_d1"), m.get("_h4"), m.get("_h1"), m.get("_oi4h"), m.get("_tk4h"),
+            m.get("_d1"), m.get("_h4"), m.get("_h1"), m.get("_venues"),
             ma={"MA20": m.get("ma20"), "MA60": m.get("ma60"), "EMA50": m.get("ema50"), "MA200": m.get("ma200")},
             walls={"call_wall": o.get("near_call_wall"), "put_wall": o.get("near_put_wall")} if o else None,
-            dvol=o.get("dvol")), None, f"{sym} levels")
-        coins.append(m)
+            dvol=o.get("dvol"), vol_d1=m.get("_vol_d1"), cvd_h4=m.get("_cvd_h4")), None, f"{sym} levels")
+        log(f"  {sym}")
+        return m
+    with ThreadPoolExecutor(3) as ex:  # 三个币并行；各接口按币种或 IP 限速，超限会自动等待重试
+        coins = list(ex.map(one, core + watch))
     tracking = safe(lambda: track_levels(coins, dt.datetime.now(dt.timezone.utc).date()), None, "tracking")
     for m in coins:
-        for k in [k for k in m if k.startswith("_")]:
-            del m[k]
+        for x in (m, m.get("gate"), m.get("binance"), m.get("hyperliquid")):
+            for k in [k for k in x or {} if k.startswith("_")]:
+                del x[k]
 
     log("4/4 市场层面数据 ...")
     btc = next((c for c in coins if c["sym"] == "BTC"), {})

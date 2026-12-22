@@ -195,7 +195,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
       <div class="panel">
         <div class="ph"><h2>评分矩阵</h2><span class="hint">点一行，下方显示该币详情 · 总分 ≥ +3（绿）偏多关注，≤ −3（红）偏空或回避，其余观望</span></div>
         <div class="scroll"><table class="mx" id="matrix"></table></div>
-        <div class="legend"><span><i style="background:var(--upbg);outline:1px solid var(--up)"></i>+1 偏多</span><span><i style="background:var(--soft);outline:1px solid var(--mute)"></i>0 中性</span><span><i style="background:var(--dnbg);outline:1px solid var(--dn)"></i>−1 偏空</span><span>散户多空比用 OKX 与币安分位数的平均 · 周线看已收盘的上周 · 大户为 Hyperliquid 两个盈利榜入选账户合并</span></div>
+        <div class="legend"><span><i style="background:var(--upbg);outline:1px solid var(--up)"></i>+1 偏多</span><span><i style="background:var(--soft);outline:1px solid var(--mute)"></i>0 中性</span><span><i style="background:var(--dnbg);outline:1px solid var(--dn)"></i>−1 偏空</span><span>持仓、费率、CVD、散户多空比均为多家交易所合并 · 周线看已收盘的上周 · 大户为 Hyperliquid 两个盈利榜入选账户合并</span></div>
       </div>
       <div class="panel" id="detail"></div>
     </div>
@@ -255,8 +255,9 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
           </div></div>
         <div class="panel"><h2>口径说明</h2>
           <ul class="notes">
-            <li>市值与 30 天平均市值来自 CoinGecko。现货 K 线、RSI、均线、现货 CVD 来自币安现货镜像，币安没有的币改用 OKX 现货（此时没有现货 CVD）。</li>
-            <li>合约侧：OKX（实时，合约 CVD、持仓、费率、多空比）、Gate（实时，含完整爆仓统计）、Hyperliquid（持仓与费率）、币安公开数据仓库（晚约 1 天）。持仓变化按币本位计算，排除价格影响。资金费率统一换算为 8 小时费率。</li>
+            <li>市值与 30 天平均市值来自 CoinGecko。现货 K 线、RSI、均线来自币安现货镜像；现货 CVD 合并币安和 OKX；成交密集区和锚定均价再加上 Coinbase 的成交量。币安没有的币改用 OKX 现货（此时没有现货 CVD）。</li>
+            <li>合约侧合并 OKX、Gate、Hyperliquid（实时）和币安公开数据仓库（晚 1～2 天）：持仓变化只合计实时且两头都有数据的交易所，按币本位计算；资金费率换算为 8 小时后按持仓金额加权；合约 CVD 合计 OKX、Gate、币安；散户多空比各家口径不同，只平均各自的 30 天分位；多空成本区合并 OKX、Gate、币安。</li>
+            <li>没有合并的：爆仓（只有 Gate 有完整统计）、大户持仓多空比（各家对大户的定义不同）、合约/现货成交比（只用 OKX，保证口径一致）。</li>
             <li>币安和 Bybit 的实时接口对服务器所在地区屏蔽，所以没有实时数据。</li>
             <li>Coinbase 溢价为 Coinbase BTC-USD 相对币安 BTC-USDT 的偏离。期权来自 Deribit。机构持仓来自 CFTC。宏观来自美联储 FRED（美元为广义指数，有 1～3 天延迟）。恐惧贪婪指数来自 alternative.me。</li>
             <li>背离用简单规则：最近 5 根日线与之前 25 根比较。</li>
@@ -284,6 +285,8 @@ const fr = v => !num(v) ? '—' : (v * 100).toFixed(4) + '%';
 const f2 = v => !num(v) ? '—' : v.toFixed(2);
 const sgn = t => (t > 0 ? '+' : '') + t;
 const coins = D.coins || [];
+const J = x => (x || []).join(' + ') || '—';
+const pt = v => num(v) ? v.toFixed(0) : '—';
 const core = coins.filter(c => c.tier !== 'watch');
 const watch = coins.filter(c => c.tier === 'watch');
 const M = D.market || {};
@@ -346,7 +349,7 @@ const kpis = [
   ['BTC', price(btc.price), `<span class="${cls(btc.chg24)}">${pc(btc.chg24)}</span> 24h · ${pc(btc.chg30d)} 30 天`],
   ['ETH', price(eth.price), `<span class="${cls(eth.chg24)}">${pc(eth.chg24)}</span> 24h · ${pc(eth.chg30d)} 30 天`],
   ['恐惧贪婪', fg ? String(fg.value) : '—', fg ? `${esc(fg.label)} · 一周前 ${fg.value_7d_ago}` : ''],
-  ['BTC 资金费率', fr(btc.funding_8h), `8 小时 · OKX 30 天第 ${num(btc.funding_pctile) ? btc.funding_pctile.toFixed(0) : '—'} 分位`],
+  ['BTC 资金费率', fr((btc.agg || {}).funding_8h), `8 小时 · ${(((btc.agg || {}).funding_src) || []).length} 家加权 · 30 天第 ${pt((btc.agg || {}).funding_pctile)} 分位`],
   ['Coinbase 溢价', prem ? pc(prem.premium_pct, 3) : '—', 'BTC · 正值为美国买盘强'],
   ['BTC 期权综合', ob.score ? `${ob.score.verdict} ${sgn(ob.score.total)}` : '—', ob.skew && ob.skew['30d'] ? `7 项打分 · 偏度 ${ob.skew['30d'].skew.toFixed(2)}` : '7 项打分'],
   ['稳定币供应', st ? usd(st.total) : '—', st && st.parts.tether ? `USDT 30 天 ${pc(st.parts.tether.chg30d, 2)}` : ''],
@@ -380,11 +383,12 @@ const xTable = c => {
     ['爆仓空单 24h', usd(c.liq_okx_short_usd), usd(g.liq_short_24h), '—', '—'],
   ];
   return `<h4>多交易所对比</h4><table class="xt"><thead><tr><th>指标</th><th>OKX</th><th>Gate</th><th>币安 ${esc((b.as_of || '').slice(5))}</th><th>Hyperliquid</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r[0])}</td>${[1, 2, 3, 4].map(i => `<td>${r[5] ? r[i] : esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table>
-  <p class="lg" style="margin-top:6px">持仓变化按币本位；多空比的变化是比值本身的涨跌幅，币安按日数据所以第一项是 1 天。Hyperliquid 没有多空比、主动买卖和爆仓汇总的公开数据，持仓变化靠每天自己记录，需要积累几天。OKX 爆仓只是最近一批强平单（覆盖近 ${num(c.liq_okx_window_h) ? c.liq_okx_window_h.toFixed(1) : '—'} 小时），Gate 是完整 24 小时统计。币安来自公开数据仓库，截至 ${esc(b.as_of || '—')}${b.cvd_as_of && b.cvd_as_of !== b.as_of ? '，合约 CVD 截至 ' + esc(b.cvd_as_of) : ''}。</p>`;
+  <p class="lg" style="margin-top:6px">持仓变化按币本位；多空比的变化是比值本身的涨跌幅，币安按日数据所以第一项是 1 天。Hyperliquid 没有多空比、主动买卖和爆仓汇总的公开数据，持仓变化靠每次更新时自己记录，和 24 小时、7 天前的记录比较。OKX 爆仓只是最近一批强平单（覆盖近 ${num(c.liq_okx_window_h) ? c.liq_okx_window_h.toFixed(1) : '—'} 小时），Gate 是完整 24 小时统计。币安来自公开数据仓库，截至 ${esc(b.as_of || '—')}${b.cvd_as_of && b.cvd_as_of !== b.as_of ? '，合约 CVD 截至 ' + esc(b.cvd_as_of) : ''}。</p>`;
 };
 const renderDetail = () => {
   const c = coins.find(x => x.sym === sel); if (!c) return;
   const why = KEYS.map(k => { const v = c.score.items[k[0]]; return `<li><span class="ck ${chipCls(v)}">${chipTxt(v)}</span><b>${k[1]}</b><span>${esc(c.score.why[k[0]] || '无数据')}</span></li>`; }).join('');
+  const a = c.agg || {}, bn = c.binance || {};
   const lt = c.regime_50_200 ? (c.regime_50_200 === 'golden' ? '金叉' : '死叉') + (num(c.cross_50_200_days) ? `（${c.cross_50_200_days} 天）` : num(c.cross_50_200_min) ? `（至少 ${c.cross_50_200_min} 天）` : '') : '—';
   const kv = [
     ['RSI 日线 / 4H', `${f2(c.rsi1d)} / ${f2(c.rsi4h)}`],
@@ -393,30 +397,33 @@ const renderDetail = () => {
     ['本周进行中（周线）', c.weekly && num(c.weekly.cur_close) ? `${price(c.weekly.cur_close)}，${c.weekly.preview > 0 ? '高于' : c.weekly.preview < 0 ? '低于' : '介于'}${c.weekly.preview > 0 ? '近两周最高 ' + price(c.weekly.next_high) : c.weekly.preview < 0 ? '近两周最低 ' + price(c.weekly.next_low) : '近两周区间'}${c.weekly.preview ? '，周收盘维持则下周' + (c.weekly.preview > 0 ? ' +1' : ' −1') : ''}` : '—'],
     ['距 EMA50 / EMA200', `${pc(c.close && c.ema50 ? (c.close / c.ema50 - 1) * 100 : null)} / ${pc(c.close && c.ema200 ? (c.close / c.ema200 - 1) * 100 : null)}`],
     ['现货 CVD 24h / 7 天', `${susd(c.spot_cvd_24h)} / ${susd(c.spot_cvd_7d)}`],
-    ['合约 CVD 24h / 7 天', `${susd(c.fut_cvd_24h)} / ${susd(c.fut_cvd_7d)}`],
-    ['主动买入占比 24h', num(c.taker_buy_ratio_24h) ? (c.taker_buy_ratio_24h * 100).toFixed(1) + '%' : '—'],
-    ['OI / 市值', num(c.oi_mcap_pct) ? c.oi_mcap_pct.toFixed(2) + '%' : '—'],
-    ['费率 30 天分位（OKX）', num(c.funding_pctile) ? c.funding_pctile.toFixed(0) : '—'],
-    ['散户多空分位 OKX/币安', `${num(c.ls_acct_pctile) ? c.ls_acct_pctile.toFixed(0) : '—'} / ${c.binance && num(c.binance.ls_acct_pctile) ? c.binance.ls_acct_pctile.toFixed(0) : '—'}`],
-    ['合约/现货成交比', num(c.fut_spot_ratio) ? c.fut_spot_ratio.toFixed(1) + ' 倍' : '—'],
+    ['合约 CVD 24h / 7 天', `${susd(a.fut_cvd_24h)} / ${susd(a.fut_cvd_7d)}`],
+    ['合计持仓', usd(a.oi_usd)],
+    ['合计持仓 24h / 7 天', `${pc(a.oi_chg24)} / ${pc(a.oi_chg7d)}`],
+    ['加权资金费率（8h）', fr(a.funding_8h)],
+    ['主动买入占比 24h', num(a.taker_buy_ratio_24h) ? (a.taker_buy_ratio_24h * 100).toFixed(1) + '%' : '—'],
+    ['OI / 市值', num(a.oi_mcap_pct) ? a.oi_mcap_pct.toFixed(2) + '%' : '—'],
+    ['加权费率 30 天分位', pt(a.funding_pctile)],
+    ['散户多空分位（平均）', `${pt(a.ls_pctile)}（${Object.entries(a.ls_by || {}).map(([k, v]) => `${k} ${pt(v)}`).join(' / ')}）`],
+    ['合约/现货成交比（OKX）', num(c.fut_spot_ratio) ? c.fut_spot_ratio.toFixed(1) + ' 倍' : '—'],
   ];
   $('detail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${esc(c.sym)}</span><span class="nm">${esc(c.name)}</span>${c.tier === 'watch' ? '<span class="tag">候补</span>' : ''}</div><span class="big ${cls(c.chg24)}">${price(c.price)}</span></div>
    <div class="chg"><span>24h <b class="${cls(c.chg24)}">${pc(c.chg24)}</b></span><span>7 天 <b class="${cls(c.chg7d)}">${pc(c.chg7d)}</b></span><span>30 天 <b class="${cls(c.chg30d)}">${pc(c.chg30d)}</b></span><span>总分 <b class="v ${vcls(c.score.total)}">${sgn(c.score.total)} ${esc(c.score.verdict)}</b></span></div>
    <div class="dg">
      <div class="chart"><div class="ct">价格（近 30 天日线收盘）</div><div id="ch-price"></div></div>
-     <div><div class="chart"><div class="ct">现货 CVD 累计（币安现货，30 天）</div><div id="ch-spot"></div></div>
-       <div class="chart"><div class="ct">合约 CVD 累计（OKX，30 天）</div><div id="ch-fut"></div></div></div>
+     <div><div class="chart"><div class="ct">现货 CVD 累计（${esc(J(c.src.cvd))}，30 天）</div><div id="ch-spot"></div></div>
+       <div class="chart"><div class="ct">合约 CVD 累计（${esc(J(a.fut_cvd_src))}，30 天）</div><div id="ch-fut"></div></div></div>
      <div class="dw"><h4>九项得分</h4><ul class="why">${why}</ul></div>
    </div>
    <div class="dg2">
      <div><h4>关键数据</h4><div class="kv">${kv.map(x => `<div><em>${esc(x[0])}</em><span>${esc(x[1])}</span></div>`).join('')}</div>
-       <p class="lg" style="margin-top:8px">现货：${esc(c.src.spot || '—')} · 合约：${esc(c.src.futures || '—')}</p></div>
+       <p class="lg" style="margin-top:8px">现货主动买卖：${esc(J(c.src.cvd))}。持仓合计：${esc(J(a.oi_src))}（币安截至 ${esc(bn.as_of || '—')}）。24h 持仓变化：${esc(J(a.oi_chg24_src))}；7 天：${esc(J(a.oi_chg7d_src))}。费率按持仓金额加权：${esc(J(a.funding_src))}。合约 CVD 7 天和 30 天：${esc(J(a.fut_cvd_src))}（币安截至 ${esc(bn.cvd_as_of || '—')}）；24h 只有 ${esc(J(a.tk24_src))}。K 线、均线、RSI 用币安现货价格。</p></div>
      <div>${xTable(c)}</div>
    </div>`;
   charts.length = 0;
   charts.push(['ch-price', c.price_series, {title: '价格', color: 'var(--ink)', fmt: price, h: 236}]);
   charts.push(['ch-spot', c.spot_cvd_series, {title: '现货 CVD', color: 'var(--sky)', fmt: susd, zero: true, h: 100}]);
-  charts.push(['ch-fut', c.fut_cvd_series, {title: '合约 CVD', color: 'var(--org)', fmt: susd, zero: true, h: 100}]);
+  charts.push(['ch-fut', (c.agg || {}).fut_cvd_series, {title: '合约 CVD', color: 'var(--org)', fmt: susd, zero: true, h: 100}]);
   renderLevel();
   document.querySelectorAll('tr[data-sym]').forEach(tr => tr.classList.toggle('sel', tr.dataset.sym === sel));
   drawCharts();
@@ -446,9 +453,9 @@ const renderLevel = () => {
   const scale = `<div class="scale">${rg ? `<i class="rg" style="left:${X(rg.lo)}%;width:${X(rg.hi) - X(rg.lo)}%"></i>` : ''}${res.map(z => seg(z, 'zr')).join('')}${sup.map(z => seg(z, 'zs')).join('')}<i class="px" style="left:${X(p)}%"></i></div>`;
   const fp = L.footprint || {}, oi = fp.oi, dl = fp.delta, av = fp.avwap || {}, it = [];
   if (rg) it.push(`<b>7 天预期范围</b>（约 68% 概率）：${price(rg.lo)}–${price(rg.hi)}，±${rg.sigma_pct.toFixed(1)}%，按${R7.implied ? '期权隐含波动率' : '近 30 天实际波动率'}`);
-  if (dl && dl.buy.length) it.push(`<b>主动买入集中</b>（近 30 天现货）：${zr(dl.buy[0])}，净买入 ${usd(dl.buy[0].usd)}`);
+  if (dl && dl.buy.length) it.push(`<b>主动买入集中</b>（近 30 天现货，${esc(J(c.src.cvd))}）：${zr(dl.buy[0])}，净买入 ${usd(dl.buy[0].usd)}`);
   if (dl && dl.sell.length) it.push(`<b>主动卖出集中</b>：${zr(dl.sell[0])}，净卖出 ${usd(-dl.sell[0].usd)}`);
-  if (oi && oi.long) it.push(`<b>多单成本区</b>（近 ${oi.days} 天 OKX 新增多单最多）：${zr(oi.long)}，现价${p < oi.long.lo ? '低于该区域，这批多单处于亏损' : p > oi.long.hi ? '高于该区域，这批多单处于盈利' : '正在该区域内'}`);
+  if (oi && oi.long) it.push(`<b>多单成本区</b>（近 ${oi.days} 天新增多单最多，${esc(J(oi.src))}）：${zr(oi.long)}，现价${p < oi.long.lo ? '低于该区域，这批多单处于亏损' : p > oi.long.hi ? '高于该区域，这批多单处于盈利' : '正在该区域内'}`);
   if (oi && oi.short) it.push(`<b>空单成本区</b>：${zr(oi.short)}，现价${p > oi.short.hi ? '高于该区域，这批空单处于亏损' : p < oi.short.lo ? '低于该区域，这批空单处于盈利' : '正在该区域内'}`);
   if (av.from_high) it.push(`<b>锚定均价</b>：从 ${esc(av.high_date)} 高点算起 ${price(av.from_high)}（现价${p < av.from_high ? '低于，这段时间的买家整体被套' : '高于'}）；从 ${esc(av.low_date)} 低点算起 ${price(av.from_low)}`);
   const fv = (L.fvg_active || []).slice(0, 3).map(g => `${g.tf}${g.kind === 'bull' ? '看涨' : '看跌'} ${price(g.lo)}–${price(g.hi)}（${esc(g.date)}）`);
@@ -458,7 +465,8 @@ const renderLevel = () => {
   if (L.cme && L.cme.length) { const open = L.cme.filter(g => !g.filled); it.push(`<b>CME 缺口</b>（近似）：${open.length ? open.map(g => `${esc(g.date)} 周 ${price(g.lo)}–${price(g.hi)} 未回补`).join('；') : `近 ${L.cme.length} 个缺口都已回补`}`); }
   $('lvdetail').innerHTML = `<div class="dh"><div><span class="sym" style="font-size:20px">${esc(c.sym)}</span><span class="nm">支撑压力与大资金足迹</span></div><span class="big">${price(p)}</span></div>${scale}
     <div class="legend"><span><i style="background:var(--dn)"></i>压力区</span><span><i style="background:var(--up)"></i>支撑区</span><span><i style="background:rgba(79,179,232,.45)"></i>7 天预期范围</span><span><i style="background:var(--ink)"></i>现价</span></div>
-    <div class="lv">${rows}</div><ul class="fp">${it.map(x => `<li>${x}</li>`).join('')}</ul>`;
+    <div class="lv">${rows}</div><ul class="fp">${it.map(x => `<li>${x}</li>`).join('')}</ul>
+    <p class="lg" style="margin-top:8px"><b>数据来源</b>：前高前低、均线、FVG、周月高低点用币安现货价格；成交密集区和锚定均价用 ${esc(J(c.src.vol))} 的现货成交量；主动买卖集中区用 ${esc(J(c.src.cvd))} 现货；多空成本区用 ${esc(J(oi && oi.src))} 合约（币安晚 1～2 天）${c.sym === 'BTC' || c.sym === 'ETH' ? '；期权墙和预期范围用 Deribit' : ''}。</p>`;
 };
 
 // ---- 期权 ----
