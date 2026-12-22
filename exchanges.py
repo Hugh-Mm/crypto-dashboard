@@ -234,7 +234,8 @@ def cftc(weeks=52):
                  "lm_net": by[(coin, d)]["lm_l"] - by[(coin, d)]["lm_s"],
                  "dl_net": by[(coin, d)]["dl_l"] - by[(coin, d)]["dl_s"],
                  "am_long": by[(coin, d)]["am_l"], "am_short": by[(coin, d)]["am_s"],
-                 "lm_long": by[(coin, d)]["lm_l"], "lm_short": by[(coin, d)]["lm_s"]} for d in ds[-weeks:]]
+                 "lm_long": by[(coin, d)]["lm_l"], "lm_short": by[(coin, d)]["lm_s"],
+                 "dl_long": by[(coin, d)]["dl_l"], "dl_short": by[(coin, d)]["dl_s"]} for d in ds[-weeks:]]
         out[coin] = {"latest": hist[-1], "prev": hist[-2] if len(hist) >= 2 else None, "history": hist}
         out[coin]["ago4w"] = _ago(hist, 28)
     return out

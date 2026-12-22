@@ -790,7 +790,7 @@ def track_levels(coins, today):
 def cftc_view(cf, coins, gen_date):
     """给 CME 机构持仓加上周、4 周变化、一年分位和方向判断。
     资产管理机构、杠杆基金按净持仓变化判断（变化小于总持仓 1% 视为不明显）；交易商只显示；
-    再结合同期价格看总持仓结构。4 项合计 ≥ +2 偏多，≤ −2 偏空。"""
+    再结合同期价格看总持仓结构。5 项合计 ≥ +2 偏多，≤ −2 偏空。"""
     if not cf:
         return cf
     for sym, x in cf.items():
@@ -817,9 +817,8 @@ def cftc_view(cf, coins, gen_date):
         for key, name in (("am", "资产管理机构"), ("lm", "杠杆基金"), ("dl", "交易商")):
             cats[key] = {"name": name, "net": L[key + "_net"], "d1w": d(key + "_net", P), "d4w": d(key + "_net", A),
                          "pctl": pctl(key + "_net"), "weeks": len(hist)}
-            if key != "dl":
-                cats[key]["leg1w"] = leg(P, key)
-                cats[key]["leg4w"] = leg(A, key)
+            cats[key]["leg1w"] = leg(P, key)
+            cats[key]["leg4w"] = leg(A, key)
         sig = lambda v: 0 if v is None or abs(v) < th else (1 if v > 0 else -1)
         items, why = {}, {}
         am, lm = cats["am"], cats["lm"]
@@ -827,6 +826,8 @@ def cftc_view(cf, coins, gen_date):
         why["am_1w"] = "资产管理机构较上期" + ("净多增加，在增持" if items["am_1w"] > 0 else "净多减少，在减持" if items["am_1w"] < 0 else "变化不大")
         items["am_4w"] = sig(am["d4w"])
         why["am_4w"] = "资产管理机构近 4 周" + ("净多累计增加" if items["am_4w"] > 0 else "净多累计减少" if items["am_4w"] < 0 else "变化不大")
+        items["lm_1w"] = sig(lm["d1w"])
+        why["lm_1w"] = "杠杆基金较上期" + ("净空减少（空头回补或加多）" if items["lm_1w"] > 0 else "净空增加（加空，也可能是基差套利）" if items["lm_1w"] < 0 else "变化不大")
         items["lm_4w"] = sig(lm["d4w"])
         why["lm_4w"] = "杠杆基金近 4 周" + ("净空减少（空头回补或加多）" if items["lm_4w"] > 0 else "净空增加（加空，也可能是基差套利）" if items["lm_4w"] < 0 else "变化不大")
         # 总持仓与价格：用同期现货价格
