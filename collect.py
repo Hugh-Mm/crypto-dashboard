@@ -1012,18 +1012,29 @@ def main():
     mkt["hl_whales"] = hl_whales
     safe(lambda: macro.attach(mkt, sys.modules[__name__], STATE), None, "macro")
 
-    pstate = os.path.join(STATE, "paper.json")
-    pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": c["score"]["total"], "n": c["score"]["n"]} for c in coins]
-    pst, pview = safe(lambda: paper.run(paper.load(pstate), pin, int(time.time() * 1000),
-                                        lambda s, t: paper.okx_bars(okx, s, t), lambda s, t: paper.okx_funding(okx, s, t)),
-                      (None, None), "paper trading")
-    cstate = os.path.join(STATE, "paper_combo.json")
-    cin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": t, "n": n} for c in coins for t, n in [paper.combo(c["score"]["items"])]]
-    cst, cview = safe(lambda: paper.run(paper.load(cstate), cin, int(time.time() * 1000),
-                                        lambda s, t: paper.okx_bars(okx, s, t), lambda s, t: paper.okx_funding(okx, s, t),
-                                        entry=paper.COMBO_ENTRY, min_items=paper.COMBO_MIN), (None, None), "paper trading combo")
-    for w in (pview or {}).get("warn", []) + (cview or {}).get("warn", []):
-        log("  [paper] " + w)
+    # 三个纸上账户：只有开仓分数不同，行情只取一次
+    memo = {}
+    def once(kind, fn):
+        def f(s, t):
+            if (kind, s, t) not in memo:
+                memo[kind, s, t] = fn(okx, s, t)
+            return memo[kind, s, t]
+        return f
+    def signal(key, c):
+        if key == "paper_combo":
+            return paper.combo(c["score"]["items"])
+        if key == "paper_super":
+            r = superscore.row(c, mkt)
+            return r["total"], r["n"]
+        return c["score"]["total"], c["score"]["n"]
+    pstates, pviews = {}, {}
+    for key, fname, name, entry, least in paper.ACCOUNTS:
+        def go():
+            pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": t, "n": n} for c in coins for t, n in [signal(key, c)]]
+            return paper.run(paper.load(os.path.join(STATE, fname)), pin, int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), entry, least)
+        pstates[key], pviews[key] = safe(go, (None, None), name)
+        for w in (pviews[key] or {}).get("warn", []):
+            log(f"  [paper] {name}：{w}")
 
     ranking = sorted(info.values(), key=lambda e: e["rank30"])
     now = dt.datetime.now(dt.timezone.utc)
@@ -1039,8 +1050,8 @@ def main():
         "coins": coins,
         "market": mkt,
         "tracking": tracking,
-        "paper": pview,
-        "paper_combo": cview,
+        **pviews,
+        "paper_cmp": safe(lambda: paper.compare({k: v for k, v in pstates.items() if v}), None, "paper compare"),
         "elapsed_s": round(time.time() - t0),
     }
     out["overview"] = safe(lambda: overview.build(load_json(os.path.join(DATA, "latest.json"), None), out, now), None, "overview")
@@ -1049,10 +1060,9 @@ def main():
     if srec:
         with open(slog, "w") as f:
             json.dump(srec, f, separators=(",", ":"))
-    if pst:  # 和页面数据一起保存；中途出错时账户状态不变，下次从上次检查的时间补查
-        save_json(pstate, pst)
-    if cst:
-        save_json(cstate, cst)
+    for key, fname, *_ in paper.ACCOUNTS:  # 和页面数据一起保存；中途出错时账户状态不变，下次从上次检查的时间补查
+        if pstates[key]:
+            save_json(os.path.join(STATE, fname), pstates[key])
     with open(os.path.join(DATA, "bars.json"), "w") as f:   # 单独存，不进每日历史
         json.dump({k: v for k, v in bars.items() if v}, f, separators=(",", ":"))
     save_json(os.path.join(DATA, "latest.json"), out)

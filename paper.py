@@ -4,9 +4,10 @@
   1) 用 OKX 永续 5 分钟 K 线补查上次检查以来有没有碰到止损 / 止盈，并按实际结算的费率计资金费
   2) 分数退出：空单总分回到 0 或以上、多单回到 0 或以下时平仓
   3) 新开仓：总分 ≤ −4 开空，≥ +4 开多
-两个账户同时跑，只有开仓信号不同，其余规则一样：
+三个账户同时跑，只有开仓信号不同，其余规则一样：
   A 评分矩阵：9 项总分，±4 开仓（state/paper.json）
   B 关键组合：均线 + 持仓量 + 资金费率 + 散户多空比，±2 开仓（state/paper_combo.json）
+  C 超级评分：15 条共用标准，±5 开仓（state/paper_super.json）
 状态文件里有全部成交记录，页面用的数据由 run() 返回。
 """
 import datetime as dt, json, math, os
@@ -24,6 +25,9 @@ FEE, SLIP = 0.0005, 0.0002   # 每边手续费（OKX 普通用户吃单）与滑
 MIN_ITEMS = 7            # 9 项里拿到的少于 7 项时，这个币不开仓、也不按分数平仓
 COMBO = ("ma", "oi", "funding", "ls")   # 关键组合：均线定方向，另外三项看拥挤和持仓
 COMBO_ENTRY, COMBO_MIN = 2, 4
+# (页面数据的键, 状态文件, 名称, 开仓门槛, 至少要有几项数据)
+ACCOUNTS = [("paper", "paper.json", "矩阵账户", ENTRY, MIN_ITEMS), ("paper_combo", "paper_combo.json", "组合账户", COMBO_ENTRY, COMBO_MIN),
+            ("paper_super", "paper_super.json", "超级账户", 5, 12)]
 BAR = 300_000            # 5 分钟
 COST = FEE + SLIP
 
@@ -258,6 +262,27 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS)
     st["curve"].append({"t": iso(now), "equity": round(eq, 2), "balance": round(st["balance"], 2)})
     st["updated"] = iso(now)
     return st, view(st, eq, [signals[c["sym"]] for c in core], warn, entry, min_items)
+
+
+def compare(states):
+    """从最晚开始的那个账户的第一次记录起，比较各账户的收益；states：{键: 状态}。"""
+    if len(states) < 2 or not all(s and s["curve"] for s in states.values()):
+        return None
+    ms = lambda t: dt.datetime.strptime(t, "%Y-%m-%d %H:%M").timestamp()
+    t0 = max(s["curve"][0]["t"] for s in states.values())
+    rows = []
+    for key, _, name, *_ in ACCOUNTS:
+        s = states.get(key)
+        if not s:
+            continue
+        i = min(range(len(s["curve"])), key=lambda i: abs(ms(s["curve"][i]["t"]) - ms(t0)))   # 同一次更新里各账户只差几秒到几分钟
+        c, base, peak, dd = s["curve"][i:], s["curve"][i]["equity"], 0.0, 0.0
+        for p in c:
+            peak = max(peak, p["equity"])
+            dd = max(dd, 1 - p["equity"] / peak)
+        cl = [x for x in s["closed"] if x["closed"] > s["curve"][i]["t"]]
+        rows.append({"key": key, "name": name, "ret": (c[-1]["equity"] / base - 1) * 100, "dd": dd * 100, "n": len(cl), "wins": sum(x["pnl"] > 0 for x in cl), "open": len(s["positions"]), "k": len(c)})
+    return {"since": t0, "runs": min(r.pop("k") for r in rows), "rows": rows}
 
 
 def view(st, eq, signals, warn, entry=ENTRY, min_items=MIN_ITEMS):

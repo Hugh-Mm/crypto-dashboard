@@ -3,6 +3,7 @@
 不合成总分：各板块有重叠（例如大户既在评分矩阵里也单独成页），相加会重复计算，所以只数偏多 / 偏空的板块个数。
 """
 import datetime as dt
+import paper
 
 WORD = {1: "偏多", 0: "中性", -1: "偏空"}
 sgn = lambda v: f"+{v}" if v > 0 else f"−{-v}" if v < 0 else "0"
@@ -115,7 +116,7 @@ def changes(prev, d, now_boards):
         y = (ma.get("commodities") or {}).get(k)
         if x and y and x["dir"] != y["dir"]:
             add("market", x["dir"] - y["dir"], f"{x['name']}：{y['verdict']} → {x['verdict']}")
-    for key, acct in (("paper", "矩阵账户"), ("paper_combo", "组合账户")):
+    for key, _, acct, *_ in paper.ACCOUNTS:
         pa, pb = prev.get(key), d.get(key)
         if not pb:
             continue

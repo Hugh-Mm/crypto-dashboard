@@ -142,6 +142,15 @@ class T(unittest.TestCase):
         self.assertEqual([(p["sym"], p["dir"]) for p in v["positions"]], [("BTC", -1)])
         self.assertEqual((v["rules"]["entry"], v["signals"][1]["state"]), (2, "分数未到 ±2"))
 
+    def test_compare_same_start(self):
+        s = lambda cv, cl=(): {"curve": [{"t": t, "equity": e} for t, e in cv], "closed": [{"closed": t, "pnl": p} for t, p in cl], "positions": {}}
+        a = s([("2026-12-22 07:00", 20000), ("2026-12-22 16:09", 19000), ("2026-12-23 00:09", 19950)], [("2026-12-22 10:00", 5), ("2026-12-22 20:00", 9)])
+        b = s([("2026-12-22 16:10", 20000), ("2026-12-23 00:10", 20200)])
+        r = P.compare({"paper": a, "paper_super": b})
+        self.assertEqual((r["since"], r["runs"]), ("2026-12-22 16:10", 2))
+        self.assertEqual([(x["name"], round(x["ret"], 6), x["n"]) for x in r["rows"]], [("矩阵账户", 5.0, 1), ("超级账户", 1.0, 0)])
+        self.assertIsNone(P.compare({"paper": a}))
+
     def test_atr_ignores_today(self):
         d = 86_400_000
         k = [{"t": i * d, "h": 102, "l": 98, "c": 100} for i in range(20)] + [{"t": 20 * d, "h": 100, "l": 100, "c": 100}]
