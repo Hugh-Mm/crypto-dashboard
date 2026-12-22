@@ -1,5 +1,5 @@
 """美股永续合约数据（Gate）。单独运行：python3 stocks.py -> data/stocks_gate.json。
-目前只采集，不参与评分，也没有接进 collect.py 和网页。"""
+只采集，不参与加密货币评分；us_collect.py 会调用它。"""
 import datetime as dt, os, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from exchanges import _json, _save, gate_contracts

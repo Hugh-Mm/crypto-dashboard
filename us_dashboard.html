@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>美股策略</title>
+<meta name="claude:search" content="美股策略仪表盘：14 个可以在加密交易所用永续合约交易的美股和 ETF。总览看 QQQ 是否在 200 日均线上方、策略当前持仓和盘外涨跌；另有个股行情与 OKX、Gate、Binance 合约对比、十年策略回测、因子检验、财报日期与财报后表现。灰绿底、石墨顶栏，红跌绿涨。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--ft:"IBM Plex Sans","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+--bg:light-dark(#e3e5e2,#141719);--panel:light-dark(#f7f7f5,#1c2023);--ink:light-dark(#23292d,#dfe3e2);--mute:light-dark(#566065,#9aa4a6);--line:light-dark(#d5d8d4,#30373a);--axis:light-dark(#b4bab6,#4a5357);--soft:light-dark(#ecedea,#242a2d);
+--hd:light-dark(#2b363b,#0f1214);--hdink:#e6e9e7;--hdmute:#a9b4b6;--org:light-dark(#8a6234,#b98a55);
+--up:light-dark(#0b7a4b,#4cd39a);--dn:light-dark(#c8341c,#ff8a70);--upbg:light-dark(#dcf3e7,#123b2b);--dnbg:light-dark(#fbe3dd,#45211c);
+--s1:light-dark(#2378b0,#3d9bd4);--s2:light-dark(#c4682f,#d2773c);--s3:light-dark(#1f9274,#2fa587);--s4:light-dark(#8a5fb0,#a57fd0);--s5:light-dark(#b8860b,#b98f22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--ft);overflow-x:clip}
+h1,h2,h3,p,ul{margin:0}h1{font-size:clamp(26px,4vw,40px);line-height:1.12;font-weight:700}h2{font-size:20px;line-height:1.3}h3{font-size:16px}
+.wrap{max-width:1280px;margin:0 auto;padding-inline:max(16px,2.5vw)}
+header{background:var(--hd);color:var(--hdink);padding-block:18px 22px}
+header .top{display:flex;justify-content:space-between;gap:6px 20px;flex-wrap:wrap;font-size:14px;color:var(--hdmute)}
+header .top b{color:var(--hdink);font-size:17px}
+header h1{margin:18px 0 8px;max-width:22em}header p{max-width:62em;color:#cfd6d5}
+nav{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:2px;overflow-x:auto}
+nav a{flex:none;color:var(--mute);text-decoration:none;font-weight:500;padding:12px 14px;min-height:48px;border-bottom:3px solid transparent}
+nav a[aria-current=page]{color:var(--ink);font-weight:600;border-bottom-color:var(--org)}
+:is(a,button,tr,summary,svg):focus-visible{outline:2px solid var(--s1);outline-offset:-2px}
+main{padding-block:18px 32px}section{display:none}section.on{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.panel{background:var(--panel);border-radius:10px;padding:18px}
+.two{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px}.half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.two>.panel:last-child{display:flex;flex-direction:column}
+@media(max-width:900px){.two,.half{grid-template-columns:minmax(0,1fr)}}
+.sub{color:var(--mute);font-size:14px;margin-top:4px;max-width:70em}
+.fig{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);margin-top:12px;flex:1}
+.fig div{background:var(--panel);padding:12px 10px 12px 0}.fig div:nth-child(even){padding-left:14px}
+.fig div>span{display:block;font-size:14px;color:var(--mute)}.fig b{display:block;font-size:clamp(24px,3vw,32px);line-height:1.2;font-weight:600}.fig small{font-size:13px;color:var(--mute)}
+.lgd{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin:10px 0 4px}.lgd i,.tip i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:4px}.lgd b{font-weight:600;margin-left:5px}
+.lgd .dot{width:11px;height:11px;border-radius:50%;vertical-align:-1px}
+.chart{position:relative}.chart svg{display:block;width:100%}.chart text{fill:var(--mute);font:13px var(--ft)}
+.tip{position:absolute;top:4px;pointer-events:none;background:var(--panel);border:1px solid var(--axis);border-radius:8px;padding:7px 10px;font-size:13px;white-space:nowrap;display:none;z-index:3;box-shadow:0 3px 12px #0002}.tip b{float:right;margin-left:14px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-weight:600;font-size:13px;color:var(--mute);text-align:right;padding:8px;border-bottom:1px solid var(--axis);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child,.l{text-align:left!important}td.w{white-space:normal;min-width:15em;text-align:left}
+td small{color:var(--mute);font-size:13px;margin-left:6px}tr.base td{background:var(--soft)}
+#tb tbody tr{cursor:pointer}#tb tbody tr:hover{background:var(--soft)}#tb tr.sel{background:var(--soft);box-shadow:inset 3px 0 0 var(--org)}
+.up{color:var(--up)}.dn{color:var(--dn)}.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:9px;background:var(--soft);color:var(--mute)}.pill.p{background:var(--upbg);color:var(--up)}.pill.n{background:var(--dnbg);color:var(--dn)}
+.bar{display:grid;grid-template-columns:4.2em minmax(0,1fr) 4.6em;gap:10px;align-items:center;font-size:14px;padding:3px 0}.bar b:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.wide .bar{grid-template-columns:8.4em minmax(0,1fr) 4.6em}.bar .t{position:relative;height:14px;background:linear-gradient(var(--axis),var(--axis)) 50%/1px 100% no-repeat}.bar .t i{position:absolute;top:1px;bottom:1px}
+.dm{display:grid;grid-template-columns:7em minmax(0,1fr) 4em 4em;gap:10px;align-items:center;font-size:14px;border-bottom:1px solid var(--line);min-height:34px}.dm .n{text-align:right;font-variant-numeric:tabular-nums}
+.dm .t{position:relative;height:100%;min-height:33px}.dm .t u{position:absolute;top:0;bottom:0;width:0;border-left:1px solid var(--line)}.dm .t u.z{border-color:var(--axis)}.dm .t u.k{border-left:1.5px dashed var(--mute)}
+.dm .t s{position:absolute;top:50%;height:2px;background:var(--axis);margin-top:-1px}.dm .t i{position:absolute;top:50%;width:12px;height:12px;margin:-6px;border-radius:50%;box-shadow:0 0 0 2px var(--panel)}
+.dm.h{color:var(--mute);font-size:13px}.dm.h .t span{position:absolute;transform:translateX(-50%);bottom:4px}
+@media(max-width:560px){.dm{grid-template-columns:5.2em minmax(0,1fr) 2.8em 2.8em;gap:6px;font-size:13px}}
+.seg{display:flex;flex-wrap:wrap;gap:8px}.seg button{font:500 15px var(--ft);color:var(--ink);background:var(--panel);border:1px solid var(--axis);border-radius:8px;min-height:44px;padding:8px 16px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--hd);color:var(--hdink);border-color:var(--hd)}
+details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--mute);min-height:32px;padding-top:4px}
+.note{padding:0 0 0 1.2em;max-width:70em}.note li{margin:7px 0}
+.heat td{padding:3px}.heat td:first-child{padding-right:10px}.heat td span{display:block;border-radius:4px;padding:6px 4px;text-align:center;background:var(--soft)}.heat td span.up{background:var(--upbg)}.heat td span.dn{background:var(--dnbg)}
+.ty{display:flex;gap:10px 28px;flex-wrap:wrap;margin-top:12px}.ty div{font-size:14px;color:var(--mute)}.ty b{display:block;font-size:22px;font-weight:600;color:var(--ink)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="top"><b>美股策略</b><span id="meta"></span></div>
+<h1 id="h1"></h1><p id="lede"></p>
+</div></header>
+<nav aria-label="页面"><div class="wrap" id="nav"></div></nav>
+<main class="wrap">
+<section id="v-overview">
+<div class="two"><div class="panel"><h2>QQQ 与 200 日均线，近一年</h2><p class="sub">收盘在均线上方才允许持仓，跌破就空仓。</p><div class="lgd" id="lgq"></div><div class="chart" id="cq"></div></div>
+<div class="panel"><h2>现在的状态</h2><div class="fig" id="fig"></div></div></div>
+<div class="two"><div class="panel"><h2>策略近一年走势（起点 100）</h2><p class="sub" id="trk"></p><div class="lgd" id="lgs"></div><div class="chart" id="cs"></div><details><summary>看每月数字</summary><div class="scroll" id="cst"></div></details></div>
+<div class="panel"><h2>合约现价和昨收的差</h2><p class="sub">OKX 合约相对最近一次美股收盘。休市时这里先动，开盘可能跳空。</p><div id="gap" style="margin-top:10px"></div></div></div>
+</section>
+<section id="v-stocks">
+<div class="panel"><h2>14 个品种</h2><p class="sub">点一行看走势和三家交易所对比。收盘价为复权价。</p><div class="scroll"><table id="tb"></table></div></div>
+<div class="panel" id="det"></div>
+</section>
+<section id="v-backtest">
+<div class="panel"><h2>换一批股票，选股策略就跑不赢等权持有</h2><p class="sub">2016 年 7 月到 2026 年 12 月，已扣每边 0.07% 和多头年化 5% 资金费。热门池按今天的热门股挑选，收益偏高；2016 标普 100 更接近真实水平。</p><div class="seg" id="pool" style="margin-top:12px"></div></div>
+<div class="panel"><h2 id="bth"></h2><p class="sub">起点为 1，纵轴为对数刻度。财报双重信号仓位很轻，只列在表里。</p><div class="lgd" id="lgb"></div><div class="chart" id="cb"></div></div>
+<div class="panel"><h2>统计</h2><div class="scroll"><table id="st"></table></div></div>
+<div class="panel"><h2>每年收益（%）</h2><div class="scroll"><table id="yr" class="heat"></table></div></div>
+<div class="panel"><h2>2026 年 5 月 6 日到 12 月 21 日，真实合约重放</h2><p class="sub">Binance 合约价格，三家加权的实际资金费。</p><div class="scroll"><table id="ct"></table></div></div>
+</section>
+<section id="v-factors">
+<div class="panel"><h2>动量在热门股里有效，换成标普 100 就没了</h2><p class="sub">每个因子做多强、做空弱的 t 值，已扣手续费。超过虚线（±2）才算比较可信。</p><div class="seg" id="fk" style="margin-top:12px"></div><div class="lgd"><span><i class="dot" style="background:var(--s2)"></i>热门池</span><span><i class="dot" style="background:var(--s1)"></i>2016 标普 100</span></div><div id="fd"></div></div>
+<div class="panel"><h2>加密货币评分矩阵的 9 项，在美股上</h2><div class="scroll"><table id="mx"></table></div></div>
+<div class="panel"><h2>多因子组合</h2><p class="sub">13 个因子取 1～5 个，共 2379 种。每年只用以前的数据选最好的 10 个，用到下一年，2019 年起的夏普：</p><div class="scroll"><table id="cm"></table></div></div>
+</section>
+<section id="v-earnings">
+<div class="half"><div class="panel"><h2>接下来的财报（预计）</h2><p class="sub">按去年同一季的日期加 52 周推算，可能差几天，以公司公告为准。</p><div class="scroll"><table id="nx"></table></div></div>
+<div class="panel"><h2>财报日最确定的是风险</h2><div class="ty"><div><b>3 倍</b>财报日波动相对平时</div><div><b>37%</b>热门股财报隔夜跳空超过 5%</div><div><b>12%</b>热门股财报隔夜跳空超过 10%</div></div><p class="sub" style="margin-top:14px">止损单挡不住隔夜跳空，财报前应减仓。财报后跟着方向做的主检验没有通过：标普 100 里持有 20 天，扣费前 t 0.5，扣费后 −0.5。</p><p class="sub">“双重信号”指股价反应和盈利同比方向一致：反应最强 20% 且盈利同比最好 40% 做多，反过来做空。它只是一条线索（扣费后 t 0.8 和 1.6），这里只记录，不建议交易。</p><h3 style="margin-top:18px" id="dsh"></h3><div id="ds" style="margin-top:6px"></div></div></div>
+<div class="panel"><h2>最近一年的财报</h2><p class="sub">反应为相对 SPY 的涨跌；之后表现从反应日的下一个交易日开盘算起，最多 20 个交易日，同样相对 SPY。</p><div class="scroll"><table id="ev"></table></div></div>
+</section>
+<section id="v-notes">
+<div class="panel"><h2>跟踪的规则</h2><ul class="note"><li><b>200 日线 + 动量前 5</b>：QQQ 和个股都在 200 日均线上方时，持有近 6 个月涨幅最强的 5 个，按波动率分配，每周最后一个交易日换股，次日开盘成交，杠杆 1 倍。这条规则没有通过换股票池的检验，跟踪它是为了用新数据验证。</li><li><b>QQQ 在 200 日线上才持有</b>：回撤更小，但长期收益低于一直持有。</li><li><b>对照</b>：一直持有 QQQ、14 个品种等权持有。</li></ul></div>
+<div class="panel"><h2>数据来源</h2><ul class="note"><li>股票日线：腾讯财经，复权，只用已收盘的数据。复权价含分红，合约拿不到分红，所以回测略偏高。</li><li>合约：OKX、Gate 实时接口；Binance 只能用公开数据仓库，晚 1～2 天。</li><li>财报：美国证监会。没有分析师预期，用股价反应和盈利同比代替。台积电是外国公司，没有这类公告。</li><li>页面不下单，不连接任何交易账户，也不构成投资建议。</li></ul></div>
+<div class="panel"><h2>已知的缺陷</h2><ul class="note"><li>跟踪的 14 个品种是按今天的热度选的，它们过去一年的好成绩不能当成策略的能力。</li><li>2016 标普 100 名单凭记忆整理，缺少后来退市和被并购的公司。</li><li>合约今年才上市，用到资金费率、持仓、多空比的检验只有 159 个交易日。</li></ul></div>
+<div class="panel" id="errp"><h2>这次没取到的数据</h2><ul class="note" id="err"></ul></div>
+</section>
+</main>
+<script>
+{
+const D=__DATA__,S=__RESEARCH__,$=i=>document.getElementById(i);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),nil=v=>v===null||v===undefined||Number.isNaN(v);
+const sg=(v,d=1)=>nil(v)?'–':(v>0?'+':v<0?'−':'')+Math.abs(v*100).toFixed(d)+'%',cl=v=>nil(v)||!v?'':v>0?'up':'dn';
+const col=(v,d)=>`<span class="${cl(v)}">${sg(v,d)}</span>`,num=(v,d=2)=>nil(v)?'–':(v<0?'−':'')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const usd=v=>nil(v)||!v?'–':v>=1e8?(v/1e8).toFixed(2)+' 亿':v>=1e4?Math.round(v/1e4).toLocaleString('en-US')+' 万':Math.round(v)+'',md=s=>s?s.slice(5):'–';
+const R=Object.fromEntries(D.rows.map(r=>[r.sym,r])),Q=R.QQQ,held=D.rows.filter(r=>r.w>0).sort((a,b)=>b.w-a.w);
+const table=(id,head,rows,left=[])=>{$(id).innerHTML=`<thead><tr>${head.map((h,i)=>`<th${left.includes(i)?' class="l"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody>`};
+
+// line chart: crosshair + one tooltip with every series; arrow keys move it
+function lines(id,o){
+  const box=$(id);box.innerHTML='<svg role="img" tabindex="0"></svg><div class="tip"></div>';
+  const svg=box.firstChild,tip=box.lastChild,n=o.x.length,f=o.log?Math.log:v=>v;svg.setAttribute('aria-label',o.label);let geo,cur=-1;
+  const draw=()=>{
+    const W=box.clientWidth;if(!W)return;const H=o.h||Math.max(240,Math.min(340,W*.42)),L=o.pad||46,Rr=12,T=10,B=26;
+    const all=o.s.flatMap(s=>s.v).filter(v=>!nil(v));let lo=Math.min(...all),hi=Math.max(...all),tk=[];
+    if(o.log){lo=Math.min(lo,1);for(let v=2**Math.floor(Math.log2(lo));v<=hi*1.01;v*=2)if(v>=lo*.99)tk.push(v);while(tk.length>6)tk=tk.filter((_,i)=>i%2===0)}
+    else{const p=(hi-lo)*.06;lo-=p;hi+=p;const raw=(hi-lo)/5.5,m=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].find(k=>k*m>=raw)*m;for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st)tk.push(v)}
+    const x=i=>L+(W-L-Rr)*i/(n-1),y=v=>T+(H-T-B)*(1-(f(v)-f(lo))/(f(hi)-f(lo)));geo={x,L,W,Rr};
+    const xs=[];let last=-99;o.x.forEach((d,i)=>{const k=o.year?d.slice(0,4):d.slice(0,7),pv=i?(o.year?o.x[i-1].slice(0,4):o.x[i-1].slice(0,7)):null;if(i&&k!==pv&&x(i)-last>(o.year?46:62)&&x(i)<W-34){xs.push([i,o.year?k:d.slice(2,4)+'-'+d.slice(5,7)]);last=x(i)}});
+    const path=v=>{let p='',on=0;v.forEach((q,i)=>{if(nil(q)){on=0;return}p+=(on?'L':'M')+x(i).toFixed(1)+' '+y(q).toFixed(1);on=1});return p};
+    svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
+    svg.innerHTML=tk.map(v=>`<line x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-7}" y="${y(v)+4}" text-anchor="end">${o.tick?o.tick(v):v}</text>`).join('')
+      +xs.map(([i,t])=>`<text x="${x(i)}" y="${H-7}" text-anchor="middle">${t}</text>`).join('')
+      +(o.mark>0?`<line x1="${x(o.mark)}" x2="${x(o.mark)}" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 4"/>`:'')
+      +o.s.map(s=>`<path d="${path(s.v)}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`).join('')
+      +`<g class="cr"></g>`;geo.y=y;geo.H=H;geo.B=B;geo.T=T;if(cur>=0)show(cur)};
+  const show=i=>{cur=i;const g=svg.querySelector('.cr'),X=geo.x(i);
+    g.innerHTML=`<line x1="${X}" x2="${X}" y1="${geo.T}" y2="${geo.H-geo.B}" stroke="var(--axis)"/>`+o.s.filter(s=>!nil(s.v[i])).map(s=>`<circle cx="${X}" cy="${geo.y(s.v[i])}" r="4" fill="${s.c}" stroke="var(--panel)" stroke-width="2"/>`).join('');
+    tip.innerHTML=`<div>${esc(o.x[i])}</div>`+o.s.map(s=>`<div><b>${o.fmt(s.v[i])}</b><i style="background:${s.c}"></i>${esc(s.n)}</div>`).join('');tip.style.display='block';
+    const w=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(geo.W-w,X>geo.W/2?X-w-12:X+12))+'px'};
+  const hide=()=>{cur=-1;tip.style.display='none';const g=svg.querySelector('.cr');if(g)g.innerHTML=''};
+  svg.onpointermove=e=>{const r=svg.getBoundingClientRect();show(Math.max(0,Math.min(n-1,Math.round((e.clientX-r.left-geo.L)/(geo.W-geo.L-geo.Rr)*(n-1)))))};
+  svg.onpointerleave=hide;svg.onblur=hide;svg.onkeydown=e=>{const k={ArrowLeft:-1,ArrowRight:1}[e.key];if(k&&geo){e.preventDefault();show(Math.max(0,Math.min(n-1,(cur<0?n-1:cur)+k)))}};
+  box._ro?.disconnect();box._ro=new ResizeObserver(draw);box._ro.observe(box);draw()}
+const legend=(id,s,fmt)=>$(id).innerHTML=s.map(k=>`<span><i style="background:${k.c}"></i>${esc(k.n)}${fmt?`<b>${fmt(k.v[k.v.length-1])}</b>`:''}</span>`).join('');
+
+const bars=g=>{const mx=Math.max(.01,...g.map(x=>Math.abs(x[1])));return g.map(([s,v])=>`<div class="bar"><b>${esc(s)}</b><span class="t"><i style="${v<0?'right:50%;border-radius:4px 0 0 4px':'left:50%;border-radius:0 4px 4px 0'};width:${Math.abs(v)/mx*49}%;background:var(--${v<0?'dn':'up'})"></i></span><b>${col(v)}</b></div>`).join('')};
+// header
+const age=(Date.now()-Date.parse(D.generated))/36e5,loc=new Date(D.generated).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+$('meta').textContent=`美股收盘 ${D.asof} · 合约更新 ${loc}`+(age>26?` · 已 ${Math.floor(age/24)||1} 天没有更新`:'');
+$('h1').textContent=D.qqq_on?(held.length?`QQQ 在 200 日均线上方，规则持有 ${held.length} 个品种`:'QQQ 在 200 日均线上方，等本周换股日建仓'):'QQQ 跌破 200 日均线，按规则应当空仓';
+$('lede').textContent='目前还没有经得起检验、可以上真钱的美股选股策略。这里只跟踪和记录，不下单。';
+
+// overview
+{const s=[{n:'QQQ 收盘',c:'var(--s1)',v:Q.c},{n:'200 日均线',c:'var(--s2)',v:Q.m}];legend('lgq',s,v=>num(v));lines('cq',{x:D.days,s,label:'QQQ 收盘价与 200 日均线，近一年',fmt:v=>num(v)});
+const n=D.rows.filter(r=>r.above).length,nx=D.rows.filter(r=>r.next_er).sort((a,b)=>a.next_er<b.next_er?-1:1)[0];
+$('fig').innerHTML=[['QQQ 距 200 日线',col(Q.gap),`${D.qqq_on?'站上':'跌破'}于 ${D.qqq_since}`],['在均线上方',`${n} / ${D.rows.length}`,'个品种'],['规则持仓',held.length?held.length+' 个':'空仓',held.length?held.map(r=>r.sym+' '+Math.round(r.w*100)+'%').join('、'):'QQQ 重新站上均线后才建仓'],['最近的财报',nx?esc(nx.sym):'–',nx?`预计 ${nx.next_er}`:'']].map(([a,b,c])=>`<div><span>${a}</span><b>${b}</b><small>${c}</small></div>`).join('');
+const cs=[['qqq','一直持有 QQQ','--s1'],['rule','200 日线 + 动量前 5','--s2'],['ew','14 个品种等权','--s3'],['qqq_ma','QQQ 在 200 日线上才持有','--s4']].map(([k,n,c])=>({n,c:`var(${c})`,v:D.curves[k]}));
+const t0=D.curve_days.indexOf(D.track);
+$('trk').textContent=t0>=0&&t0<D.curve_days.length-1?`虚线右边是 ${D.track} 开始的实际跟踪：`+cs.map(s=>`${s.n} ${sg(s.v[s.v.length-1]/s.v[t0]-1)}`).join('，')+'。虚线左边是回测。':`全部是回测，实际跟踪从 ${D.track} 收盘开始。14 个品种是按今天的热度选的，过去的成绩偏高。`;
+legend('lgs',cs,v=>num(v,1));lines('cs',{x:D.curve_days,s:cs,mark:t0,label:'四种做法近一年净值',fmt:v=>num(v,1)});
+const me=D.curve_days.map((d,i)=>i).filter(i=>i===D.curve_days.length-1||D.curve_days[i].slice(0,7)!==D.curve_days[i+1].slice(0,7));
+$('cst').innerHTML=`<table><thead><tr><th>日期</th>${cs.map(s=>`<th>${s.n}</th>`).join('')}</tr></thead><tbody>${me.map(i=>`<tr><td>${D.curve_days[i]}</td>${cs.map(s=>`<td>${num(s.v[i],1)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const g=D.rows.map(r=>[r.sym,r.venues.OKX?r.venues.OKX.price/r.close-1:null]).filter(x=>!nil(x[1])).sort((a,b)=>a[1]-b[1]);
+$('gap').innerHTML=bars(g)||'<p class="sub">OKX 数据这次没取到。</p>'}
+
+// stocks
+let sel=D.rows[2]?.sym||'QQQ';
+const drawT=()=>{table('tb',['品种','收盘','当日','合约现价','较收盘','距 200 日线','6 个月涨幅','强弱排名','规则仓位','资金费年化','三家持仓','预计财报'],D.rows.map(r=>{const o=r.venues.OKX||r.venues.Gate,oi=Object.values(r.venues).reduce((a,v)=>a+(v?.oi_usd||0),0);
+  return `<tr data-s="${r.sym}" tabindex="0" class="${r.sym===sel?'sel':''}"><td><b>${r.sym}</b><small>${r.name}</small></td><td>${num(r.close)}</td><td>${col(r.chg)}</td><td>${num(o?.price)}</td><td>${o?col(o.price/r.close-1):'–'}</td><td><span class="pill ${r.above?'p':'n'}">${sg(r.gap)}</span></td><td>${col(r.mom)}</td><td>${r.rank}</td><td>${r.w?Math.round(r.w*100)+'%':'空仓'}</td><td>${nil(r.venues.OKX?.funding_annual_30d)?'–':num(r.venues.OKX.funding_annual_30d,1)+'%'}</td><td>${usd(oi)}</td><td>${md(r.next_er)}</td></tr>`}));
+  const r=R[sel],V=r.venues,ex=['OKX','Gate','Binance'];
+  $('det').innerHTML=`<h2>${r.sym} ${r.name}</h2><div class="ty"><div><b>${num(r.close)}</b>收盘 ${D.asof}</div><div><b>${num(r.ma200)}</b>200 日均线</div><div><b>${sg(r.mom)}</b>6 个月涨幅，第 ${r.rank} / ${D.rows.length}</div><div><b>${num(r.vol_y*100,0)}%</b>年化波动</div></div><div class="lgd" id="lgd"></div><div class="chart" id="cd"></div><h3 style="margin-top:18px">三家交易所的合约</h3><div class="scroll"><table id="vt"></table></div><p class="sub">持仓为单边口径。Binance 是 ${esc(V.Binance?.as_of||'–')} 的数据。</p>`;
+  const s=[{n:'收盘',c:'var(--s1)',v:r.c},{n:'200 日均线',c:'var(--s2)',v:r.m}];legend('lgd',s,v=>num(v));lines('cd',{x:D.days,s,label:r.sym+' 收盘价与 200 日均线',fmt:v=>num(v)});
+  table('vt',['交易所','价格','买卖价差','24 小时成交','持仓','资金费年化（近 30 天）','账户多空比'],ex.map(e=>{const v=V[e];return v?`<tr><td>${e}</td><td>${num(v.price)}</td><td>${nil(v.spread_bp)?'–':(v.spread_bp/100).toFixed(3)+'%'}</td><td>${usd(v.vol24h_usd)}</td><td>${usd(v.oi_usd)}</td><td>${nil(v.funding_annual_30d)?'–':num(v.funding_annual_30d,1)+'%'}</td><td>${num(v.ls_acct)}</td></tr>`:`<tr><td>${e}</td><td colspan="6" class="l">这次没有数据</td></tr>`}))};
+const pick=(t,go)=>{const r=t.closest?.('tr[data-s]');if(!r)return;sel=r.dataset.s;const x=$('tb').parentNode.scrollLeft;drawT();$('tb').parentNode.scrollLeft=x;if(go)$('tb').querySelector('.sel').focus({preventScroll:true});$('det').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+$('tb').onclick=e=>pick(e.target);$('tb').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e.target,1)}};
+
+// backtest
+const NM={'等权持有(基准)':['等权持有（基准）','--s3'],'200日线+动量前5':['200 日线 + 动量前 5','--s2'],'每只在200日线上持有':['每只在 200 日线上才持有','--s4'],'矩阵价格4项 只做多':['矩阵价格 4 项，只做多','--s5'],'财报双重信号(SPY对冲)':['财报双重信号（SPY 对冲）',null],'持有(基准)':['一直持有 QQQ','--s1'],'200日线上持有':['QQQ 在 200 日线上才持有',null]};
+let pool='标普100';const seg=(id,opts,get,set)=>{const d=()=>{$(id).innerHTML=opts.map(([k,n])=>`<button type="button" data-k="${k}" aria-pressed="${k===get()}">${n}</button>`).join('')};$(id).onclick=e=>{const k=e.target.dataset?.k;if(k){set(k);d()}};d()};
+const drawB=()=>{const rs=[...S.stats.filter(r=>r.pool===pool),...S.stats.filter(r=>r.pool==='QQQ')],lab=pool==='标普100'?'2016 标普 100':'热门池';
+  $('bth').textContent=`${lab}：各策略净值`;const s=rs.filter(r=>NM[r.name][1]).map(r=>({n:NM[r.name][0],c:`var(${NM[r.name][1]})`,v:r.curve}));legend('lgb',s,v=>num(v,1)+' 倍');lines('cb',{x:S.months,s,log:1,year:1,label:lab+'各策略净值，对数刻度',fmt:v=>num(v)+' 倍',tick:v=>v<1?v.toFixed(2).replace(/0$/,''):v});
+  const b=r=>/基准/.test(r.name)?' class="base"':'',v=x=>nil(x)||x===''?'–':esc(x).replace(/-/g,'−').replace('/',' / ');
+  table('st',['策略','年化','夏普','前五年 / 后五年夏普','最大回撤','赚钱月份','赚钱年份','最差一年','笔数','胜率','盈亏比'],rs.map(r=>`<tr${b(r)}><td>${NM[r.name][0]}</td>${['年化','夏普','前/后','回撤','月胜率','正年份','最差年','笔数','胜率','盈亏比'].map(k=>`<td>${v(k==='夏普'?r[k].toFixed(2):r[k])}</td>`).join('')}</tr>`));
+  const ys=Object.keys(S.stats[0].years);table('yr',['策略',...ys],rs.map(r=>`<tr><td>${NM[r.name][0]}</td>${ys.map(y=>`<td><span class="${cl(r.years[y])}">${(r.years[y]>0?'+':r.years[y]<0?'−':'')+Math.abs(r.years[y])}</span></td>`).join('')}</tr>`))};
+seg('pool',[['标普100',`2016 标普 100（${S.n_sp} 只）`],['热门池',`热门池（${S.n_hot} 只）`]],()=>pool,k=>{pool=k;drawB()});
+table('ct',['做法','12 只大盘股','68 只（有历史的）'],[['200 日线 + 动量前 5',-.112,-.195],['等权持有',-.041,-.139],['矩阵 8 项 ±4，多空都做',-.203,-.068],['QQQ 一直持有',-.05,null]].map(r=>`<tr><td>${r[0]}</td><td>${col(r[1])}</td><td>${nil(r[2])?'–':col(r[2])}</td></tr>`));
+
+// factors
+const FN={'动量6月':'6 个月动量','动量12月':'12 个月动量','动量3月':'3 个月动量','EMA50偏离':'EMA50 偏离','均线20/60':'均线 20/60','200日线偏离':'200 日线偏离','52周高点':'52 周高点','5日反转':'5 日反转','21日反转':'21 日反转'};let fk=0;const drawF=()=>{const p=v=>Math.max(1,Math.min(99,50+v/4*50)),g=[-2,0,2];
+  $('fd').innerHTML=`<div class="dm h"><span>因子</span><span class="t">${g.map(v=>`<span style="left:${p(v)}%">${v<0?'−2':v}</span>`).join('')}</span><span class="n">热门</span><span class="n">标普</span></div>`+Object.entries(S.factors).sort((a,b)=>b[1].hot[0]-a[1].hot[0]).map(([k,v])=>{const a=v.hot[fk],b=v.sp[fk],t=x=>(x<0?'−':'')+Math.abs(x).toFixed(1);return `<div class="dm"><span>${FN[k]||k}</span><span class="t" title="${FN[k]||k}：热门池 ${t(a)}，标普 100 ${t(b)}"><u class="k" style="left:${p(-2)}%"></u><u class="z" style="left:50%"></u><u class="k" style="left:${p(2)}%"></u><s style="left:${Math.min(p(a),p(b))}%;width:${Math.abs(p(a)-p(b))}%"></s><i style="left:${p(b)}%;background:var(--s1)"></i><i style="left:${p(a)}%;background:var(--s2)"></i></span><b class="n">${t(a)}</b><b class="n">${t(b)}</b></div>`}).join('')};
+seg('fk',[['0','整体'],['1','行业内选股'],['2','押行业']],()=>String(fk),k=>{fk=+k;drawF()});
+table('mx',['项目','结论','原因'],[['均线 20/60','部分适用','只做多有用，做空亏钱'],['趋势 EMA50','部分适用','同上，不如 200 日均线'],['RSI 50','去掉','和 EMA50 高度重复，相关性 0.83'],['周线突破','去掉','只做多还不如一直持有'],['CVD','不适用','55% 的时间都判为偏空，门槛不适合股票'],['持仓量','没看到作用','只有 159 个交易日，不能完全否定'],['资金费率','只当成本','近一半时间费率正好是 0'],['散户多空比','没看到作用','在加密货币上是关键项，在股票上没有效果'],['链上大户','没法测','没有历史数据']].map(r=>`<tr><td><b>${r[0]}</b></td><td class="l">${r[1]}</td><td class="w">${r[2]}</td></tr>`),[1,2]);
+table('cm',['做法','热门池','2016 标普 100'],[['多空',.70,-.48],['行业中性多空',.52,-.31],['只做多，相对等权的超额',.90,-.42]].map(r=>`<tr><td>${r[0]}</td><td>${num(r[1])}</td><td>${num(r[2])}</td></tr>`));
+
+// earnings
+{const nx=D.rows.filter(r=>r.next_er).sort((a,b)=>a.next_er<b.next_er?-1:1),day=s=>{const[a,b,c]=s.split('-').map(Number),n=new Date();return Math.round((new Date(a,b-1,c)-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5)};
+table('nx',['品种','预计日期','还有','规则仓位'],nx.map(r=>{const d=day(r.next_er);return `<tr><td><b>${r.sym}</b><small>${r.name}</small></td><td>${r.next_er}</td><td>${d>=0?d+' 天':'应已发布'}</td><td>${r.w?Math.round(r.w*100)+'%':'空仓'}</td></tr>`}));
+const sc=g=>nil(g)?'–':g>.02?'<span class="up">增长</span>':g<-.02?'<span class="dn">下降</span>':'持平';
+table('ev',['品种','反应日','当天反应','相当于平时波动','盈利同比','双重信号','之后表现','已过天数'],D.events.map(e=>`<tr><td><b>${esc(e.sym)}</b></td><td>${e.day||'等开盘'}</td><td>${col(e.react)}</td><td>${nil(e.z)?'–':num(Math.abs(e.z),1)+' 倍'}</td><td>${sc(e.eps_g)}</td><td>${e.dir>0?'<span class="pill p">做多</span>':e.dir<0?'<span class="pill n">做空</span>':'无'}</td><td>${col(e.after)}</td><td>${nil(e.held)?'–':e.held+' 天'}</td></tr>`))}
+{const g=D.events.filter(e=>e.dir&&!nil(e.after)).map(e=>[`${e.sym} ${e.day.slice(5)} ${e.dir>0?'多':'空'}`,e.after*e.dir]),m=g.reduce((a,x)=>a+x[1],0)/(g.length||1);
+$('dsh').textContent=g.length?`近一年 ${g.length} 次双重信号，跟着做平均 ${sg(m)}`:'近一年没有双重信号';$('ds').className='wide';$('ds').innerHTML=bars(g)}
+$('errp').hidden=!D.errors.length;$('err').innerHTML=D.errors.map(e=>`<li>${esc(e)}</li>`).join('');
+
+// views
+const VW=[['overview','总览'],['stocks','个股'],['backtest','策略回测'],['factors','因子检验'],['earnings','财报'],['notes','说明']];
+$('nav').innerHTML=VW.map(([k,n])=>`<a href="#${k}">${n}</a>`).join('');
+const go=()=>{const h=location.hash.slice(1),k=VW.some(v=>v[0]===h)?h:'overview';VW.forEach(([v])=>$('v-'+v).classList.toggle('on',v===k));for(const a of $('nav').children)a.hash==='#'+k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')};
+drawT();drawB();drawF();addEventListener('hashchange',()=>{go();scrollTo(0,0)});go();
+}
+</script>
+</body>
+</html>
