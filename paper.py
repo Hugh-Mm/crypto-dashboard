@@ -12,6 +12,7 @@
     只按分数退出，权益不够维持保证金就全部爆仓（state/paper_whale.json，run_whale）
   E 十天止亏：信号和规则同 A，另加：满 10 天还在亏就平（state/paper_10d.json）
   F 限时止盈：信号和规则同 C，另加：满 7 天没到 2R 平一半，满 14 天没到全平（state/paper_714.json）
+  G 强弱分工：信号和规则同 A，但只做多市值排名前 5、只做空后 5，每笔风险 1.5%（state/paper_sw.json）
 状态文件里有全部成交记录，页面用的数据由 run() 返回。
 """
 import datetime as dt, json, math, os
@@ -23,7 +24,6 @@ EXIT = 0                 # 多单 ≤ 0、空单 ≥ 0 平仓
 STOP_ATR = 2.0           # 止损距离 = 2 × 日线 ATR(14)，只用已收盘的日线
 TP1_R, TP1_FRAC = 2.0, 0.5   # 盈利到 2R 平一半，止损移到保本
 RISK, MAX_HEAT = 0.01, 0.08  # 单笔 / 合计到止损的亏损占权益比例
-MIN_RISK = 0.005         # 剩余风险额度不足权益 0.5% 时不再开仓
 COOL_H = 24              # 止损后同币同方向的冷却时间
 FEE, SLIP = 0.0005, 0.0002   # 每边手续费（OKX 普通用户吃单）与滑点
 MIN_ITEMS = 7            # 9 项里拿到的少于 7 项时，这个币不开仓、也不按分数平仓
@@ -32,8 +32,9 @@ COMBO_ENTRY, COMBO_MIN = 2, 4
 # (页面数据的键, 状态文件, 名称, 开仓门槛, 至少要有几项数据)
 ACCOUNTS = [("paper", "paper.json", "矩阵账户", ENTRY, MIN_ITEMS), ("paper_combo", "paper_combo.json", "组合账户", COMBO_ENTRY, COMBO_MIN),
             ("paper_super", "paper_super.json", "超级账户", 5, 12), ("paper_whale", "paper_whale.json", "鲸鱼策略", ENTRY, MIN_ITEMS),
-            ("paper_10d", "paper_10d.json", "十天止亏", ENTRY, MIN_ITEMS), ("paper_714", "paper_714.json", "限时止盈", 5, 12)]
-SIGNAL = {"paper_whale": "paper", "paper_10d": "paper", "paper_714": "paper_super"}   # 信号和哪个账户相同
+            ("paper_10d", "paper_10d.json", "十天止亏", ENTRY, MIN_ITEMS), ("paper_714", "paper_714.json", "限时止盈", 5, 12),
+            ("paper_sw", "paper_sw.json", "强弱分工", ENTRY, MIN_ITEMS)]
+SIGNAL = {"paper_whale": "paper", "paper_10d": "paper", "paper_714": "paper_super", "paper_sw": "paper"}   # 信号和哪个账户相同
 # 到期规则，只对还没到 2R 的仓位：(满几天, 只平亏损的, 平掉现有仓位的比例, 原因)。到期全平后，等信号消失过一次才再开同方向
 LIMITS = {"paper_10d": ((10, True, 1.0, "满 10 天还亏"),),
           "paper_714": ((7, False, 0.5, "满 7 天平一半"), (14, False, 1.0, "满 14 天没到 2R"))}
@@ -43,6 +44,9 @@ W_FIRST, W_ADD_ATR = 0.5, 1.0                         # 先开一半；从开仓
 W_MMR = 0.01                                          # 权益低于仓位名义价值的 1% 时爆仓
 BAR = 300_000            # 5 分钟
 COST = FEE + SLIP
+
+
+OPTS = {**{k: {"limits": v} for k, v in LIMITS.items()}, "paper_sw": {"side": True, "risk": 0.015}}   # 传给 run() 的额外参数
 
 
 def iso(ms):
@@ -231,8 +235,9 @@ def time_limits(st, p, limits, now):
     return False
 
 
-def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS, limits=()):
-    """coins：[{sym, tier, atr, total, n}]。返回 (新状态, 页面数据)。"""
+def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS, limits=(), side=False, risk=RISK):
+    """coins：[{sym, tier, atr, total, n, rank}]。side：只做多排名前一半、只做空后一半。risk：每笔风险。返回 (新状态, 页面数据)。"""
+    each = risk
     st = st or new_state(now)
     warn, last, by = [], {}, {c["sym"]: c for c in coins}
     core = [c for c in coins if c["tier"] != "watch"]
@@ -287,6 +292,8 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
         return st["balance"] + sum(p["dir"] * (p["last"] - p["entry"]) * p["qty"] for p in st["positions"].values())
 
     signals = {}
+    place = {c["sym"]: i for i, c in enumerate(sorted(core, key=lambda c: c.get("rank") or 999))} if side else {}
+    half = len(core) // 2
     for c in sorted(core, key=lambda c: -abs(c["total"])):
         sym, s = c["sym"], c["total"]
         d = 1 if s >= entry else -1 if s <= -entry else 0
@@ -303,6 +310,9 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
         if c["n"] < min_items:
             row["state"] = f"只拿到 {c['n']} 项评分，不开仓"
             continue
+        if side and (place[sym] >= half if d > 0 else place[sym] < len(core) - half):
+            row["state"] = f"排名第 {place[sym] + 1}，" + (f"只做空后 {half} 名" if d < 0 else f"只做多前 {half} 名")
+            continue
         if sym not in last or not c["atr"]:
             row["state"] = "缺少价格或 ATR，不开仓"
             continue
@@ -315,8 +325,8 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
             continue
         eq, px = equity(), last[sym]
         dist = STOP_ATR * c["atr"]
-        risk = min(RISK * eq, MAX_HEAT * eq - heat(st))
-        if risk < MIN_RISK * eq:
+        risk = min(each * eq, MAX_HEAT * eq - heat(st))
+        if risk < each / 2 * eq:                 # 剩余额度不够半笔就不开
             row["state"] = f"合计风险已到 {MAX_HEAT:.0%} 上限，不开仓"
             continue
         if dist >= px:
@@ -345,6 +355,7 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
     st["curve"].append({"t": iso(now), "equity": round(eq, 2), "balance": round(st["balance"], 2)})
     st["updated"] = iso(now)
     v = view(st, eq, [signals[c["sym"]] for c in core], warn, entry, min_items)
+    v["rules"].update(risk=each, side=half if side else None)
     if limits:
         v["rules"]["limits"] = [{"days": x[0], "losing": x[1], "frac": x[2]} for x in limits]
         for q in v["positions"]:                 # 下一个到期时间

@@ -1031,8 +1031,8 @@ def main():
     pstates, pviews = {}, {}
     for key, fname, name, entry, least in paper.ACCOUNTS:
         def go():
-            pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": t, "n": n} for c in coins for t, n in [signal(key, c)]]
-            return (paper.run_whale if key == paper.WHALE else paper.run)(paper.load(os.path.join(STATE, fname)), pin, int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), entry, least, **({"limits": paper.LIMITS[key]} if key in paper.LIMITS else {}))
+            pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": t, "n": n, "rank": c.get("rank30")} for c in coins for t, n in [signal(key, c)]]
+            return (paper.run_whale if key == paper.WHALE else paper.run)(paper.load(os.path.join(STATE, fname)), pin, int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), entry, least, **paper.OPTS.get(key, {}))
         pstates[key], pviews[key] = safe(go, (None, None), name)
         for w in (pviews[key] or {}).get("warn", []):
             log(f"  [paper] {name}：{w}")

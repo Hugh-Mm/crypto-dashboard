@@ -200,6 +200,20 @@ class T(unittest.TestCase):
         st, v = self.lim(st, "paper_714", -5, 15, [(85, 90, 84, 88)], 88)
         self.assertEqual((len(v["positions"]), v["positions"][0]["due"], v["closed"]), (1, None, []))
 
+    def test_strong_weak_account(self):
+        cs = [{**coin(f"C{i}", -4 if i % 2 else 4), "rank": 10 - i} for i in range(10)]     # C9 排第 1，C0 排第 10
+        gb = lambda s, since: bars(T0, (), 100.0)
+        st, v = P.run(None, cs, T0, gb, lambda s, t: [], **P.OPTS["paper_sw"])
+        self.assertEqual({p["sym"]: p["dir"] for p in v["positions"]}, {"C8": 1, "C6": 1, "C3": -1, "C1": -1})   # 多：排名 2、4；空：排名 7、9
+        self.assertAlmostEqual(v["positions"][0]["risk"], 300, 0)
+        self.assertEqual((v["rules"]["risk"], v["rules"]["side"]), (0.015, 5))
+        self.assertEqual({s["sym"]: s["state"] for s in v["signals"]}["C9"], "排名第 1，只做空后 5 名")
+        self.assertEqual({s["sym"]: s["state"] for s in v["signals"]}["C0"], "排名第 10，只做多前 5 名")
+        for c in cs:                                                    # 排名互换后，已有仓位不受影响
+            c["rank"] = 11 - c["rank"]
+        _, v = P.run(st, cs, T0 + 8 * H, lambda s, t: bars(t if t is not None else T0, [(100, 100, 100, 100)], 100.0), lambda s, t: [], **P.OPTS["paper_sw"])
+        self.assertTrue({"C8", "C6", "C3", "C1"} <= {p["sym"] for p in v["positions"]})
+
     # ---------- 鲸鱼策略 ----------
     def whale(self, st, coins, now, rows=(), last=100.0, funding=()):
         st = copy.deepcopy(st)
