@@ -185,6 +185,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   <button role="tab" data-v="options" id="t-options">期权</button>
   <button role="tab" data-v="cftc" id="t-cftc">机构持仓</button>
   <button role="tab" data-v="whales" id="t-whales">链上大户</button>
+  <button role="tab" data-v="paper" id="t-paper">纸上交易</button>
   <button role="tab" data-v="market" id="t-market">市场与宏观</button>
   <button role="tab" data-v="rules" id="t-rules">规则与跟踪</button>
 </div></nav>
@@ -231,6 +232,23 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
       <div class="panel"><div class="ph"><h2>各币净方向</h2><span class="hint">多头价值 − 空头价值</span></div><div id="wh-net"></div></div>
     </div>
     <div class="panel" style="margin-top:16px"><div class="ph"><h2>入选账户</h2><span class="hint">每个账户列出它在评分矩阵币上的全部仓位</span></div><div class="grid wa" id="wh-acc"></div></div>
+  </section>
+
+  <section id="v-paper" hidden>
+    <div id="pp-warn"></div>
+    <div class="kpis wk" id="pp-kpi" style="margin-top:0"></div>
+    <div class="panel" style="margin-top:16px"><div class="ph"><h2>当前持仓</h2><span class="hint">模拟盘，不下真实订单 · 成交价取 OKX 永续</span></div><div id="pp-pos"></div></div>
+    <div class="panel" style="margin-top:16px"><div class="ph"><h2>已平仓记录</h2><span class="hint" id="pp-clh"></span></div><div id="pp-closed"></div></div>
+    <div class="two" style="margin-top:16px">
+      <div class="stack">
+        <div class="panel"><div class="ph"><h2>权益曲线</h2><span class="hint" id="pp-cvh"></span></div><div class="chart" style="margin-top:0"><div id="ch-paper"></div></div></div>
+        <div class="panel"><h2>交易规则</h2><ul class="notes" id="pp-rules"></ul></div>
+      </div>
+      <div class="stack">
+        <div class="panel"><div class="ph"><h2>本次信号</h2><span class="hint">核心 10 币</span></div><div id="pp-sig"></div></div>
+        <div class="panel"><h2>最近操作</h2><ul class="fp" id="pp-log"></ul></div>
+      </div>
+    </div>
   </section>
 
   <section id="v-market" hidden>
@@ -300,13 +318,13 @@ const meter = t => { const w = Math.min(Math.abs(t), 9) / 9 * 50; return `<span 
 const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
 const day0 = new Date(D.generated_utc.replace(' ', 'T') + ':00Z');
 const dayLabel = (i, n) => { const d = new Date(day0.getTime() - (n - 1 - i) * 86400000); return isNaN(d) ? '' : `${d.getUTCMonth() + 1}-${String(d.getUTCDate()).padStart(2, '0')}`; };
-const charts = [];
+const charts = [], fixedCharts = [];
 let sel = store.get('cd-coin');
 if (!coins.some(c => c.sym === sel)) sel = 'BTC';
 
 // ---- 折线图（带悬停） ----
 const lineChart = (el, vals, opt) => {
-  const v = (vals || []).map(x => num(x) ? x : null);
+  const v = (vals || []).map(x => num(x) ? x : null), lab = opt.lab || (i => dayLabel(i, v.length));
   if (v.filter(num).length < 2) { el.innerHTML = '<p class="lg">没有数据</p>'; return; }
   const w = el.clientWidth || 320, h = opt.h || 120, L = 62, Rp = 8, T = 8, B = 20;
   const vs = v.filter(num); let lo = Math.min(...vs), hi = Math.max(...vs);
@@ -318,7 +336,7 @@ const lineChart = (el, vals, opt) => {
   el.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(opt.title)}">
     ${ticks.map(t => `<line x1="${L}" x2="${w - Rp}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}" stroke="var(--line)"/><text x="${L - 6}" y="${(Y(t) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--mute)">${esc(opt.fmt(t))}</text>`).join('')}
     ${opt.zero && lo < 0 && hi > 0 ? `<line x1="${L}" x2="${w - Rp}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--mute)" stroke-dasharray="3 3"/>` : ''}
-    <text x="${L}" y="${h - 4}" font-size="11" fill="var(--mute)">${dayLabel(0, v.length)}</text><text x="${w - Rp}" y="${h - 4}" font-size="11" fill="var(--mute)" text-anchor="end">${dayLabel(v.length - 1, v.length)}</text>
+    <text x="${L}" y="${h - 4}" font-size="11" fill="var(--mute)">${esc(lab(0))}</text><text x="${w - Rp}" y="${h - 4}" font-size="11" fill="var(--mute)" text-anchor="end">${esc(lab(v.length - 1))}</text>
     <path d="${d}" fill="none" stroke="${opt.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
     <line class="xh" y1="${T}" y2="${h - B}" stroke="var(--mute)" visibility="hidden"/>
     <circle class="dot" r="4.5" fill="${opt.color}" stroke="var(--panel)" stroke-width="2" visibility="hidden"/>
@@ -330,12 +348,12 @@ const lineChart = (el, vals, opt) => {
     if (!num(v[i])) return;
     xh.setAttribute('x1', X(i)); xh.setAttribute('x2', X(i)); xh.setAttribute('visibility', 'visible');
     dot.setAttribute('cx', X(i)); dot.setAttribute('cy', Y(v[i])); dot.setAttribute('visibility', 'visible');
-    tip.textContent = `${dayLabel(i, v.length)} · ${opt.fmt(v[i])}`; tip.style.display = 'block';
+    tip.textContent = `${lab(i)} · ${opt.fmt(v[i])}`; tip.style.display = 'block';
     tip.style.left = Math.min(Math.max(X(i), 70), w - 70) + 'px'; tip.style.top = (Y(v[i]) - 8) + 'px';
   });
   svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; xh.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
 };
-const drawCharts = () => charts.forEach(([id, vals, opt]) => { const el = $(id); if (el && el.offsetParent) lineChart(el, vals, opt); });
+const drawCharts = () => [...charts, ...fixedCharts].forEach(([id, vals, opt]) => { const el = $(id); if (el && el.offsetParent) lineChart(el, vals, opt); });
 
 // ---- 顶部 ----
 const cnt = {b: 0, w: 0, s: 0};
@@ -596,6 +614,59 @@ const renderWhales = () => {
 $('wh-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; wsel = b.dataset.w; store.set('cd-wh', wsel); renderWhales(); });
 renderWhales();
 
+// ---- 纸上交易 ----
+{
+  const P = D.paper, m2 = v => !num(v) ? '—' : '$' + Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2, minimumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2});
+  const sm = v => !num(v) ? '—' : (v >= 0 ? '+' : '−') + m2(v), rr = v => !num(v) ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + 'R';
+  const px = v => !num(v) ? '—' : v >= 1000 ? Math.round(v).toLocaleString('en-US') : v >= 1 ? v.toFixed(2) : v.toPrecision(4);
+  const bj = t => { const d = new Date(t.replace(' ', 'T') + ':00Z').getTime() + 8 * 3600000, x = new Date(d).toISOString(); return x.slice(5, 10) + ' ' + x.slice(11, 16); };
+  const sd = d => `<b class="${d > 0 ? 'up' : 'dn'}" style="font-weight:600">${d > 0 ? '做多' : '做空'}</b>`;
+  if (!P) $('pp-kpi').innerHTML = '<p>本次更新没有算出纸上交易结果，账户状态保持不变，下次会补查。</p>';
+  else {
+    const r = P.rules, empty = t => `<p class="lg">${t}</p>`;
+    $('pp-warn').innerHTML = P.warn.length ? `<div class="panel" style="margin-bottom:16px;border-color:var(--org)"><b>本次有数据没取到：</b>${esc(P.warn.join('；'))}</div>` : '';
+    const k = [
+      ['账户权益', m2(P.equity), `起始 ${m2(P.start_equity)} · <span class="${cls(P.pnl)}">${sm(P.pnl)}（${pc(P.pnl_pct, 2)}）</span>`],
+      ['已平仓盈亏', sm(P.realized), `${P.n_closed} 笔 · 未平仓 <span class="${cls(P.open_net)}">${sm(P.open_net)}</span>`],
+      ['胜率', P.n_closed ? (P.wins / P.n_closed * 100).toFixed(0) + '%' : '—', P.n_closed ? `${P.wins} 胜 ${P.n_closed - P.wins} 负 · 平均每笔 ${rr(P.avg_r)}` : '还没有平仓的单子'],
+      ['盈亏比', f2(P.pf), '总盈利 ÷ 总亏损，大于 1 为赚钱'],
+      ['最大回撤', num(P.max_dd) ? P.max_dd.toFixed(1) + '%' : '—', '按每次更新时的权益计算'],
+      ['实际杠杆', num(P.lev) ? P.lev.toFixed(2) + ' 倍' : '—', `仓位 ${m2(P.gross)} · 占用保证金 ${m2(P.margin)}`],
+      ['全部止损会亏', m2(P.heat), `占权益 ${num(P.heat_pct) ? P.heat_pct.toFixed(1) : '—'}%，上限 ${r.max_heat * 100}%`],
+    ];
+    $('pp-kpi').innerHTML = k.map(x => `<div class="kpi"><span>${esc(x[0])}</span><b>${esc(x[1])}</b><small>${x[2]}</small></div>`).join('');
+    $('pp-pos').innerHTML = !P.positions.length ? empty('现在没有持仓。') : `<div class="grid">${P.positions.map(p => {
+      const dist = v => pc((v / p.last - 1) * 100), t2 = p.tp1_done;
+      return `<div class="acc"><div class="dh"><span><b class="sym">${esc(p.sym)}</b> ${sd(p.dir)}${t2 ? '<span class="tag o">已平一半</span>' : ''}</span><span class="${cls(p.net)}"><b>${sm(p.net)}</b>（${rr(p.r)}）</span></div>
+        <div class="kv" style="margin-top:8px">
+          <div><em>开仓价</em><span>${px(p.entry)}</span></div><div><em>现价</em><span>${px(p.last)}（${pc((p.last / p.entry - 1) * 100)}）</span></div>
+          <div><em>${t2 ? '保本止损' : '止损'}</em><span>${px(p.stop)}（离现价 ${dist(p.stop)}）</span></div><div><em>2R 平一半</em><span>${t2 ? '已完成' : `${px(p.tp1)}（离现价 ${dist(p.tp1)}）`}</span></div>
+          <div><em>仓位</em><span>${m2(p.notional)}</span></div><div><em>保证金（${r.max_lev} 倍）</em><span>${m2(p.margin)}</span></div>
+          <div><em>止损金额（1R）</em><span>${m2(p.risk)}</span></div><div><em>总分 开仓 / 现在</em><span>${sgn(p.score_in)} / ${sgn(p.score)}</span></div>
+          <div><em>开仓时间</em><span>${bj(p.opened)}</span></div><div><em>手续费 / 资金费</em><span>${m2(p.fees)} / ${p.funding > 0 ? '付 ' : p.funding < 0 ? '收 ' : ''}${m2(p.funding)}</span></div>
+        </div></div>`; }).join('')}</div>`;
+    $('pp-cvh').textContent = `从北京时间 ${bj(P.started)} 开始，每次更新记一个点`;
+    if (P.curve.length > 1) fixedCharts.push(['ch-paper', P.curve.map(c => c.equity), {title: '纸上交易账户权益', color: 'var(--sky)', h: 180, fmt: v => m2(v), lab: i => bj(P.curve[i].t)}]);
+    else $('ch-paper').innerHTML = empty('刚开始记录，下次更新后显示曲线。');
+    $('pp-clh').textContent = P.n_closed ? `做多 ${P.side.long.n} 笔 ${sm(P.side.long.pnl)} · 做空 ${P.side.short.n} 笔 ${sm(P.side.short.pnl)}` : '';
+    $('pp-closed').innerHTML = !P.closed.length ? empty('还没有平仓的单子。') : `<div class="scroll"><table><thead><tr><th>币种</th><th class="l">方向</th><th>开仓</th><th>平仓均价</th><th>盈亏</th><th>R</th><th>持有</th><th class="l">原因</th><th>平仓时间</th></tr></thead><tbody>${P.closed.map(c => `<tr><td><b>${esc(c.sym)}</b></td><td class="l">${sd(c.dir)}</td><td>${px(c.entry)}</td><td>${px(c.exit)}</td><td class="${cls(c.pnl)}">${sm(c.pnl)}</td><td class="${cls(c.pnl)}">${rr(c.r)}</td><td>${c.days.toFixed(1)} 天</td><td class="l">${esc((c.tp1 ? '先平一半，' : '') + c.why)}</td><td>${bj(c.closed)}</td></tr>`).join('')}</tbody></table></div>`;
+    $('pp-sig').innerHTML = `<table><thead><tr><th>币种</th><th>总分</th><th class="l">状态</th></tr></thead><tbody>${P.signals.map(s => `<tr><td><b>${esc(s.sym)}</b></td><td><b class="v ${s.dir > 0 ? 'b' : s.dir < 0 ? 's' : ''}">${sgn(s.total)}</b></td><td class="l" style="white-space:normal">${esc(s.state)}${s.opened ? '<span class="tag o">新</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
+    $('pp-log').innerHTML = P.log.map(l => `<li><span class="lg">${bj(l.t)}</span> <b>${esc(l.sym)} ${esc(l.act)}</b> ${px(l.price)}${num(l.pnl) ? ` <span class="${cls(l.pnl)}">${sm(l.pnl)}</span>` : ''}<small class="lc">${esc(l.note)}</small></li>`).join('') || '<li class="lg">还没有操作。</li>';
+    $('pp-rules').innerHTML = [
+      `起始资金 ${m2(P.start_equity)}，全仓模式，只做核心 10 币，每个币同时最多一笔。`,
+      `开仓：总分 ≤ −${r.entry} 开空，≥ +${r.entry} 开多，每次更新（12 小时）检查一次。分数绝对值大的优先，同分按市值。`,
+      `止损：开仓价 ± ${r.stop_atr} 倍日线 ATR（14 天平均波幅），这段距离叫 1R。止损只往有利方向移。`,
+      `止盈：盈利到 ${r.tp1_r}R 先平一半，止损移到保本价；剩下的等分数退出。`,
+      `分数退出：空单总分回到 0 或以上、多单回到 0 或以下时全部平仓。`,
+      `仓位：每笔到止损最多亏权益的 ${r.risk * 100}%，全部持仓合计最多 ${r.max_heat * 100}%；总仓位不超过权益的 ${r.max_lev} 倍。`,
+      `止损后，同一个币同方向 ${r.cool_h} 小时内不再开仓。`,
+      `两次更新之间用 OKX 5 分钟 K 线补查止损止盈；同一根 K 线两边都碰到时按止损算，开盘已越过止损时按开盘价成交。`,
+      `成本：每边手续费 ${(r.fee * 100).toFixed(2)}% + 滑点 ${(r.slip * 100).toFixed(2)}%，资金费按 OKX 实际结算费率计。`,
+      `9 项评分拿到的少于 7 项时，不开仓也不按分数平仓。`,
+      `模拟结果不代表实盘表现，不构成投资建议。`].map(x => `<li>${x}</li>`).join('');
+  }
+}
+
 // ---- 市场与宏观 ----
 {
   const mac = M.macro || {}, cb = M.coinbase_premium || {}, cards = [];
@@ -636,7 +707,7 @@ renderWhales();
 $('foot').textContent = `生成于 ${D.generated_utc} UTC，采集用时 ${D.elapsed_s} 秒。数据来自 CoinGecko、币安（现货镜像与公开数据仓库）、OKX、Gate、Hyperliquid、Coinbase、Deribit、CFTC、FRED、alternative.me 的公开接口。`;
 
 // ---- 交互 ----
-const views = ['overview', 'levels', 'options', 'cftc', 'whales', 'market', 'rules'];
+const views = ['overview', 'levels', 'options', 'cftc', 'whales', 'paper', 'market', 'rules'];
 const show = v => {
   if (!views.includes(v)) v = 'overview';
   views.forEach(x => { $('v-' + x).hidden = x !== v; $('t-' + x).setAttribute('aria-selected', String(x === v)); });
@@ -655,6 +726,7 @@ const pick = e => {
 ['matrix', 'lvtable'].forEach(id => { $(id).addEventListener('click', pick); $(id).addEventListener('keydown', pick); });
 const detailRO = new ResizeObserver(() => drawCharts());
 detailRO.observe($('detail'));
+detailRO.observe($('v-paper'));
 addEventListener('claude:export', e => e.detail.setRows('#matrix', coins.map(c => ({币种: c.sym, 层级: c.tier === 'watch' ? '候补' : '核心', 价格: price(c.price), '24h': pc(c.chg24), '7 天': pc(c.chg7d), '30 天': pc(c.chg30d), 总分: c.score.total, 结论: c.score.verdict, ...Object.fromEntries(KEYS.map(k => [k[1], `${chipTxt(c.score.items[k[0]])} ${c.score.why[k[0]] || ''}`]))}))));
 
 renderDetail();

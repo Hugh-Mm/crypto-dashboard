@@ -15,7 +15,7 @@
 """
 import json, math, os, sys, time, urllib.request, urllib.error, datetime as dt
 from concurrent.futures import ThreadPoolExecutor
-import levels, options_mod, exchanges, whales, merge
+import levels, options_mod, exchanges, whales, merge, paper
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -966,6 +966,7 @@ def main():
             ma={"MA20": m.get("ma20"), "MA60": m.get("ma60"), "EMA50": m.get("ema50"), "MA200": m.get("ma200")},
             walls={"call_wall": o.get("near_call_wall"), "put_wall": o.get("near_put_wall")} if o else None,
             dvol=o.get("dvol"), vol_d1=m.get("_vol_d1"), cvd_h4=m.get("_cvd_h4")), None, f"{sym} levels")
+        m["atr1d_closed"] = paper.atr_closed(m.get("_d1"), time.time() * 1000)
         log(f"  {sym}")
         return m
     with ThreadPoolExecutor(3) as ex:  # 三个币并行；各接口按币种或 IP 限速，超限会自动等待重试
@@ -984,6 +985,14 @@ def main():
     mkt["cftc"] = safe(lambda: cftc_view(mkt["cftc"], coins, dt.datetime.now(dt.timezone.utc).date()), mkt["cftc"], "cftc view")
     mkt["hl_whales"] = hl_whales
 
+    pstate = os.path.join(STATE, "paper.json")
+    pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": c["score"]["total"], "n": c["score"]["n"]} for c in coins]
+    pst, pview = safe(lambda: paper.run(paper.load(pstate), pin, int(time.time() * 1000),
+                                        lambda s, t: paper.okx_bars(okx, s, t), lambda s, t: paper.okx_funding(okx, s, t)),
+                      (None, None), "paper trading")
+    for w in (pview or {}).get("warn", []):
+        log("  [paper] " + w)
+
     ranking = sorted(info.values(), key=lambda e: e["rank30"])
     now = dt.datetime.now(dt.timezone.utc)
     out = {
@@ -998,8 +1007,11 @@ def main():
         "coins": coins,
         "market": mkt,
         "tracking": tracking,
+        "paper": pview,
         "elapsed_s": round(time.time() - t0),
     }
+    if pst:  # 和页面数据一起保存；中途出错时账户状态不变，下次从上次检查的时间补查
+        save_json(pstate, pst)
     save_json(os.path.join(DATA, "latest.json"), out)
     save_json(os.path.join(DATA, "history", now.strftime("%Y-%m-%d") + ".json"), out)
     log(f"完成，用时 {out['elapsed_s']} 秒 -> data/latest.json")

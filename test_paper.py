@@ -1,0 +1,144 @@
+"""python3 test_paper.py：用人造 K 线检查纸上交易的规则和记账。"""
+import copy, unittest
+import paper as P
+
+T0 = 1_800_000_000_000 // P.BAR * P.BAR
+H = 3_600_000
+
+
+def bars(t, rows, last=None):
+    out = [{"t": t + i * P.BAR, "o": o, "h": h, "l": l, "c": c, "done": True} for i, (o, h, l, c) in enumerate(rows)]
+    px = last if last is not None else out[-1]["c"] if out else 100
+    out.append({"t": t + len(rows) * P.BAR, "o": px, "h": px, "l": px, "c": px, "done": False})
+    return out
+
+
+def coin(sym="BTC", total=-4, atr=5.0, tier="core", n=9):
+    return {"sym": sym, "tier": tier, "atr": atr, "total": total, "n": n}
+
+
+def step(st, coins, now, rows=(), last=100.0, funding=()):
+    st = copy.deepcopy(st)
+    gb = lambda s, since: bars(since if since is not None else now // P.BAR * P.BAR, rows, last)
+    return P.run(st, coins, now, gb, lambda s, since: [f for f in funding if f[0] > since])
+
+
+class T(unittest.TestCase):
+    def audit(self, st, v):
+        """权益 = 起始资金 + 已平仓净盈亏 + 持仓净盈亏"""
+        self.assertAlmostEqual(v["equity"], 20000 + v["realized"] + v["open_net"], 6)
+
+    def open(self, **k):
+        st, v = step(None, [coin(**k)], T0)
+        self.audit(st, v)
+        return st, v
+
+    def test_open_short(self):
+        st, v = self.open()
+        p = v["positions"][0]
+        self.assertEqual((p["dir"], p["stop"], p["tp1"]), (-1, 110, 80))
+        self.assertAlmostEqual(p["notional"], 2000)          # 200 美元风险 / 10% 止损
+        self.assertAlmostEqual(v["equity"], 20000 - 2000 * P.COST)
+
+    def test_open_long_and_threshold(self):
+        _, v = self.open(total=4)
+        self.assertEqual((v["positions"][0]["dir"], v["positions"][0]["stop"]), (1, 90))
+        for t in (-3, 3, 0):
+            self.assertEqual(self.open(total=t)[1]["positions"], [])
+        self.assertEqual(self.open(tier="watch")[1]["positions"], [])
+        self.assertEqual(self.open(n=6)[1]["positions"], [])
+
+    def test_stop_and_cooldown(self):
+        st, _ = self.open()
+        st, v = step(st, [coin()], T0 + 12 * H, [(100, 105, 99, 104), (104, 111, 103, 108)], 108)
+        c = v["closed"][0]
+        self.assertEqual((c["why"], c["exit"]), ("止损", 110))
+        self.assertAlmostEqual(c["pnl"], -200 - 2000 * P.COST - 2200 * P.COST)
+        self.assertIn("冷却", v["signals"][0]["state"])
+        self.audit(st, v)
+        _, v2 = step(st, [coin(total=4)], T0 + 12 * H, (), 108)     # 反方向不受冷却限制
+        self.assertEqual(v2["positions"][0]["dir"], 1)
+        _, v3 = step(st, [coin()], T0 + 25 * H, (), 108)
+        self.assertEqual(len(v3["positions"]), 1)
+
+    def test_gap_fills_at_open(self):
+        st, _ = self.open()
+        _, v = step(st, [coin()], T0 + 12 * H, [(115, 116, 114, 115)], 115)
+        self.assertEqual(v["closed"][0]["exit"], 115)
+
+    def test_same_bar_counts_as_stop(self):
+        st, _ = self.open()
+        _, v = step(st, [coin()], T0 + 12 * H, [(100, 111, 79, 100)])
+        self.assertEqual(v["closed"][0]["why"], "止损")
+
+    def test_half_then_breakeven(self):
+        st, _ = self.open()
+        st, v = step(st, [coin()], T0 + 12 * H, [(100, 100, 79, 82)], 82)
+        p = v["positions"][0]
+        self.assertTrue(p["tp1_done"])
+        self.assertAlmostEqual(p["notional"], 10 * 82)
+        self.assertAlmostEqual(p["stop"], 100 * (1 - 2 * P.COST))
+        self.assertEqual(v["heat"], 0)
+        self.audit(st, v)
+        st, v = step(st, [coin()], T0 + 24 * H, [(82, 101, 82, 100)])
+        c = v["closed"][0]
+        self.assertEqual((c["why"], c["tp1"]), ("保本止损", True))
+        self.assertTrue(0.97 < c["r"] < 1.0)
+        self.audit(st, v)
+
+    def test_score_exit(self):
+        st, _ = self.open()
+        _, v = step(st, [coin(total=-1)], T0 + 12 * H, [(100, 101, 95, 96)], 96)
+        self.assertEqual(len(v["positions"]), 1)
+        _, v = step(st, [coin(total=0, n=5)], T0 + 12 * H, [(100, 101, 95, 96)], 96)   # 数据缺太多，不按分数平
+        self.assertEqual(len(v["positions"]), 1)
+        st, v = step(st, [coin(total=0)], T0 + 12 * H, [(100, 101, 95, 96)], 96)
+        self.assertEqual((v["closed"][0]["why"], v["closed"][0]["exit"]), ("分数退出", 96))
+        self.audit(st, v)
+
+    def test_reverse_same_run(self):
+        st, _ = self.open()
+        _, v = step(st, [coin(total=5)], T0 + 12 * H, [(100, 101, 95, 96)], 96)
+        self.assertEqual((v["closed"][0]["dir"], v["positions"][0]["dir"]), (-1, 1))
+
+    def test_funding(self):
+        st, _ = self.open()
+        f = [(T0 + P.BAR, 0.001), (T0 + 2 * P.BAR, -0.0005)]          # 第二次结算对应的 K 线还没收盘
+        st, v = step(st, [coin()], T0 + 2 * P.BAR + 1, [(100, 100, 100, 100)] * 2, 100, f)
+        self.assertAlmostEqual(v["positions"][0]["funding"], -2 + 1)  # 空头收 2、付 1
+        self.audit(st, v)
+        st, v = step(st, [coin()], T0 + 12 * H, [(100, 100, 100, 100)], 100, f)
+        self.assertAlmostEqual(v["positions"][0]["funding"], -1)      # 不重复计
+
+    def test_heat_cap(self):
+        cs = [coin(f"C{i}") for i in range(10)]
+        st, v = step(None, cs, T0)
+        self.assertEqual(len(v["positions"]), 6)
+        self.assertLessEqual(v["heat_pct"], 6.0001 * 1.001)
+        self.audit(st, v)
+
+    def test_leverage_cap(self):
+        st, v = step(None, [coin(f"C{i}", atr=0.05) for i in range(6)], T0)
+        self.assertLessEqual(v["lev"], 5.001)
+        self.audit(st, v)
+
+    def test_fetch_failure_keeps_position(self):
+        st, _ = self.open()
+        def bad(s, t): raise RuntimeError("x")
+        s2, v = P.run(copy.deepcopy(st), [coin(total=3)], T0 + 12 * H, bad, lambda s, t: [])
+        self.assertEqual(s2["positions"]["BTC"]["checked"], st["positions"]["BTC"]["checked"])
+        self.assertTrue(v["warn"])
+
+    def test_dropped_from_list(self):
+        st, _ = self.open()
+        _, v = step(st, [coin("ETH", 0)], T0 + 12 * H, [(100, 100, 100, 100)])
+        self.assertEqual(v["closed"][0]["why"], "移出 15 币名单")
+
+    def test_atr_ignores_today(self):
+        d = 86_400_000
+        k = [{"t": i * d, "h": 102, "l": 98, "c": 100} for i in range(20)] + [{"t": 20 * d, "h": 100, "l": 100, "c": 100}]
+        self.assertAlmostEqual(P.atr_closed(k, 20 * d + 300_000), 4)
+
+
+if __name__ == "__main__":
+    unittest.main()
