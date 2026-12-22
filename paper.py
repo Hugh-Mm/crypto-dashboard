@@ -83,8 +83,9 @@ def new_state(now):
             "positions": {}, "closed": [], "stops": {}, "curve": [], "log": [], "seq": 0}
 
 
-def _log(st, t, sym, act, px, note, pnl=None):
-    st["log"].append({"t": iso(t), "sym": sym, "act": act, "price": px, "note": note, "pnl": pnl})
+def _log(st, t, sym, act, px, note, pid, pnl=None):
+    """pid 是仓位编号，手机提醒靠“账户 + 编号 + 动作”去重（notify.py）。"""
+    st["log"].append({"t": iso(t), "sym": sym, "act": act, "price": px, "note": note, "pnl": pnl, "pid": pid})
 
 
 def _reduce(st, p, qty, px, t, why):
@@ -132,13 +133,13 @@ def replay(st, p, bars, funding):
             why = "保本止损" if p["tp1_done"] else "止损"
             net = _reduce(st, p, p["qty"], px, b["t"], why)
             st["stops"][f"{sym}:{d}"] = b["t"] + BAR
-            _log(st, b["t"], sym, why, px, f"{'多' if d > 0 else '空'}单全部平仓", net)
+            _log(st, b["t"], sym, why, px, f"{'多' if d > 0 else '空'}单全部平仓", p["id"], net)
             return
         if not p["tp1_done"] and d * (fav - p["tp1"]) >= 0:
             net = _reduce(st, p, p["qty0"] * TP1_FRAC, p["tp1"], b["t"], "2R 止盈")
             p["tp1_done"] = True
             p["stop"] = p["entry"] * (1 + d * 2 * COST)
-            _log(st, b["t"], sym, "2R 平一半", p["tp1"], "止损移到保本价", net)
+            _log(st, b["t"], sym, "2R 平一半", p["tp1"], "止损移到保本价", p["id"], net)
         p["checked"] = b["t"] + BAR
     for f in fq:   # 刚结算、对应的 K 线还没收盘
         _fund(st, p, *f, bars[-1]["c"])
@@ -198,7 +199,7 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS)
                 why = "分数退出"
         if why:
             net = _reduce(st, p, p["qty"], last[sym], now, why)
-            _log(st, now, sym, why, last[sym], f"净分 {c['total']:+d}" if c else "不再有评分", net)
+            _log(st, now, sym, why, last[sym], f"净分 {c['total']:+d}" if c else "不再有评分", p["id"], net)
 
     # 3) 新开仓：总分绝对值大的优先，同分按市值排名
     for c in core:
@@ -254,7 +255,7 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS)
             "risk": qty * dist, "realized": 0.0, "fees": fee, "funding": 0.0, "exits": [], "score_in": s, "score": s,
             "last": px, "checked": -(-now // BAR) * BAR, "fund_to": now}
         row["state"], row["opened"] = ("本次开多" if d > 0 else "本次开空"), True
-        _log(st, now, sym, "开多" if d > 0 else "开空", px, f"净分 {s:+d}，止损 {px - d * dist:.6g}")
+        _log(st, now, sym, "开多" if d > 0 else "开空", px, f"净分 {s:+d}，止损 {px - d * dist:.6g}", st["seq"])
 
     eq = equity()
     st["peak"] = max(st["peak"], eq)

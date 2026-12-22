@@ -1,0 +1,30 @@
+name: 纸上交易提醒
+
+on:
+  schedule:
+    - cron: "3-59/10 * * * *" # 每 10 分钟查一次止损和 2R；GitHub 繁忙时会推迟
+  push:
+    branches: [main]
+    paths: ["state/paper*.json", "notify.py", ".github/workflows/alert.yml"] # 每次更新后马上发开仓、平仓
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: # 排队运行，避免同一件事发两次
+  group: paper-alert
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - run: python3 notify.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
