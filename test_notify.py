@@ -91,6 +91,12 @@ class Mine(unittest.TestCase):
     def test_same_bar_is_stop(self):
         self.assertEqual(self.run_([(100, 111, 79, 100)])[0], ["止损"])
 
+    def test_stale(self):
+        t = lambda s: int(__import__("datetime").datetime.fromisoformat(s + "+00:00").timestamp() * 1000)
+        self.assertEqual(N.stale_events("2026-12-22 16:09", t("2026-12-23T02:00:00")), [])
+        e = N.stale_events("2026-12-22 16:09", t("2026-12-23T02:20:00"))
+        self.assertEqual((len(e), e[0][0]), (1, "stale:2026-12-22T16:09"))
+
     def test_super_totals(self):
         self.assertEqual(N.super_totals({"super": {"rows": [{"sym": "BNB", "total": -5, "n": 15}, {"sym": "ADA", "total": 1, "n": 11}]}}), {"BNB": -5})
         self.assertEqual(N.super_totals({}), {})

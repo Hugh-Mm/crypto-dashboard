@@ -998,7 +998,8 @@ def main():
     lv_log = load_json(os.path.join(DATA, "levels_log.json"), {})
     for m in coins:
         if m.get("levels"):
-            m["levels"]["view"] = safe(lambda: levels.view(m["levels"], m.get("_d1"), lv_log, m["sym"]), None, f"{m['sym']} level view")
+            log_m = safe(lambda: levels.fill_log(lv_log, m["sym"], m.get("_d1"), m.get("_h4")), lv_log, f"{m['sym']} level log")
+            m["levels"]["view"] = safe(lambda: levels.view(m["levels"], m.get("_d1"), log_m, m["sym"]), None, f"{m['sym']} level view")
         for x in (m, m.get("gate"), m.get("binance"), m.get("hyperliquid")):
             for k in [k for k in x or {} if k.startswith("_")]:
                 del x[k]
@@ -1031,7 +1032,7 @@ def main():
     pstates, pviews = {}, {}
     for key, fname, name, entry, least in paper.ACCOUNTS:
         def go():
-            pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": t, "n": n, "rank": c.get("rank30")} for c in coins for t, n in [signal(key, c)]]
+            pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": t, "n": n, "rank": c.get("rank30"), "trend": c["score"]["items"].get("trend")} for c in coins for t, n in [signal(key, c)]]
             return (paper.run_whale if key == paper.WHALE else paper.run)(paper.load(os.path.join(STATE, fname)), pin, int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), entry, least, **paper.OPTS.get(key, {}))
         pstates[key], pviews[key] = safe(go, (None, None), name)
         for w in (pviews[key] or {}).get("warn", []):

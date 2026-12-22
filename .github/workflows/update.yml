@@ -1,0 +1,39 @@
+name: 更新数据
+
+on:
+  schedule:
+    - cron: "5 0,8,16 * * *" # 北京时间 08:05、16:05、00:05；GitHub 繁忙时会推迟几分钟到几十分钟
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: 只试跑，不提交
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # 提交数据
+  pages: write # 用 GITHUB_TOKEN 推送不会自动发布网页，要主动请求一次
+  actions: write # 更新后马上跑一次手机提醒
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - if: inputs.dry
+        run: python3 collect.py && python3 render.py && git status --short
+      - if: ${{ !inputs.dry }}
+        run: ./update.sh
+      - if: ${{ !inputs.dry }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --jq .status
+          gh workflow run alert.yml --ref main

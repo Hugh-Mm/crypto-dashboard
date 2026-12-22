@@ -303,6 +303,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 </div></nav>
 
 <main class="wrap">
+  <p class="act w" id="stale" role="alert" style="margin:0 0 16px;font-weight:600" hidden></p>
   <section id="v-overview">
     <div class="stack">
       <div class="panel"><div class="ph"><h2>三个策略的投票</h2><span class="hint">矩阵、组合、超级各一票</span></div><div id="ov-vote"></div></div>
@@ -556,6 +557,10 @@ const drawCharts = () => [...charts, ...fixedCharts].forEach(([id, vals, opt]) =
 const cnt = {b: 0, w: 0, s: 0};
 core.forEach(c => { const t = c.score.total; t >= 3 ? cnt.b++ : t <= -3 ? cnt.s++ : cnt.w++; });
 $('verdict').innerHTML = `<span><b>${cnt.b}</b>偏多</span><span><b>${cnt.w}</b>观望</span><span><b>${cnt.s}</b>偏空</span>`;
+{                                                       // 数据太旧时在最上面标红；正常每 8 小时更新，留 2 小时给推迟
+  const f = () => { const h = (Date.now() - day0.getTime()) / 3600000, on = h > 10; $('stale').hidden = !on; if (on) $('stale').textContent = `数据已经 ${Math.floor(h)} 小时没有更新，自动更新可能停了。评分、推荐和分数退出都是旧的，先不要按它开新仓。`; };
+  f(); setInterval(f, 60000);
+}
 $('meta').textContent = `数据时间 ${D.generated_utc} UTC · 核心 10 币 + 候补 5 币 · 每 8 小时自动更新（北京时间 00:05、08:05、16:05）`;
 const btc = coins.find(c => c.sym === 'BTC') || {}, eth = coins.find(c => c.sym === 'ETH') || {};
 const fg = M.fear_greed, st = M.stablecoins, prem = (M.coinbase_premium || {}).BTC, ob = op.BTC || {};
@@ -929,7 +934,7 @@ renderWhales();
   const draw = () => {
   const P = D[acct], cb = acct === 'paper_combo', sp = ['paper_super', 'paper_714', 'paper_five'].includes(acct), wl = acct === 'paper_whale', lm = ((D[acct] || {}).rules || {}).limits;
   document.querySelectorAll('#pp-seg button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.p === acct)));
-  $('pp-lede').innerHTML = wl ? '信号和矩阵账户完全相同，只换成 Hyperliquid 大户的打法：重仓、集中在 BTC 和 ETH、反弹再加仓、不设止损、拿到信号消失。用来比较打法本身。历史回放赚得多，但账户曾从最高点回撤 84%。' : acct === 'paper_sw' ? '信号和退出规则与矩阵账户完全相同，但只做多市值排名前 5 的币、只做空后 5 的币，每笔风险 1.5%。用来检验“空弱多强”是不是更稳。' : acct === 'paper_five' ? '和仓位计算器的规则一样：超级评分到 ±5 开仓，最多 5 仓，每笔风险 1.5%。用来对照你手动做单的结果，也给以后自动交易作参考。' : acct === 'paper_10d' ? '信号和规则与矩阵账户完全相同，只多一条：开仓满 10 天、还没到过 2R 而且在亏的单子直接平掉。和矩阵账户比，就能看出这条规则有没有用。' : acct === 'paper_714' ? '信号和规则与超级账户完全相同，只多两条：满 7 天没到 2R 先平一半，满 14 天还没到就全平。和超级账户比，就能看出限时有没有用。' : (sp ? '看超级评分 15 条共用标准，多空相差 5 条开仓。' : cb ? '只看 4 项：均线、持仓量、资金费率、散户多空比，多空相差 2 条开仓。均线定方向，另外三项看有没有拥挤。' : '看评分矩阵 9 条标准，多空相差 4 条开仓。') + '矩阵、组合、超级三个账户其他规则完全一样，用来比较哪套信号更赚钱。';
+  $('pp-lede').innerHTML = wl ? '信号和矩阵账户完全相同，只换成 Hyperliquid 大户的打法：重仓、集中在 BTC 和 ETH、反弹再加仓、不设止损、拿到信号消失。用来比较打法本身。历史回放赚得多，但账户曾从最高点回撤 84%。' : acct === 'paper_sw' ? '信号和退出规则与矩阵账户完全相同，但只做多市值排名前 5 的币、只做空后 5 的币，每笔风险 1.5%。用来检验“空弱多强”是不是更稳。' : acct === 'paper_five' ? '和仓位计算器的规则一样：超级评分到 ±5、并且和 BTC 趋势同方向才开仓，最多 5 仓，每笔风险 1.5%。用来对照你手动做单的结果，也给以后自动交易作参考。' : acct === 'paper_10d' ? '信号和规则与矩阵账户完全相同，只多一条：开仓满 10 天、还没到过 2R 而且在亏的单子直接平掉。和矩阵账户比，就能看出这条规则有没有用。' : acct === 'paper_714' ? '信号和规则与超级账户完全相同，只多两条：满 7 天没到 2R 先平一半，满 14 天还没到就全平。和超级账户比，就能看出限时有没有用。' : (sp ? '看超级评分 15 条共用标准，多空相差 5 条开仓。' : cb ? '只看 4 项：均线、持仓量、资金费率、散户多空比，多空相差 2 条开仓。均线定方向，另外三项看有没有拥挤。' : '看评分矩阵 9 条标准，多空相差 4 条开仓。') + '矩阵、组合、超级三个账户其他规则完全一样，用来比较哪套信号更赚钱。';
   fixedCharts.splice(0, fixedCharts.length, ...fixedCharts.filter(x => x[0] !== 'ch-paper'));
   if (!P) { ['pp-warn', 'pp-pos', 'pp-closed', 'pp-sig', 'pp-log', 'pp-rules', 'ch-paper'].forEach(x => { $(x).innerHTML = ''; }); $('pp-kpi').innerHTML = '<p>这个账户本次没有结果，状态保持不变，下次会补查。</p>'; }
   else {
@@ -984,7 +989,7 @@ renderWhales();
       `模拟结果不代表实盘表现，不构成投资建议。`] : [
       `起始资金 ${m2(P.start_equity)}，全仓模式，只做核心 10 币，每个币同时最多一笔。`,
       `开仓：净分 ≤ −${r.entry} 开空，≥ +${r.entry} 开多，每次更新（8 小时）检查一次。${r.max_pos ? '达标的按市值从大到小开。' : '分数绝对值大的优先，同分按市值。'}`,
-      ...(r.max_pos ? [`同时最多 ${r.max_pos} 仓，平了一半的也算一仓；满了就等平掉一仓再开，不换仓。`, '历史回放（每月按当时成交额前 10 名，含资金费，2023 年 10 月起，本金 $304，取 36 次中间值）：+187%、回撤 20%。只还原了 15 条里的 13 条。'] : []),
+      ...(r.max_pos ? [`同时最多 ${r.max_pos} 仓，平了一半的也算一仓；满了就等平掉一仓再开，不换仓。`, '只开和 BTC 趋势同方向的仓（BTC 价格高于 EMA50 只做多，低于只做空，差不到 1% 时都不开）；只管开仓，已有的仓不受影响。', '历史回放（当时成交额前 10 名，含资金费，本金 $304）：调规则用的 2023-10 到 2026-12 为 +153%、回撤 23%；规则没见过的 2020-10 到 2023-10 为 +147%、回撤 25%。只还原了 15 条里的 13 条，2021 年 11 月以前只有 10 条。', '现实预期：年化约 25%～35%、回撤约 30%。平仓不到 200 笔，看不出策略到底有没有优势。'] : []),
       `止损：开仓价 ± ${r.stop_atr} 倍日线 ATR（14 天平均波幅），这段距离叫 1R。止损只往有利方向移。`,
       `止盈：盈利到 ${r.tp1_r}R 先平一半，止损移到保本价；剩下的等分数退出。`,
       `分数退出（净分 = 多的条数 − 空的条数）：空单净分回到 0 或以上、多单回到 0 或以下时全部平仓。`,
@@ -1032,6 +1037,7 @@ renderWhales();
     el('pxh').textContent = `  已填 ${D.generated_utc.slice(5)} UTC 的价格，可改成最新价`;
     calc(); livePx();
   };
+  const btcDir = () => ((coins.find(c => c.sym === 'BTC') || {score: {items: {}}}).score.items || {}).trend;      // 价格对 EMA50
   const planOf = (c, d, e, atr, ac) => {
     const S = c.sym, T = sc(c).total, sd = d > 0 ? '多' : '空', R1 = r.stop_atr * atr, stop = e - d * R1;
     // 按规则的数量：碰到止损亏权益的 r.risk；合计额度不够时减小，剩不到半笔就不开；总仓位不超过 5 倍
@@ -1051,6 +1057,7 @@ renderWhales();
     if (stopped.length) no.unshift(`${S} 刚止损过，同方向要等到 ${hm(Math.max(...stopped) + r.cool_h * 3600000)}`);
     if (sc(c).n < r.min_items) no.unshift(`${S} 只拿到 ${sc(c).n} 条评分`);
     else if (d * T < r.entry) no.unshift(`${S} 超级分 ${sgn(T)}，开${sd}要到 ${sgn(d * r.entry)}`);
+    if (btcDir() !== d) no.unshift(`BTC 趋势${ {1: '向上', '-1': '向下', 0: '不明'}[btcDir()] || '没有数据'}，规则只开和 BTC 同方向的仓`);
     if (!isCore(c)) no.unshift(`${S} 是候补币，只评分不开仓`);
     if (stop <= 0) no.unshift(`${r.stop_atr} 倍 ATR 已经超过现价，止损没有意义`);
     return {eq, no, held, rule, stop, tp: e + d * r.tp1_r * R1, R1};
@@ -1075,7 +1082,7 @@ renderWhales();
     $('cc-rec').innerHTML = `<div class="ph"><h2>推荐做空和做多</h2><span class="hint">超级分 ${hm(day0.getTime())} 更新，价格${live ? '实时' : '为当时价格'}</span></div>
       <p class="act ${ac && !room ? 'w' : ''}">${ac ? `<b>${room ? `还能再开 ${room} 仓` : '现在不能再开新仓'}</b>（已有 ${nOpen} / ${r.max_pos} 仓）。` : ''}${why}${room && can > room ? `达标的有 ${can} 个，从上往下选 ${room} 个。` : ''}点一行看详细价位。</p>
       ${tb(-1, '推荐做空')}${tb(1, '推荐做多')}
-      <p class="lg" style="margin-top:12px">${near.length ? `差 1 分达标：${names(near)}。` : ''}${wt.length ? `候补币达标但规则不开仓：${names(wt)}。` : ''}</p>`;
+      <p class="lg" style="margin-top:12px">BTC 趋势${ {1: '向上，只开多', '-1': '向下，只开空', 0: '不明，暂时都不开'}[btcDir()] || '没有数据，暂时都不开'}。${near.length ? `差 1 分达标：${names(near)}。` : ''}${wt.length ? `候补币达标但规则不开仓：${names(wt)}。` : ''}</p>`;
   };
   const liveRec = async () => {
     await Promise.all(recs().map(async c => { try { const b = await okx(`candles?instId=${c.sym}-USDT-SWAP&bar=1m&limit=1`, 60000); if (b.length) rpx[c.sym] = {v: b[b.length - 1].c}; } catch (e) { delete rpx[c.sym]; } }));

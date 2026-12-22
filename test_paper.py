@@ -216,6 +216,7 @@ class T(unittest.TestCase):
 
     def test_five_account(self):
         cs = [{**coin(f"C{i}", -9 if i == 0 else -5, n=15), "rank": 10 - i} for i in range(10)]     # C9 市值第 1；C0 分数最强但市值最小
+        cs.append({**coin("BTC", 0, n=15), "rank": 11, "trend": -1})
         gb = lambda s, since: bars(T0, (), 100.0)
         st, v = P.run(None, cs, T0, gb, lambda s, t: [], 5, 12, **P.OPTS["paper_five"])
         self.assertEqual({p["sym"] for p in v["positions"]}, {"C9", "C8", "C7", "C6", "C5"})
@@ -226,6 +227,14 @@ class T(unittest.TestCase):
         next(c for c in cs if c["sym"] == "C9")["total"] = 0                                        # 平掉一仓，补上排名下一个
         _, v = P.run(st, cs, T0 + 8 * H, lambda s, t: bars(t if t is not None else T0, [(100, 100, 100, 100)], 100.0), lambda s, t: [], 5, 12, **P.OPTS["paper_five"])
         self.assertEqual({p["sym"] for p in v["positions"]}, {"C8", "C7", "C6", "C5", "C4"})
+
+    def test_with_btc(self):
+        gb, go = lambda s, since: bars(T0, (), 100.0), lambda t: [{**coin("BTC", -6, n=15), "rank": 1, "trend": t}, {**coin("ETH", 6, n=15), "rank": 2, "trend": 1}]
+        f = lambda t: P.run(None, go(t), T0, gb, lambda s, x: [], 5, 12, **P.OPTS["paper_five"])[1]
+        self.assertEqual([p["sym"] for p in f(-1)["positions"]], ["BTC"])
+        self.assertEqual([p["sym"] for p in f(1)["positions"]], ["ETH"])
+        self.assertEqual((f(0)["positions"], f(None)["positions"]), ([], []))
+        self.assertEqual({s["sym"]: s["state"] for s in f(-1)["signals"]}["ETH"], "BTC 趋势向下，不开多")
 
     # ---------- 鲸鱼策略 ----------
     def whale(self, st, coins, now, rows=(), last=100.0, funding=()):

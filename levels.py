@@ -403,6 +403,34 @@ def breakout(d1, log, sym, price):
     return 0, None, None, None
 
 
+def fill_log(log, sym, d1, h4):
+    """突破要看前几天的区域。刚开始记录、或币刚进名单时缺的那几天，用截止到当天 0 点（UTC）的 K 线补算，做法和历史回测一致。
+    只返回补全后的副本，不写回 levels_log.json，免得混进命中率统计。"""
+    out, day_ms = dict(log or {}), 86_400_000
+    if not d1 or not h4:
+        return out
+    now = d1[-1]["t"]                                         # 最后一根是进行中的今天
+    for n in range(2, BREAK_DAYS + 2):
+        t = now - n * day_ms                                  # 收盘日 b 用 b 前一天的区域
+        day = str(utc(t).date())
+        if (out.get(day) or {}).get(sym):
+            continue
+        dd, hh = [b for b in d1 if b["t"] < t], [b for b in h4 if b["t"] + 4 * 3_600_000 <= t]
+        if len(dd) < 80 or len(hh) < 60:
+            continue
+        c = [b["c"] for b in dd]
+        p, sma = c[-1], lambda k: sum(c[-k:]) / k
+        e = sum(c[:50]) / 50
+        for v in c[50:]:
+            e += (v - e) * 2 / 51
+        ma = {"MA20": sma(20), "MA60": sma(60), "EMA50": e, **({"MA200": sma(200)} if len(c) >= 200 else {})}
+        stub = {**dd[-1], "t": t, "o": p, "h": p, "l": p, "c": p, "qv": p * 1e-6, "v": 1e-6, "tbq": p * 5e-7}
+        x = build(dd[-299:] + [stub], hh[-300:], ma=ma)
+        if x:
+            out[day] = {**(out.get(day) or {}), sym: [{"side": k, "lo": z["lo"], "hi": z["hi"], "label": z["label"]} for k in ("support", "resistance") for z in x[k]]}
+    return out
+
+
 def view(L, d1, log, sym):
     """5 项方向判断，合计 ≥ +2 偏多，≤ −2 偏空。"""
     p, a, s, why = L["price"], L["atr1d"], {}, {}

@@ -13,7 +13,7 @@
   E 十天止亏：信号和规则同 A，另加：满 10 天还在亏就平（state/paper_10d.json）
   F 限时止盈：信号和规则同 C，另加：满 7 天没到 2R 平一半，满 14 天没到全平（state/paper_714.json）
   G 强弱分工：信号和规则同 A，但只做多市值排名前 5、只做空后 5，每笔风险 1.5%（state/paper_sw.json）
-  H 五仓策略：信号和退出同 C，但最多 5 仓、每笔风险 1.5%、按市值先后开，和网页仓位计算器的规则一样（state/paper_five.json）
+  H 五仓策略：信号和退出同 C，但最多 5 仓、每笔风险 1.5%、按市值先后开、只开和 BTC 趋势同方向的，和网页仓位计算器的规则一样（state/paper_five.json）
 状态文件里有全部成交记录，页面用的数据由 run() 返回。
 """
 import datetime as dt, json, math, os
@@ -47,7 +47,7 @@ BAR = 300_000            # 5 分钟
 COST = FEE + SLIP
 
 
-OPTS = {**{k: {"limits": v} for k, v in LIMITS.items()}, "paper_sw": {"side": True, "risk": 0.015}, "paper_five": {"max_pos": 5, "risk": 0.015, "start": 313.42}}   # 传给 run() 的额外参数
+OPTS = {**{k: {"limits": v} for k, v in LIMITS.items()}, "paper_sw": {"side": True, "risk": 0.015}, "paper_five": {"max_pos": 5, "risk": 0.015, "start": 313.42, "with_btc": True}}   # 传给 run() 的额外参数
 
 
 def iso(ms):
@@ -236,8 +236,8 @@ def time_limits(st, p, limits, now):
     return False
 
 
-def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS, limits=(), side=False, risk=RISK, max_pos=None, start=START_EQUITY):
-    """coins：[{sym, tier, atr, total, n, rank}]。side：只做多排名前一半、只做空后一半。risk：每笔风险。max_pos：最多几仓，设了就按市值排名先后开。start：新开账户时的起始资金。返回 (新状态, 页面数据)。"""
+def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS, limits=(), side=False, risk=RISK, max_pos=None, start=START_EQUITY, with_btc=False):
+    """coins：[{sym, tier, atr, total, n, rank}]。side：只做多排名前一半、只做空后一半。risk：每笔风险。max_pos：最多几仓，设了就按市值排名先后开。start：新开账户时的起始资金。with_btc：只开和 BTC 趋势（coins 里的 trend，价格对 EMA50）同方向的仓。返回 (新状态, 页面数据)。"""
     each = risk
     st = st or new_state(now, start)
     warn, last, by = [], {}, {c["sym"]: c for c in coins}
@@ -295,6 +295,7 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
     signals = {}
     place = {c["sym"]: i for i, c in enumerate(sorted(core, key=lambda c: c.get("rank") or 999))} if side else {}
     half = len(core) // 2
+    btc = by.get("BTC", {}).get("trend")
     for c in sorted(core, key=lambda c: (c.get("rank") or 999) if max_pos else -abs(c["total"])):
         sym, s = c["sym"], c["total"]
         d = 1 if s >= entry else -1 if s <= -entry else 0
@@ -313,6 +314,9 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
             continue
         if side and (place[sym] >= half if d > 0 else place[sym] < len(core) - half):
             row["state"] = f"排名第 {place[sym] + 1}，" + (f"只做空后 {half} 名" if d < 0 else f"只做多前 {half} 名")
+            continue
+        if with_btc and btc != d:
+            row["state"] = f"BTC 趋势{ {1: '向上', -1: '向下', 0: '不明'}.get(btc, '没有数据')}，不{'开多' if d > 0 else '开空'}"
             continue
         if sym not in last or not c["atr"]:
             row["state"] = "缺少价格或 ATR，不开仓"
@@ -359,7 +363,7 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
     st["curve"].append({"t": iso(now), "equity": round(eq, 2), "balance": round(st["balance"], 2)})
     st["updated"] = iso(now)
     v = view(st, eq, [signals[c["sym"]] for c in core], warn, entry, min_items)
-    v["rules"].update(risk=each, side=half if side else None, max_pos=max_pos)
+    v["rules"].update(risk=each, side=half if side else None, max_pos=max_pos, with_btc=with_btc)
     if limits:
         v["rules"]["limits"] = [{"days": x[0], "losing": x[1], "frac": x[2]} for x in limits]
         for q in v["positions"]:                 # 下一个到期时间

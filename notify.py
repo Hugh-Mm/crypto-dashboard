@@ -13,6 +13,7 @@ import paper
 
 TITLE = "纸上交易提醒"
 SYNC = "同步我的持仓"
+STALE_H = 10             # 正常每 8 小时更新一次，留 2 小时给推迟和重试
 BOT = "github-actions[bot]"
 RECENT_H = 24            # 只发最近 24 小时内的事件，避免停用一段时间后补发一大批
 UA = {"User-Agent": "crypto-indicator-dashboard/1.0", "Accept": "application/json"}
@@ -113,6 +114,12 @@ def parse_mine(text):
         return None
 
 
+def stale_events(gen, now_ms):
+    """数据超过 STALE_H 小时没更新就提醒一次；同一份旧数据只提醒一次。"""
+    age = (now_ms / 1000 - dt.datetime.strptime(gen, "%Y-%m-%d %H:%M").replace(tzinfo=dt.timezone.utc).timestamp()) / 3600
+    return [(f"stale:{gen.replace(' ', 'T')}", f"数据已经 {age:.0f} 小时没有更新，自动更新可能停了。评分、开仓信号和分数退出都是旧的，先不要按它开新仓；止损以交易所挂单为准")] if age > STALE_H else []
+
+
 def super_totals(d):
     """超级评分；有数据的条数不够超级账户的要求时不判断。"""
     least = next(a[4] for a in paper.ACCOUNTS if a[0] == "paper_super")
@@ -193,6 +200,8 @@ def main():
             break
         page += 1
     root = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(root, "data", "latest.json")) as f:
+        latest = json.load(f)
     states = [(k, n, s) for k, f, n, *_ in paper.ACCOUNTS if (s := paper.load(os.path.join(root, "state", f)))]
     ev, src = events(states, bars, int(time.time() * 1000))
     if not issue["comments"] and not comments:
@@ -203,9 +212,9 @@ def main():
         what = "、".join(f"{p['sym']} {'多' if p['dir'] > 0 else '空'}" for p in mine or [])
         ev.insert(0, (f"sync:{syncs[0]['number']}", "同步失败：持仓内容读不出来，请在网页上重新点一次同步" if mine is None else f"已同步你的 {len(mine)} 笔持仓：{what}，开始提醒" if mine else "已停止提醒你的持仓"))
     if mine:
-        with open(os.path.join(root, "data", "latest.json")) as f:
-            totals = super_totals(json.load(f))
+        totals = super_totals(latest)
         ev += mine_events(mine, sent, totals, bars, int(time.time() * 1000))
+    ev += stale_events(latest["generated_utc"], int(time.time() * 1000))
     new = [e for e in ev if e[0] not in sent]
     if new:
         get(f"{api}/issues/{num}/comments", h, {"body": body(owner, new)}, "POST")

@@ -53,5 +53,26 @@ class T(unittest.TestCase):
         self.assertEqual([f(120), f(100), f(80)], [1, 0, -1])
 
 
+class Fill(unittest.TestCase):
+    def test_fill_log(self):
+        import math
+        D, H4, t0 = 86_400_000, 14_400_000, 1_797_897_600_000        # 2026-12-22 0 点
+        bar = lambda t, p: {"t": t, "o": p, "h": p * 1.01, "l": p * 0.99, "c": p, "v": 10.0, "qv": 10.0 * p, "tbq": 5.0 * p}
+        px = lambda t: 100 + 8 * math.sin(t / D / 5)
+        d1, h4 = [bar(t0 - i * D, px(t0 - i * D)) for i in range(150, -1, -1)], [bar(t0 - i * H4, px(t0 - i * H4)) for i in range(360, -1, -1)]
+        old = {"2026-12-20": {"ETH": [{"side": "support", "lo": 1, "hi": 2, "label": "强"}]}}
+        new = L.fill_log(old, "BTC", d1, h4)
+        self.assertEqual(sorted(k for k in new if "BTC" in new[k]), ["2026-12-18", "2026-12-19", "2026-12-20"])
+        self.assertTrue(new["2026-12-20"]["BTC"] and new["2026-12-20"]["ETH"])
+        self.assertNotIn("BTC", old["2026-12-20"])                    # 不改传入的记录
+        kept = {"2026-12-20": {"BTC": [{"side": "support", "lo": 1, "hi": 2, "label": "强"}]}}
+        self.assertEqual(L.fill_log(kept, "BTC", d1, h4)["2026-12-20"], kept["2026-12-20"])      # 已有记录的不重算
+        fut = [dict(b) for b in d1]
+        for b in fut[-2:]:
+            b["c"] = b["h"] = 999
+        self.assertEqual(L.fill_log({}, "BTC", fut, h4)["2026-12-19"], new["2026-12-19"])          # 不会用到之后的价格
+        self.assertEqual(L.fill_log({}, "BTC", None, None), {})
+
+
 if __name__ == "__main__":
     unittest.main()
