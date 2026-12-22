@@ -40,6 +40,8 @@ EXCLUDE_CATEGORIES = [            # CoinGecko 分类：稳定币、包装/桥接
 MIN_PERP_OI_USD = 20e6            # OKX + Hyperliquid 合约持仓合计下限（且必须有 OKX USDT 永续）
 CANDIDATES = 25                   # 计算 30 天平均市值的候选数量
 
+FUNDING_POS = 0.00003              # 8 小时费率超过 ±0.003% 才算为正 / 为负，避免在 0 附近来回跳
+
 UA = {"User-Agent": "crypto-indicator-dashboard/1.0", "Accept": "application/json"}
 
 
@@ -647,7 +649,12 @@ def score(m):
         if pc > 1 and oc > 2:
             s["oi"], why["oi"] = (-1, "价涨仓增但费率过热") if (fp or 0) >= 90 else (1, "价涨仓增，费率温和")
         elif pc < -1 and oc > 2:
-            s["oi"], why["oi"] = (-1, "价跌仓增且费率为正（多头被套）") if (f8 or 0) > 0 else (0, "价跌仓增，空头加仓")
+            if (f8 or 0) > FUNDING_POS:
+                s["oi"], why["oi"] = -1, "价跌仓增且费率为正（多头被套）"
+            elif (f8 or 0) < -FUNDING_POS:
+                s["oi"], why["oi"] = 0, "价跌仓增且费率为负，空头加仓"
+            else:
+                s["oi"], why["oi"] = 0, "价跌仓增，但费率接近 0，看不出是哪一方加仓"
         elif pc < -1 and oc < -5:
             s["oi"], why["oi"] = 1, "价跌仓降，杠杆出清"
         elif pc > 1 and oc < -2:
