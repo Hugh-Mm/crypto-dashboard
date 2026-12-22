@@ -32,6 +32,15 @@ class T(unittest.TestCase):
     def test_thresholds(self):
         self.assertEqual([S.verdict(t) for t in (8, 7, 5, 4, -4, -5, -8)], ["强偏多", "偏多", "偏多", "中性", "中性", "偏空", "强偏空"])
 
+    def test_split(self):
+        c = coin(v=1)
+        for k in ("trend", "ma", "week", "rsi"):
+            c["score"]["items"][k] = -1
+        c["levels"]["view"]["items"].update(space=-1, power=-1)
+        r = S.row(c, MK)
+        self.assertEqual((r["bull"], r["bear"], r["total"], r["verdict"], r["lean"]), (9, 6, 3, "分歧", -1))
+        self.assertEqual(set(S.PROOF), {k for _, _, g in S.GROUPS for k in g})
+
     def test_evaluate(self):
         D = 86400
         log = [{"ts": 0, "r": {"A": [6, 3, 100], "B": [-6, -3, 100], "C": [0, 0, 100]}}, {"ts": 3 * D + 3600, "r": {"A": [0, 0, 110], "B": [0, 0, 95], "C": [0, 0, 100]}}]

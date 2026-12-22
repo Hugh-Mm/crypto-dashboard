@@ -117,7 +117,7 @@ def commodity(key, C, btc, usd20, real_bp20):
     x = C.last_cross(m20, m60, 60)
     sc = C.score({"close": c[-1], "ema50": C.ema(c, 50), "ma20": m20[-1], "ma60": m60[-1], "ma60_5ago": m60[-6],
                   "cross_20_60": {"type": x[0], "days_ago": x[1]} if x else None, "rsi1d": rsi[-1], "rsi1d_3ago": rsi[-4],
-                  "weekly": C.weekly_breakout(candles("1Wutc", 6)), "src": {}})
+                  "weekly": C.weekly_breakout(candles("1Wutc", 6)), "src": {}}, rsi_mid=False)
     items, why = sc["items"], sc["why"]
     items = {k: items[k] for k in ("trend", "ma", "week", "rsi") if k in items}
     fp = C.safe(lambda: fund_position(A["cftc"]), None, f"cftc {key}")

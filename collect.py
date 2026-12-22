@@ -624,14 +624,18 @@ def weekly_breakout(w1):
     return out
 
 
-def score(m):
+def score(m, rsi_mid=True):
+    """rsi_mid：RSI 高于 50 为 +1、否则 −1（加密货币历史检验明显更好）；黄金、原油没有检验过，仍用旧的分段规则。"""
     s, why = {}, {}
     p, e50 = m.get("close"), m.get("ema50")
     if p and e50:
         s["trend"] = 1 if p > e50 * 1.01 else -1 if p < e50 * 0.99 else 0
         why["trend"] = f"价格{'高于' if p > e50 else '低于'} EMA50（{pct(p, e50):+.1f}%）"
     r, r3, dv = m.get("rsi1d"), m.get("rsi1d_3ago"), m.get("rsi_div")
-    if r is not None:
+    if r is not None and rsi_mid:
+        s["rsi"] = 1 if r > 50 else -1
+        why["rsi"] = f"日线 RSI {r:.1f}，" + ("高于 50，偏强" if r > 50 else "不高于 50，偏弱")
+    elif r is not None:
         if r < 30:
             s["rsi"] = 1 if dv == "bull" else 0
             why["rsi"] = "超卖" + ("且底背离" if dv == "bull" else "，未见底背离")
