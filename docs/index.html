@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>加密货币指标仪表盘</title>
+<title>加密策略台</title>
 <meta name="claude:search" content="市值前十加密货币的每日指标仪表盘：顶部是 BTC 价格、恐惧贪婪、资金费率等关键指标，首页上方是 15 个币按九项指标打分的评分矩阵，点任一币在下方查看价格走势、CVD、得分理由和 OKX、Gate、币安多交易所对比。其他标签页有支撑压力与大资金足迹、BTC 与 ETH 期权、CME 机构持仓、Hyperliquid 盈利榜（累计和本月）大资金账户在矩阵币上的多空情绪、宏观与稳定币、选币规则和命中率跟踪。类似交易所数据看板或量化监控面板。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap">
@@ -27,6 +27,7 @@ p{margin:0}
 .hd{background:var(--hd);color:var(--hdink);padding:18px 0 16px}
 .hrow{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
 .hd .meta{color:var(--hdmute);font-size:13px;margin-top:4px}
+.hd .motto{margin:0;color:var(--hdmute);font-size:13px}.hd .motto b{font-family:var(--ft);font-size:16px;color:var(--hdink);margin-right:10px}
 .verdict{display:flex;gap:2px;border-radius:8px;overflow:hidden;font-size:13px;min-width:260px}
 .verdict span{padding:6px 12px;background:var(--soft);text-align:center;flex:1}
 .verdict b{display:block;font:700 20px var(--ft)}
@@ -304,7 +305,8 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 <body>
 <header class="hd">
   <div class="wrap hrow">
-    <div><h1>加密货币指标仪表盘</h1><p class="meta" id="meta"></p></div>
+    <div><h1>加密策略台</h1><p class="meta" id="meta"></p></div>
+    <p class="motto"><b>慢就是快</b>没信号就等，开了仓先挂止损</p>
   </div>
 </header>
 
@@ -583,7 +585,7 @@ $('verdict').innerHTML = `<span><b>${cnt.b}</b>偏多</span><span><b>${cnt.w}</b
   const f = () => { const h = (Date.now() - day0.getTime()) / 3600000, on = h > 10; $('stale').hidden = !on; if (on) $('stale').textContent = `数据已经 ${Math.floor(h)} 小时没有更新，自动更新可能停了。评分、推荐和分数退出都是旧的，先不要按它开新仓。`; };
   f(); setInterval(f, 60000);
 }
-$('meta').textContent = `数据时间 ${D.generated_utc} UTC · 核心 10 币 + 候补 5 币 · 每 8 小时自动更新（北京时间 00:05、08:05、16:05）`;
+$('meta').textContent = `更新于 ${new Date(Date.parse(D.generated_utc.replace(' ', 'T') + ':00Z') + 288e5).toISOString().slice(5, 16).replace('T', ' ')} · 每天 00:05、08:05、16:05 更新（北京时间）· 10 个核心币 + 5 个候补`;
 const btc = coins.find(c => c.sym === 'BTC') || {}, eth = coins.find(c => c.sym === 'ETH') || {};
 const fg = M.fear_greed, st = M.stablecoins, prem = (M.coinbase_premium || {}).BTC, ob = op.BTC || {};
 const liq = coins.reduce((a, c) => { const g = c.gate || {}; return [a[0] + (g.liq_long_24h || 0), a[1] + (g.liq_short_24h || 0)]; }, [0, 0]);
