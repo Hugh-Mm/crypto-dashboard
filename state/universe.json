@@ -105,9 +105,13 @@
   "ONDO": {
    "promote": 0,
    "demote": 0
+  },
+  "MON": {
+   "promote": 0,
+   "demote": 0
   }
  },
- "last_day": "2026-12-22",
+ "last_day": "2026-12-23",
  "history": [
   {
    "date": "2026-12-20",
