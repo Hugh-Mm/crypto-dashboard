@@ -58,9 +58,10 @@ Put/Call（持仓和 24h 成交）、25-delta 偏度、期限结构、期权墙�
 `render.py` 同时输出 `docs/index.html`，每日更新会一起提交。在仓库 Settings → Pages 里选择 Deploy from a branch、分支 main、文件夹 /docs 即可发布。
 
 ## 更新频率
-GitHub Actions（`.github/workflows/update.yml`）每 8 小时运行一次 `./update.sh`：UTC 00:05、08:05、16:05（即北京时间 08:05、16:05、次日 00:05，GitHub 繁忙时会推迟），刚好在 OKX 资金费结算（UTC 0、8、16 点）之后。推送后 Pages 自动发布，再触发一次手机提醒（用 GITHUB_TOKEN 推送不会触发别的工作流，所以要主动触发）。
+每 8 小时更新一次：UTC 00:05、08:05、16:05（即北京时间 08:05、16:05、次日 00:05），刚好在 OKX 资金费结算（UTC 0、8、16 点）之后。更新都在 GitHub Actions（`.github/workflows/update.yml`）里运行 `./update.sh`，推送后 Pages 自动发布，再触发一次手机提醒（用 GITHUB_TOKEN 推送不会触发别的工作流，所以要主动触发）。
+- 准点触发：Claude 的定时任务到点手动触发（workflow_dispatch）；触发失败时在会话里直接跑 `./update.sh`；之后刷新 claude.ai 上的网页、写汇报
+- 备用：GitHub 自带的定时在每次之后约 30、80、160 分钟各排一次，`fresh.py` 发现数据不到 4 小时就跳过。GitHub 的定时不可靠：2026-12-22 上线后 15 小时，每 10 分钟一次的手机提醒只触发了 2 次，00:05 的更新完全没触发，所以不能只靠它，止损必须挂在交易所
 - 手动运行：Actions 页面选“更新数据”，勾选 dry 只试跑不提交
-- 备用：Claude 的定时任务晚半小时检查，数据没更新时才补跑 `./update.sh`，并刷新 claude.ai 上的网页、写汇报
 - 超过 10 小时没更新：网页顶部标红，`notify.py` 推送一次手机提醒
 换币计数仍按 UTC 日累计（一天只计一次），每周一检查一次；"较上次"类对比（链上大户、持仓快照）按天对比。
 
@@ -250,7 +251,7 @@ GitHub Actions（`.github/workflows/update.yml`）每 8 小时运行一次 `./up
 - 总览的“三个策略的投票”：各策略达到自己的开仓门槛算一票，只显示。回放结果：两票同向 +314%、三票同向 +331%，都不如单独用矩阵的 +407%；三票时每个币平均每天 +0.64%，两票 +0.17%，一票 +0.03%
 
 ## 手机提醒（`notify.py`、`.github/workflows/alert.yml`）
-GitHub Actions 每 10 分钟、以及每次 `state/paper*.json` 推送后运行，在 Issue“纸上交易提醒”里 @仓库主人，GitHub 手机应用弹推送（需打开“直接提及”通知）。
+GitHub Actions 计划每 10 分钟（实际常隔几个小时才触发）、以及每次 `state/paper*.json` 推送后运行，在 Issue“纸上交易提醒”里 @仓库主人，GitHub 手机应用弹推送（需打开“直接提及”通知）。
 - 内容：五仓策略（`paper.MAIN`）的开仓、止损、2R 平一半、保本止损、分数退出；其他账户只作参考，不推送。止损和 2R 在两次更新之间用 5 分钟 K 线在副本上提前补查，不改账户文件
 - 去重：编号为“账户:仓位编号:动作”，写在机器人评论的隐藏注释里，只认 `github-actions[bot]` 的评论；只发 24 小时内的事件
 - 行情先用 OKX，取不到换 Gate，两家价格略有差别，以更新后的账户记录为准
