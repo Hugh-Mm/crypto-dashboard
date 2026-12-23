@@ -515,6 +515,12 @@ def compare(states):
     return {"since": t0, "runs": min(runs), "rows": rows}
 
 
+def frozen_closed(st):
+    """规则冻结后开、已经平掉的全部单子，只留网页对照要用的字段。w 是止损距离占开仓价的比例。"""
+    return [{**{k: c[k] for k in ("sym", "dir", "opened", "closed", "entry", "r", "why")}, "w": c["risk"] / c["notional"] if c.get("risk") and c["notional"] else None}
+            for c in st["closed"] if c["opened"] >= FREEZE["since"]]
+
+
 def view(st, eq, signals, warn, entry=ENTRY, min_items=MIN_ITEMS):
     pos = []
     for p in sorted(st["positions"].values(), key=lambda p: p["opened_ms"]):

@@ -200,12 +200,17 @@ def excluded_ids():
     cache = load_json(cache_path, {})
     if cache.get("ts", 0) > time.time() - 7 * 86400:
         return set(cache["ids"])
-    ids = set()
+    ids, failed = set(), []
     for cat in EXCLUDE_CATEGORIES:
-        rows = safe(lambda: cg(f"/coins/markets?vs_currency=usd&category={cat}&per_page=250&page=1"), [], f"category {cat}")
+        rows = safe(lambda: cg(f"/coins/markets?vs_currency=usd&category={cat}&per_page=250&page=1"), None, f"category {cat}")
+        if rows is None:
+            failed.append(cat)
         ids.update(r["id"] for r in rows or [])
         log(f"  category {cat}: {len(rows or [])}")
-    save_json(cache_path, {"ts": time.time(), "ids": sorted(ids)})
+    if failed:                                   # 没取全：并上旧名单，一天后再试，免得不完整的名单用满 7 天
+        log(f"  排除名单有 {len(failed)} 类没取到，沿用旧名单补上：{'、'.join(failed)}")
+        ids |= set(cache.get("ids", []))
+    save_json(cache_path, {"ts": time.time() - (6 * 86400 if failed else 0), "ids": sorted(ids)})
     return ids
 
 
@@ -1043,6 +1048,9 @@ def main():
         pstates[key], pviews[key] = safe(go, (None, None), name)
         for w in (pviews[key] or {}).get("warn", []):
             log(f"  [paper] {name}：{w}")
+
+    if pviews.get(paper.MAIN):                   # 页面的平仓表只带最近 50 笔，“有没有照规则做”要冻结后的全部
+        pviews[paper.MAIN]["frozen_closed"] = paper.frozen_closed(pstates[paper.MAIN])
 
     ranking = sorted(info.values(), key=lambda e: e["rank30"])
     now = dt.datetime.now(dt.timezone.utc)

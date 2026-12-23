@@ -1372,7 +1372,7 @@ renderWhales();
   const REPO = 'Hugh-Mm/crypto-dashboard', SYNC = '同步我的持仓';
   let remoteRows = [];                                               // 最近一次同步的完整内容
   let remote;                                                        // undefined 还没查，null 查不到，否则为已同步的 {编号: 数量}
-  const manualQty = p => p.qty0 - p.exits.filter(e => !e.auto).reduce((a, e) => a + e.qty, 0);   // 自动平一半由提醒程序自己记，不用重新同步
+  const isTp = e => e.why === r.tp1_r + 'R 止盈', manualQty = p => p.qty0 - p.exits.filter(e => !e.auto && !isTp(e)).reduce((a, e) => a + e.qty, 0);   // 到 2R 平的那一半由提醒程序按 half 自己扣
   const syncRows = () => [...items.values()].filter(isOpen).map(p => ({id: p.id, sym: p.sym, dir: p.dir, entry: p.entry, qty: +manualQty(p).toPrecision(8), stop: +p.stop0.toPrecision(8), tp1: +p.tp1.toPrecision(8), be: +p.be.toPrecision(8), half: p.half, checked: Math.min(p.checked, Date.now()), ...(lotOf(p.sym) ? {step: lotOf(p.sym).step} : {})}));
   const readRemote = async () => {
     try {
@@ -1398,7 +1398,8 @@ renderWhales();
     const rows = ready ? syncRows() : [], rk = remote ? Object.keys(remote) : [];
     if (!ready || (!rows.length && !rk.length)) { $('hp-sync').innerHTML = ''; return; }
     if (missing().length) { $('hp-sync').innerHTML = `<div class="act w" style="margin:0 0 12px"><b>先处理另一台设备上的持仓</b><div>另一台设备同步过、这台没有的：${missing().map(x => esc(x.sym) + (x.dir > 0 ? ' 多' : ' 空')).join('、')}。现在从这台同步，会把它们从手机提醒里去掉。到总览的“今天要做什么”里导入或忽略。</div></div>`; return; }
-    const same = remote && rk.length === rows.length && rows.every(x => Math.abs((remote[x.id] || 0) - x.qty) <= x.qty * 1e-6);
+    const same = remote && rk.length === rows.length && rows.every(x => Math.abs((remote[x.id] || 0) - x.qty) <= x.qty * 1e-6
+      && (!x.half || items.get(x.id).exits.some(e => e.auto && isTp(e)) || (remoteRows.find(z => z.id === x.id) || {}).half));   // 手动记的平一半，提醒程序可能不知道，要再同步一次
     const url = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(SYNC)}&body=${encodeURIComponent('直接点提交即可，不要改下面的内容。\n```json\n' + JSON.stringify(rows) + '\n```')}`;
     $('hp-sync').innerHTML = same ? '<p class="lg" style="margin-bottom:12px"><span class="pill p">手机提醒已同步</span> 碰到止损、2R、保本价或分数退出时会推送。</p>'
       : `<div class="act" style="margin:0 0 12px"><b>${remote === null ? '手机提醒' : rk.length ? '持仓有变化，手机提醒还是旧的' : '手机提醒还没开'}</b><div>${rows.length ? '点下面的按钮，在打开的 GitHub 页面点绿色提交按钮。会公开这些持仓的币种、方向、价格和数量。' : '已经没有持仓了，同步一次就会停止提醒。'}</div><div class="bts"><a class="bt m" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(url)}">同步到手机提醒</a></div></div>`;
@@ -1590,7 +1591,7 @@ renderWhales();
     const P = D.paper_five, z = D.freeze, box = $('hp-cmp');
     if (!P || !z) { box.innerHTML = '<p class="lg">这次没有五仓策略的数据，下次更新后显示。</p>'; return; }
     const ms = t => Date.parse(t.replace(' ', 'T') + ':00Z'), t0 = ms(z.since), W = 48 * H1, day = 24 * H1;
-    const rule = [...P.positions.map(p => ({sym: p.sym, dir: p.dir, t: ms(p.opened), entry: p.entry, r: p.r, open: true})), ...P.closed.map(p => ({sym: p.sym, dir: p.dir, t: ms(p.opened), entry: p.entry, r: p.r, open: false, end: ms(p.closed), why: p.why}))].filter(x => x.t >= t0).sort((a, b) => b.t - a.t);
+    const rule = [...P.positions.map(p => ({sym: p.sym, dir: p.dir, t: ms(p.opened), entry: p.entry, r: p.r, open: true, w: Math.abs(p.stop0 / p.entry - 1)})), ...(P.frozen_closed || P.closed).map(p => ({sym: p.sym, dir: p.dir, t: ms(p.opened), entry: p.entry, r: p.r, open: false, end: ms(p.closed), why: p.why, w: p.w}))].filter(x => x.t >= t0).sort((a, b) => b.t - a.t);
     const mine = [...items.values()].filter(p => p.opened >= t0 - W), used = new Set();
     const eqv = acctRec ? acctRec.bal : null, rows = rule.map(x => {
       const m = mine.filter(p => !used.has(p.id) && p.sym === x.sym && p.dir === x.dir && Math.abs(p.opened - x.t) <= W).sort((a, b) => Math.abs(a.opened - x.t) - Math.abs(b.opened - x.t))[0];
@@ -1599,7 +1600,11 @@ renderWhales();
     });
     const extra = mine.filter(p => !used.has(p.id) && p.opened >= t0).sort((a, b) => b.opened - a.opened);
     const pre = P.positions.filter(p => ms(p.opened) < t0).length;
-    const st = q => q.m ? ['照做', 'p'] : !q.x.open && q.x.end - q.x.t < day ? ['已结束', ''] : Date.now() - q.x.t < day && q.x.open ? ['还没开', ''] : ['漏了', 'n'];
+    const ac = acctOf(), tiny = x => {                                // 按你的本金算出来不够币安最小下单额的，不算漏
+      const l = lotOf(x.sym), eq = ac && ac.eq > 0 ? ac.eq : null; if (!l || !eq || !(x.w > 0)) return false;
+      const n = down(r.risk * eq / (x.w * x.entry), x.sym); return n < 2 * l.step || n * x.entry < l.min_usd;
+    };
+    const st = q => q.m ? ['照做', 'p'] : tiny(q.x) ? ['金额太小', ''] : !q.x.open && q.x.end - q.x.t < day ? ['已结束', ''] : Date.now() - q.x.t < day && q.x.open ? ['还没开', ''] : ['漏了', 'n'];
     const S = rows.map(q => st(q)[0]), did = S.filter(x => x === '照做').length, miss = S.filter(x => x === '漏了').length, R_ = rows.filter(q => q.m);
     const mr = p => pnlOf(p, priceOf(p)).R, slip = R_.length ? R_.reduce((a, q) => a + q.x.dir * (q.x.entry - q.m.entry) / q.x.entry, 0) / R_.length : null;
     const risk = p => eqv ? p.R1 * p.qty0 / eqv : null, dt = v => { const h = Math.abs(v) / H1; return (v < 0 ? '早 ' : '晚 ') + (h < 1 ? Math.round(h * 60) + ' 分钟' : h.toFixed(1) + ' 小时'); };
@@ -1607,7 +1612,7 @@ renderWhales();
     const body = rows.map(q => { const [t, k] = st(q), m = q.m, rk = m && risk(m), g = m && q.x.dir * (q.x.entry - m.entry) / q.x.entry;
       return line(q.x.sym, q.x.dir, `<td class="l"><span class="pill ${k}">${t}</span></td><td>${hm(q.x.t)}</td><td>${p5(q.x.entry)}</td><td>${m ? p5(m.entry) : '—'}</td><td class="${m ? cls(g) : ''}">${m ? pc(g * 100, 2) : '—'}</td><td>${m ? dt(m.opened - q.x.t) : '—'}</td><td class="${rk && rk > r.risk * 1.3 ? 'dn' : ''}">${rk ? pct1(rk) : '—'}</td><td class="${cls(q.x.r)}">${rr(q.x.r)}</td><td class="${m ? cls(mr(m)) : ''}">${m ? rr(mr(m)) : '—'}</td>`); }).concat(extra.map(p => line(p.sym, p.dir, `<td class="l"><span class="pill n">规则外</span></td><td>—</td><td>—</td><td>${p5(p.entry)}</td><td>—</td><td>${hm(p.opened)}</td><td class="${risk(p) > r.risk * 1.3 ? 'dn' : ''}">${risk(p) ? pct1(risk(p)) : '—'}</td><td>—</td><td class="${cls(mr(p))}">${rr(mr(p))}</td>`)));
     const sum = did + miss ? `<p style="font-size:15px"><b>照做 ${did} / ${did + miss} 笔（${Math.round(did / (did + miss) * 100)}%）</b>${extra.length ? `，规则外 ${extra.length} 笔` : ''}${slip !== null ? `。成交价平均比规则${slip >= 0 ? '好' : '差'} ${Math.abs(slip * 100).toFixed(2)}%` : ''}。照做的这些，规则合计 ${rr(R_.reduce((a, q) => a + q.x.r, 0))}，你 ${rr(R_.reduce((a, q) => a + mr(q.m), 0))}。</p>` : `<p class="lg">从 ${hm(t0)} 冻结规则后开始算，还没有可以对照的单子。</p>`;
-    box.innerHTML = sum + (body.length ? `<div class="scroll sm" style="margin-top:8px"><table><thead><tr><th>币种</th><th class="l">方向</th><th class="l">结果</th><th>规则开仓</th><th>规则价</th><th>你的价</th><th title="正数表示你的成交价更好">价差</th><th>时间差</th><th title="碰到止损亏本金的比例，规则是 ${pct1(r.risk)}">你的风险</th><th>规则 R</th><th>你的 R</th></tr></thead><tbody>${body.join('')}</tbody></table></div>` : '') + `<p class="lg" style="margin-top:8px">同一个币、同方向、前后 48 小时内开的算照做；超过 24 小时没开算漏了。利润常常只靠少数几笔大的，漏单比亏一笔更伤。${pre ? `冻结前五仓策略已有 ${pre} 笔，不计。` : ''}</p>`;
+    box.innerHTML = sum + (body.length ? `<div class="scroll sm" style="margin-top:8px"><table><thead><tr><th>币种</th><th class="l">方向</th><th class="l">结果</th><th>规则开仓</th><th>规则价</th><th>你的价</th><th title="正数表示你的成交价更好">价差</th><th>时间差</th><th title="碰到止损亏本金的比例，规则是 ${pct1(r.risk)}">你的风险</th><th>规则 R</th><th>你的 R</th></tr></thead><tbody>${body.join('')}</tbody></table></div>` : '') + `<p class="lg" style="margin-top:8px">同一个币、同方向、前后 48 小时内开的算照做；超过 24 小时没开算漏了；按你现在的本金不够币安最小下单额的标“金额太小”，不算漏。利润常常只靠少数几笔大的，漏单比亏一笔更伤。${pre ? `冻结前五仓策略已有 ${pre} 笔，不计。` : ''}</p>`;
   };
   $('cc-out').addEventListener('click', e => {
     if (e.target.id !== 'cc-save' || !saveLast()) return;
@@ -1626,7 +1631,11 @@ renderWhales();
       const x = val(form.px), q = val(form.qty);
       if (!(x > 0) || !(q > 0)) form.err = '平仓价和数量都要填大于 0 的数字。';
       else if (q > p.qty * 1.00001) form.err = `数量不能超过现在的持仓 ${f6(p.qty)}。`;
-      else { reduce(p, q >= p.qty * 0.99999 ? p.qty : q, x, Date.now(), '手动平仓', false); p.checked = up(Date.now(), M5); form = null; save(p); }
+      else {
+        const tp = !p.half && p.tp1 > 0 && q < p.qty * 0.99999 && q >= halfOf(p.qty0, p.sym) * 0.9 && p.dir * (x - p.tp1) >= -0.1 * p.R1;      // 在 2R 附近（差 0.1R 以内）手动平掉一半：当作规则的平一半
+        reduce(p, q >= p.qty * 0.99999 ? p.qty : q, x, Date.now(), tp ? r.tp1_r + 'R 止盈' : '手动平仓', false);
+        if (tp) { p.half = true; p.stop = p.be; }
+        p.checked = up(Date.now(), M5); form = null; save(p); }
     }
     else if (a === 'auto') { p.auto = !p.auto; p.checked = up(Date.now(), M5); save(p); }
     else if (a === 'undo') {

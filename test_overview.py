@@ -44,6 +44,13 @@ class T(unittest.TestCase):
         a["paper_five"], b["paper_five"] = {"updated": "2026-12-22 08:00", "log": []}, {"log": [l("X", "开空"), l("Y", "开空"), l("Z", "止损", -9.0)]}
         self.assertEqual([(c["title"], c["text"]) for c in O.changes(a, b, O.boards(b))], [("五仓策略：开空 2 笔", "Y 1.5，X 1.5"), ("五仓策略：Z 止损", "价格 1.5，盈亏 −$9.00")])
 
+    def test_paper_stop_in_last_bar(self):
+        """止损记的是 K 线开始时间 07:55，早于上次更新 07:58，也要列出来；上次已经有的不重复列。"""
+        l = lambda s, t: {"t": t, "sym": s, "act": "止损", "price": 1.5, "pnl": -1.0}
+        a, b = data([coin("A", 0)]), data([coin("A", 0)])
+        a["paper_five"], b["paper_five"] = {"updated": "2026-12-22 07:58", "log": [l("Y", "2026-12-22 07:50")]}, {"log": [l("X", "2026-12-22 07:55"), l("Y", "2026-12-22 07:50")]}
+        self.assertEqual([c["title"] for c in O.changes(a, b, O.boards(b))], ["五仓策略：X 止损"])
+
     def test_focus(self):
         f = O.focus(data([coin("A", -6, -4), coin("B", 4, -3), coin("C", 0, 0, dist=0.5), coin("D", 3, 1)]))
         self.assertEqual([(x["sym"], x["tag"]) for x in f], [("A", "信号最强"), ("B", "信号打架"), ("C", "靠近压力")])

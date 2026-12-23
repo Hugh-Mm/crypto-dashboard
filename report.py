@@ -1,6 +1,8 @@
 """打印定时汇报的要点（时间为北京时间）。python3 report.py full 为完整版。上一次的数据取自 git 历史里前一个版本的 data/latest.json。"""
 import datetime as dt, json, re, subprocess, sys
 
+import paper
+
 bj = lambda t: (dt.datetime.strptime(t, "%Y-%m-%d %H:%M") + dt.timedelta(hours=8)).strftime("%m-%d %H:%M")
 sh = lambda *a: subprocess.run(a, capture_output=True, text=True).stdout
 side = lambda d: "多" if d > 0 else "空"
@@ -19,7 +21,7 @@ def mine(sup, o):
         x = json.loads(sh("gh", "api", "repos/Hugh-Mm/crypto-dashboard/issues?state=all&creator=Hugh-Mm&per_page=5"))
         i = next(q for q in x if q["title"] == "同步我的持仓")
         rows = json.loads(re.search(r"```\w*\s*(\[.*?\])\s*```", i["body"], re.S)[1])
-        said = "".join(c["body"] for c in json.loads(sh("gh", "api", f"repos/Hugh-Mm/crypto-dashboard/issues/1/comments?per_page=100&since={i['created_at']}")))
+        said = "".join(c["body"] for c in json.loads(sh("gh", "api", f"repos/Hugh-Mm/crypto-dashboard/issues/1/comments?per_page=100&since={i['created_at']}")) if c["user"]["login"] == "github-actions[bot]")   # 仓库是公开的，别人的评论不算
     except Exception as e:
         return print("用户持仓没读到：", type(e).__name__)
     print(f"用户持仓（同步于 {bj(i['created_at'][:16].replace('T', ' '))}）")
@@ -28,38 +30,43 @@ def mine(sup, o):
         f = [n for n in ("止损", "2R", "保本止损", "分数退出") if f"mine:{p['id']}:{n}" in said]
         if s.get("n", 0) >= 10 and p["dir"] * s["total"] <= 0 and "分数退出" not in f:
             f.append("分数退出")
-        print(f"  {p['sym']} {side(p['dir'])} {p['qty']:g} 开{p['entry']:g} 现{px:g} 止损{p['stop']:g} 超级分{s.get('total')} 约{p['dir'] * (px - p['entry']) * p['qty']:+.2f}" + (f"  ← 要处理：{'、'.join(f)}" if f else ""))
+        now = f"现{px:g}" if px else "已不在 15 币名单，没有现价"
+        gain = f" 约{p['dir'] * (px - p['entry']) * p['qty']:+.2f}" if px else ""
+        print(f"  {p['sym']} {side(p['dir'])} {p['qty']:g} 开{p['entry']:g} {now} 止损{p['stop']:g} 超级分{s.get('total')}{gain}" + (f"  ← 要处理：{'、'.join(f)}" if f else ""))
 
 
 def main(full):
     d = json.load(open("data/latest.json"))
     o = previous(d["generated_utc"]) or d
-    new = lambda k: [l for l in d[k]["log"][::-1] if l not in o.get(k, d[k])["log"]]
+    new = lambda k: [l for l in d[k]["log"][::-1] if l not in (o.get(k) or d[k])["log"]]
     C, P = ({c["sym"]: c for c in x["coins"]} for x in (d, o))
-    S, S0 = ({r["sym"]: r for r in x["super"]["rows"]} for x in (d, o))
+    S, S0 = ({r["sym"]: r for r in (x.get("super") or {}).get("rows", [])} for x in (d, o))
     print(f"更新于 {bj(d['generated_utc'])}，上一份 {bj(o['generated_utc'])}，采集 {d['elapsed_s']} 秒")
     T, T0 = (x["BTC"]["score"]["items"].get("trend") for x in (C, P))
     print(f"BTC {C['BTC']['price']:g}，趋势 {T}" + ("" if T == T0 else f"（原来 {T0}，方向变了）"), "| 名单", "无调整" if {(s, c['tier']) for s, c in C.items()} == {(s, c['tier']) for s, c in P.items()} else f"有调整 {d['events']}")
     mine(S, {s: c["price"] for s, c in C.items()})
     for k, n in (("paper_five", "五仓策略"), ("paper_c5", "组合加码")):
-        x = d[k]
+        x = d.get(k)
+        if not x:
+            print(f"{n}：这次没有算出来")
+            continue
         print(f"{n}：${x['equity']:.2f}（{x['pnl_pct']:+.2f}%），最大回撤 {x['max_dd']:.2f}%，持仓 {len(x['positions'])}，平仓 {x['n_closed']}（冻结后 {x['n_frozen']}），平均R {x['avg_r'] or 0:+.2f}", *x["warn"])
         for l in new(k):
             print(f"  新 {bj(l['t'])} {l['sym']} {l['act']} {l['price']:.6g} {l['note']}" + ("" if l["pnl"] is None else f" 盈亏{l['pnl']:+.2f}"))
         for p in x["positions"]:
             print(f"  持 {p['sym']} {side(p['dir'])} {p['entry']:.6g}→{p['last']:.6g} 止损{p['stop']:.6g} {p['net']:+.2f}（{p['r']:+.2f}R）分{p['score']}" + (" 已平一半" if p["tp1_done"] else ""))
-    print("  满仓没开：", "、".join(q["sym"] for q in d["paper_five"]["signals"] if "已满" in q["state"]) or "无")
-    R = {r["key"]: r for r in d["paper_cmp"]["rows"]}
+    print("  满仓没开：", "、".join(q["sym"] for q in (d.get("paper_five") or {}).get("signals", []) if "已满" in q["state"]) or "无")
+    R = {r["key"]: r for r in (d.get("paper_cmp") or {}).get("rows", [])}
     ref = [(k, r) for k, r in R.items() if k not in ("paper_five", "paper_c5")]
-    print("参考：" + "，".join(f"{r['name']}{r['ret']:+.2f}%" + (f"(${d[k]['equity']:.0f}/{len(d[k]['positions'])}笔/回撤{r['dd']:.1f}%)" if full else "") for k, r in ref))
-    bad = [f"{c['sym']} 只有 {c['score']['n']} 项" for c in d["coins"] if c["score"]["n"] < 9] + [k for k in ("macro_view", "hl_whales", "cftc") if not d["market"].get(k)] + [f"{k} 无结果" for k in R if not d.get(k)]
+    print("参考：" + "，".join(f"{r['name']}{r['ret']:+.2f}%" + (f"(${d[k]['equity']:.0f}/{len(d[k]['positions'])}笔/回撤{r['dd']:.1f}%)" if full and d.get(k) else "") for k, r in ref))
+    bad = [f"{c['sym']} 只有 {c['score']['n']} 项" for c in d["coins"] if c["score"]["n"] < 9] + [k for k in ("macro_view", "hl_whales", "cftc") if not d["market"].get(k)] + [f"{k} 无结果" for k, *_ in paper.ACCOUNTS if not d.get(k)] + ([] if d.get("super") else ["超级评分"])
     print("数据缺失：", bad or "无")
     if full:
-        core = [r for r in d["super"]["rows"] if r["tier"] != "watch"]
+        core = [r for r in S.values() if r["tier"] != "watch"]
         print("超级分", {r["sym"]: f"{S0.get(r['sym'], {}).get('total')}→{r['total']}" for r in core}, f"≥5:{sum(r['total'] >= 5 for r in core)} ≤-5:{sum(r['total'] <= -5 for r in core)}")
         for g, n in (("allTime", "总盈利榜"), ("month", "本月榜")):
-            w = [x["market"]["hl_whales"][g] for x in (o, d)]
-            print(f"大户{n} 净方向（亿美元）", " → ".join(f"{(v['long_total'] - v['short_total']) / 1e8:+.2f}" for v in w))
+            w = [(x["market"].get("hl_whales") or {}).get(g) for x in (o, d)]
+            print(f"大户{n} 净方向（亿美元）", " → ".join(f"{(v['long_total'] - v['short_total']) / 1e8:+.2f}" if v else "没取到" for v in w))
 
 
 if __name__ == "__main__":

@@ -129,8 +129,8 @@ def changes(prev, d, now_boards):
         pa, pb = prev.get(key), d.get(key)
         if not pb:
             continue
-        since = (pa or {}).get("updated") or prev["generated_utc"]
-        new = [l for l in pb["log"] if l["t"] > since]
+        # 和上次的记录比，不按时间比：止损记的是 5 分钟 K 线的开始时间，可能早于上次更新
+        new = [l for l in pb["log"] if l not in pa["log"]] if pa else [l for l in pb["log"] if l["t"] > prev["generated_utc"]]
         for word in ("开多", "开空", "反弹补满"):          # 开仓、补仓按账户合并成一条，平仓逐笔列
             x = [l for l in new if l["act"] == word]
             if x:

@@ -301,6 +301,12 @@ class T(unittest.TestCase):
         P.replay(st, st["positions"]["BTC"], bars(T0, [(100, 106, 99, 105)]), [])
         self.assertEqual(st["log"][-1]["act"], "反弹补满")
 
+    def test_frozen_closed_keeps_all(self):
+        c = {"id": 1, "sym": "X", "dir": -1, "entry": 10.0, "r": 1.0, "why": "止损", "pnl": 1.0, "risk": 5.0, "notional": 100.0, "closed": "2027-02-01 00:00"}
+        st = {"closed": [{**c, "opened": "2027-01-01 00:00"}] * 120 + [{**c, "opened": "2026-12-01 00:00"}]}
+        x = P.frozen_closed(st)
+        self.assertEqual((len(x), x[0]["w"]), (120, 0.05))
+
     def test_atr_ignores_today(self):
         d = 86_400_000
         k = [{"t": i * d, "h": 102, "l": 98, "c": 100} for i in range(20)] + [{"t": 20 * d, "h": 100, "l": 100, "c": 100}]
