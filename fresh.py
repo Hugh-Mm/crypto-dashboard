@@ -1,12 +1,20 @@
-"""给 GitHub 备用更新用：数据不到 4 小时就输出 skip=true，避免和准点更新重复。"""
+"""这一档更新过没有：每天 UTC 00:05、08:05、16:05 三档。数据比最近一档新就输出 skip=true，GitHub 备用更新和 tick.sh 都用它判断。
+
+以前按“数据不到 4 小时就跳过”，2026-12-24 因此出过错：14:43 手动更新过一次，16:05 那档没跑成时，备用更新也跟着跳过了。
+"""
 import datetime as dt, json, os
 
-HOURS = 4
+SLOTS = (5, 485, 965)            # 当天第几分钟
+
+
+def slot(now):
+    """不晚于 now 的最近一档。"""
+    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    return max(t for d in (0, 1) for m in SLOTS if (t := day - dt.timedelta(days=d) + dt.timedelta(minutes=m)) <= now)
 
 
 def skip(generated_utc, now):
-    t = dt.datetime.strptime(generated_utc, "%Y-%m-%d %H:%M").replace(tzinfo=dt.timezone.utc)
-    return (now - t).total_seconds() < HOURS * 3600
+    return dt.datetime.strptime(generated_utc, "%Y-%m-%d %H:%M").replace(tzinfo=dt.timezone.utc) >= slot(now)
 
 
 if __name__ == "__main__":
