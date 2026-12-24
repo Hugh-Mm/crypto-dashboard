@@ -1091,7 +1091,7 @@ renderWhales();
   $('pp-more').addEventListener('click', () => { only('pp-ref'); $('pp-ref').hidden = !$('pp-ref').hidden; if (Z2.includes(acct)) acct = 'paper_super'; draw(); });
   $('pp-z2b').addEventListener('click', () => { only('pp-z2s'); $('pp-z2s').hidden = false; if (!Z2.includes(acct)) acct = 'paper_five3'; draw(); });
   ['pp-seg', 'pp-ref', 'pp-z2s'].forEach(k => $(k).addEventListener('click', e => { const x = e.target.closest('[data-p]'); if (!x) return; acct = x.dataset.p; if (['paper_five', 'paper_hedge'].includes(acct)) only(''); draw(); }));
-  if (D.freeze && D.paper_five) { $('pp-frz').hidden = false; $('pp-frz').innerHTML = `<b>规则冻结到 ${esc(D.freeze.until)}。</b>期间只修错，不改开仓、退出和仓位规则，只看五仓策略。冻结后开的单已平仓 ${D.paper_five.n_frozen || 0} / ${D.freeze.goal} 笔，满 ${D.freeze.goal} 笔才判断策略有没有用。`; }
+  if (D.freeze && D.paper_five) { $('pp-frz').hidden = false; $('pp-frz').innerHTML = `<b>全部规则冻结到 ${esc(D.freeze.until)}。</b>所有账户的开仓、退出、仓位和打分都不再改，也不加新账户和新指标，只修错。判断以五仓策略为准：冻结后开的单已平仓 ${D.paper_five.n_frozen || 0} / ${D.freeze.goal} 笔，满 ${D.freeze.goal} 笔才判断策略有没有用。`; }
   draw();
 }
 

@@ -80,6 +80,11 @@ def targets(rows):
     return out
 
 
+def enough(got, names):
+    """新对冲：名单里最多 3 个币没打出分才调仓；缺得更多多半是数据临时没取到，先不动、下次再试。"""
+    return len(got) >= len(names) - 3
+
+
 def due(st, now):
     return not st or st.get("week") != week(now)
 
@@ -118,6 +123,10 @@ def run(st, rows, now, get_bars, get_funding, start=paper.START_EQUITY, label="�
         for sym in want:
             if sym not in last:
                 bars(sym, None)
+        if any(s not in last for s in want):        # 少开一个币就不对称了，整个调仓留到下次
+            warn.append("要调入的币没取到价格，这周的调仓留到下次更新")
+            rows = None
+    if due(st, now) and rows:
         old = dict(st["positions"])
         for sym, p in old.items():                  # 先平掉调出的和换方向的
             if sym in last and want.get(sym, (0,))[0] != p["dir"]:

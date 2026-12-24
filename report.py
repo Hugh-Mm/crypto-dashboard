@@ -44,6 +44,12 @@ def main(full):
     print(f"更新于 {bj(d['generated_utc'])}，上一份 {bj(o['generated_utc'])}，采集 {d['elapsed_s']} 秒")
     T, T0 = (x["BTC"]["score"]["items"].get("trend") for x in (C, P))
     print(f"BTC {C['BTC']['price']:g}，趋势 {T}" + ("" if T == T0 else f"（原来 {T0}，方向变了）"), "| 名单", "无调整" if {(s, c['tier']) for s, c in C.items()} == {(s, c['tier']) for s, c in P.items()} else f"有调整 {d['events']}")
+    try:
+        import test_freeze
+        bad = test_freeze.changed()
+    except Exception as e:
+        bad = [f"没核对成（{type(e).__name__}）"]
+    print("规则冻结：", "和冻结时一致" if not bad else "规则被改动 " + "、".join(bad))
     mine(S, {s: c["price"] for s, c in C.items()})
     for k, n in (("paper_five", "五仓策略"), ("paper_c5", "组合加码")):
         x = d.get(k)

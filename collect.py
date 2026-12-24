@@ -1076,7 +1076,8 @@ def main():
         if hedge.due(st, now):
             closes, fund = hedge_data(now)
             if closes:
-                rows = hedge.book(closes, fund, tested_scores(list(closes)) if new else None)
+                sc = tested_scores(list(closes)) if new else None
+                rows = hedge.book(closes, fund, sc) if not new or hedge.enough(sc, closes) else None
         return hedge.run(st, rows, now, once("bars", paper.okx_bars), once("fund", paper.okx_funding), label="超级分" if new else "强弱")
     pstates, pviews = {}, {}
     for key, fname, name, entry, least in paper.ACCOUNTS:

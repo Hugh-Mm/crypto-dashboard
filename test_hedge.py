@@ -93,6 +93,18 @@ class T(unittest.TestCase):
         self.assertEqual((len(v["positions"]), st["week"]), (6, H.week(MON)))
         self.assertIn("下次更新再试", v["warn"][0])
 
+    def test_missing_price_waits(self):
+        """要调入的币没价格：整个调仓留到下次，不会只开一边。"""
+        def go(st, now, bad=()):
+            gb, gf = self.feed({s: 100.0 for s in SYMS if s not in bad})
+            return H.run(st, self.rows(), now, gb, gf, start=1000)
+        st, v = go(None, MON, ["C7"])
+        self.assertEqual((len(v["positions"]), st.get("week")), (0, None))
+        self.assertTrue(any("留到下次" in w for w in v["warn"]))
+        st, v = go(st, MON + 8 * 3_600_000)                               # 8 小时后取到了
+        self.assertEqual((len(v["positions"]), st["week"]), (6, H.week(MON)))
+        self.assertTrue(H.enough(range(12), range(15)) and not H.enough(range(11), range(15)))
+
     def test_funding(self):
         st, _ = H.run(None, self.rows(), MON, *self.feed({s: 100.0 for s in SYMS}), start=1000)
         a = st["balance"]
