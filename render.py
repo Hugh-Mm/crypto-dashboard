@@ -17,7 +17,7 @@ if os.path.exists(bars):
 # 币种 LOGO：只嵌入页面里出现的币（logos.json 取自开源的 web3icons，MIT；没有的币页面显示首字母）
 with open(os.path.join(ROOT, "logos.json")) as f:
     LOGOS = json.load(f)
-data["logos"] = sorted(({c["sym"] for c in data["coins"]} | {r["sym"] for r in data["ranking"][:20]}) & set(LOGOS))
+data["logos"] = sorted(({c["sym"] for c in data["coins"]} | {r["sym"] for r in data["ranking"][:20]} | {x["sym"] for x in (data.get("paper_hedge") or {}).get("signals", [])}) & set(LOGOS))
 css = "".join(f'.c-{s}{{background-image:url("data:image/svg+xml,{quote(LOGOS[s], safe=" =:/,;()")}")}}\n' for s in data["logos"])
 
 payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")

@@ -419,9 +419,10 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 
   <section id="v-paper" hidden>
     <p class="act" id="pp-frz" style="margin:0 0 12px" hidden></p>
-    <div class="seg" id="pp-seg" role="group" aria-label="账户"><button type="button" data-p="paper_five">五仓策略</button><button type="button" id="pp-more" aria-expanded="false" aria-controls="pp-ref">参考账户</button></div>
+    <div class="seg" id="pp-seg" role="group" aria-label="账户"><button type="button" data-p="paper_five">五仓策略</button><button type="button" data-p="paper_hedge">对冲策略</button><button type="button" id="pp-more" aria-expanded="false" aria-controls="pp-ref">参考账户</button></div>
     <div class="seg" id="pp-ref" role="group" aria-label="参考账户" style="margin-top:8px" hidden><button type="button" data-p="paper_super">超级账户</button><button type="button" data-p="paper">矩阵账户</button><button type="button" data-p="paper_combo">组合账户</button><button type="button" data-p="paper_c5">组合加码</button><button type="button" data-p="paper_whale">鲸鱼策略</button><button type="button" data-p="paper_10d">十天止亏</button><button type="button" data-p="paper_714">限时止盈</button><button type="button" data-p="paper_sw">强弱分工</button></div>
     <p class="lg" id="pp-lede" style="margin:10px 0"></p>
+    <div class="panel" id="pp-pair" style="margin-bottom:16px" hidden></div>
     <div class="panel" id="pp-cmp" style="margin-bottom:16px" hidden></div>
     <div id="pp-warn"></div>
     <div class="kpis wk" id="pp-kpi" style="margin-top:0"></div>
@@ -432,7 +433,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
         <div class="panel"><div class="ph"><h2>权益曲线</h2><span class="hint" id="pp-cvh"></span></div><div class="chart" style="margin-top:0"><div id="ch-paper"></div></div></div>
         <div class="panel"><h2>最近操作</h2><ul class="fp sc" id="pp-log" tabindex="0" aria-label="最近操作"></ul></div>
       </div>
-      <div class="panel"><div class="ph"><h2>本次信号</h2><span class="hint">核心 10 币</span></div><div id="pp-sig"></div></div>
+      <div class="panel"><div class="ph"><h2>本次信号</h2><span class="hint" id="pp-sgh">核心 10 币</span></div><div id="pp-sig"></div></div>
     </div>
     <div class="panel" style="margin-top:16px"><h2>交易规则</h2><ul class="notes nc" id="pp-rules"></ul></div>
   </section>
@@ -598,7 +599,7 @@ $('kpis').innerHTML = kpis.map(k => `<div class="kpi"><span>${esc(k[0])}</span><
     $('ov-focus').innerHTML = O.focus.map(f => `<li>${pill(f.dir, f.dir > 0 ? '偏多' : f.dir < 0 ? '偏空' : '等待')}<span><button type="button" class="ln" data-go="${f.tag.startsWith('靠近') ? 'levels' : 'matrix'}" data-coin="${esc(f.sym)}">${cs(f.sym)}：${esc(f.tag)}</button><small>${esc(f.text)}</small></span></li>`).join('') || '<li style="display:block" class="lg">现在没有特别突出的币。</li>';
     $('ov-ev').innerHTML = O.events.map(e => `<li><span>${bjt(e.utc, e.timed)}</span><span><button type="button" class="ln" data-go="${esc(e.tab)}">${esc(e.title)}</button><small>${esc(e.text)}</small></span></li>`).join('') || '<li style="display:block" class="lg">近期没有已知事件。</li>';
   }
-  const d2 = (v, k) => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(D[k].equity < 1000 ? 2 : 0), AC = [['paper_five', '五仓策略', '五仓'], ['paper', '矩阵账户', '矩阵'], ['paper_combo', '组合账户', '组合'], ['paper_c5', '组合加码', '加码'], ['paper_super', '超级账户', '超级'], ['paper_whale', '鲸鱼策略', '鲸鱼'], ['paper_10d', '十天止亏', '十天'], ['paper_714', '限时止盈', '限时'], ['paper_sw', '强弱分工', '强弱']].filter(x => D[x[0]]);
+  const d2 = (v, k) => (v >= 0 ? '+' : '−') + '$' + Math.abs(v).toFixed(D[k].equity < 1000 ? 2 : 0), AC = [['paper_five', '五仓策略', '五仓'], ['paper', '矩阵账户', '矩阵'], ['paper_combo', '组合账户', '组合'], ['paper_c5', '组合加码', '加码'], ['paper_super', '超级账户', '超级'], ['paper_whale', '鲸鱼策略', '鲸鱼'], ['paper_10d', '十天止亏', '十天'], ['paper_714', '限时止盈', '限时'], ['paper_sw', '强弱分工', '强弱'], ['paper_hedge', '对冲策略', '对冲']].filter(x => D[x[0]]);
   if (!AC.length) $('ov-paper').innerHTML = '<p class="lg">本次没有算出纸上交易结果。</p>';
   else {
     const all = AC.flatMap(([k, , n]) => D[k].positions.map(p => ({...p, n}))), syms = pin([...new Set(all.map(p => p.sym))], y => y);
@@ -943,10 +944,10 @@ renderWhales();
     $('pp-cmp').innerHTML = `<details><summary style="cursor:pointer;padding:4px 0;font-weight:600">${C.rows.length} 个账户同一起点比收益（参考）</summary><p class="lg">从北京时间 ${bj(C.since)} 算起</p><table class="ct"><thead><tr><th>账户</th><th>收益</th><th>最大回撤</th><th>已平仓</th><th>胜率</th></tr></thead><tbody>${cmpSort.map(x => `<tr><td>${esc(x.name)}${x.since ? `<small class="lc">从 ${bj(x.since)} 起</small>` : ''}${C.runs > 1 && x.ret === best ? '<span class="tag o">领先</span>' : ''}</td><td class="${cls(x.ret)}"><b>${pc(x.ret, 2)}</b></td><td>${x.dd.toFixed(1)}%</td><td>${x.n} 笔</td><td>${x.n ? (x.wins / x.n * 100).toFixed(0) + '%' : '—'}</td></tr>`).join('')}</tbody></table><p class="lg" style="margin-top:8px">账户之间信号有重叠，短期差距大多是运气。鲸鱼策略的仓位大得多，涨跌幅度也会大得多，要连回撤一起看。平仓不到 200 笔，看不出哪个策略真的更好。</p></details>`;
   }
   const draw = () => {
-  const P = D[acct], cb = acct === 'paper_combo' || acct === 'paper_c5', sp = ['paper_super', 'paper_714', 'paper_five'].includes(acct), wl = acct === 'paper_whale', lm = ((D[acct] || {}).rules || {}).limits;
+  const P = D[acct], cb = acct === 'paper_combo' || acct === 'paper_c5', sp = ['paper_super', 'paper_714', 'paper_five'].includes(acct), wl = acct === 'paper_whale', hg = acct === 'paper_hedge', lm = ((D[acct] || {}).rules || {}).limits;
   document.querySelectorAll('#pp-seg [data-p],#pp-ref button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.p === acct)));
-  $('pp-more').setAttribute('aria-pressed', String(acct !== 'paper_five')); $('pp-more').setAttribute('aria-expanded', String(!$('pp-ref').hidden));
-  $('pp-lede').innerHTML = wl ? '信号和矩阵账户完全相同，只换成 Hyperliquid 大户的打法：重仓、集中在 BTC 和 ETH、反弹再加仓、不设止损、拿到信号消失。用来比较打法本身。历史回放赚得多，但账户曾从最高点回撤 84%。' : acct === 'paper_sw' ? '信号和退出规则与矩阵账户完全相同，但只做多市值排名前 5 的币、只做空后 5 的币，每笔风险 1.5%。用来检验“空弱多强”是不是更稳。' : acct === 'paper_c5' ? '<b>高风险实验，不要用真钱照做。</b>信号和组合账户相同，但每笔风险 5%，不限仓数，也不设合计风险上限。用来看这种打法实际能不能撑住。' : acct === 'paper_five' ? '和仓位计算器的规则一样：超级评分到 ±5、并且和 BTC 趋势同方向才开仓，最多 5 仓，每笔风险 1.5%。用来对照你手动做单的结果，也给以后自动交易作参考。' : acct === 'paper_10d' ? '信号和规则与矩阵账户完全相同，只多一条：开仓满 10 天、还没到过 2R 而且在亏的单子直接平掉。和矩阵账户比，就能看出这条规则有没有用。' : acct === 'paper_714' ? '信号和规则与超级账户完全相同，只多两条：满 7 天没到 2R 先平一半，满 14 天还没到就全平。和超级账户比，就能看出限时有没有用。' : (sp ? '看超级评分 12 条共用标准，多空相差 5 条开仓。' : cb ? '只看 4 项：均线、持仓量、资金费率、散户多空比，多空相差 2 条开仓。均线定方向，另外三项看有没有拥挤。' : '看评分矩阵 9 条标准，多空相差 4 条开仓。') + '矩阵、组合、超级三个账户其他规则完全一样，用来比较哪套信号更赚钱。';
+  $('pp-more').setAttribute('aria-pressed', String(!['paper_five', 'paper_hedge'].includes(acct))); $('pp-more').setAttribute('aria-expanded', String(!$('pp-ref').hidden));
+  $('pp-lede').innerHTML = hg ? '每周一做多最强的 3 个币、做空最弱的 3 个币，两边金额相同，大盘涨跌对它影响很小。它和五仓策略几乎不相关，用来检验“两套各放一半资金”能不能减小回撤。<b>还在测试，先不要用真钱照做。</b>' : wl ? '信号和矩阵账户完全相同，只换成 Hyperliquid 大户的打法：重仓、集中在 BTC 和 ETH、反弹再加仓、不设止损、拿到信号消失。用来比较打法本身。历史回放赚得多，但账户曾从最高点回撤 84%。' : acct === 'paper_sw' ? '信号和退出规则与矩阵账户完全相同，但只做多市值排名前 5 的币、只做空后 5 的币，每笔风险 1.5%。用来检验“空弱多强”是不是更稳。' : acct === 'paper_c5' ? '<b>高风险实验，不要用真钱照做。</b>信号和组合账户相同，但每笔风险 5%，不限仓数，也不设合计风险上限。用来看这种打法实际能不能撑住。' : acct === 'paper_five' ? '和仓位计算器的规则一样：超级评分到 ±5、并且和 BTC 趋势同方向才开仓，最多 5 仓，每笔风险 1.5%。用来对照你手动做单的结果，也给以后自动交易作参考。' : acct === 'paper_10d' ? '信号和规则与矩阵账户完全相同，只多一条：开仓满 10 天、还没到过 2R 而且在亏的单子直接平掉。和矩阵账户比，就能看出这条规则有没有用。' : acct === 'paper_714' ? '信号和规则与超级账户完全相同，只多两条：满 7 天没到 2R 先平一半，满 14 天还没到就全平。和超级账户比，就能看出限时有没有用。' : (sp ? '看超级评分 12 条共用标准，多空相差 5 条开仓。' : cb ? '只看 4 项：均线、持仓量、资金费率、散户多空比，多空相差 2 条开仓。均线定方向，另外三项看有没有拥挤。' : '看评分矩阵 9 条标准，多空相差 4 条开仓。') + '矩阵、组合、超级三个账户其他规则完全一样，用来比较哪套信号更赚钱。';
   fixedCharts.splice(0, fixedCharts.length, ...fixedCharts.filter(x => x[0] !== 'ch-paper'));
   if (!P) { ['pp-warn', 'pp-pos', 'pp-closed', 'pp-sig', 'pp-log', 'pp-rules', 'ch-paper'].forEach(x => { $(x).innerHTML = ''; }); $('pp-kpi').innerHTML = '<p>这个账户本次没有结果，状态保持不变，下次会补查。</p>'; }
   else {
@@ -959,10 +960,17 @@ renderWhales();
       ['盈亏比', f2(P.pf), '总盈利 ÷ 总亏损，大于 1 为赚钱'],
       ['最大回撤', num(P.max_dd) ? P.max_dd.toFixed(1) + '%' : '—', '按每次更新时的权益计算'],
       ['实际杠杆', num(P.lev) ? P.lev.toFixed(2) + ' 倍' : '—', `仓位 ${m2(P.gross)} · 占用保证金 ${m2(P.margin)}`],
-      wl ? ['离爆仓', P.dead ? '已爆仓' : num(P.liq_move) ? P.liq_move.toFixed(0) + '%' : '—', P.dead ? `北京时间 ${bj(P.dead)}` : '所有持仓同时朝不利方向走这么多就爆仓'] : ['全部止损会亏', m2(P.heat), `占权益 ${num(P.heat_pct) ? P.heat_pct.toFixed(1) : '—'}%，${r.max_heat > 1 ? '不设上限' : `上限 ${r.max_heat * 100}%`}`],
+      hg ? ['做多 / 做空', `${m2(P.longs)} / ${m2(P.shorts)}`, '两边接近相等，不赌大盘方向'] : wl ? ['离爆仓', P.dead ? '已爆仓' : num(P.liq_move) ? P.liq_move.toFixed(0) + '%' : '—', P.dead ? `北京时间 ${bj(P.dead)}` : '所有持仓同时朝不利方向走这么多就爆仓'] : ['全部止损会亏', m2(P.heat), `占权益 ${num(P.heat_pct) ? P.heat_pct.toFixed(1) : '—'}%，${r.max_heat > 1 ? '不设上限' : `上限 ${r.max_heat * 100}%`}`],
     ];
     $('pp-kpi').innerHTML = k.map(x => `<div class="kpi"><span>${esc(x[0])}</span><b>${esc(x[1])}</b><small>${x[2]}</small></div>`).join('');
     $('pp-pos').innerHTML = !P.positions.length ? empty('现在没有持仓。') : `<div class="grid">${pin(P.positions, p => p.sym).map(p => {
+      if (hg) return `<div class="acc"><div class="dh"><span><b class="sym">${cs(p.sym)}</b> ${sd(p.dir)}</span><span class="${cls(p.net)}"><b>${sm(p.net)}</b></span></div>
+        <div class="kv" style="margin-top:8px">
+          <div><em>开仓均价</em><span>${px(p.entry)}</span></div><div><em>现价</em><span>${px(p.last)}（${pc((p.last / p.entry - 1) * 100)}）</span></div>
+          <div><em>仓位</em><span>${m2(p.notional)}（占 ${(p.notional / P.equity * 100).toFixed(0)}%）</span></div><div><em>盈亏占账户</em><span class="${cls(p.pct)}">${pc(p.pct, 2)}</span></div>
+          <div><em>止损</em><span>不设，每周一重排</span></div><div><em>开仓时合计分</em><span>${sgn(p.score_in)}</span></div>
+          <div><em>开仓时间</em><span>${bj(p.opened)}</span></div><div><em>手续费 / 资金费</em><span>${m2(p.fees)} / ${p.funding > 0 ? '付 ' : p.funding < 0 ? '收 ' : ''}${m2(p.funding)}</span></div>
+        </div></div>`;
       if (wl) return `<div class="acc"><div class="dh"><span><b class="sym">${cs(p.sym)}</b> ${sd(p.dir)}<span class="tag${p.full ? ' o' : ''}">${p.full ? '已补满' : '开了一半'}</span></span><span class="${cls(p.net)}"><b>${sm(p.net)}</b></span></div>
         <div class="kv" style="margin-top:8px">
           <div><em>开仓均价</em><span>${px(p.entry)}</span></div><div><em>现价</em><span>${px(p.last)}（${pc((p.last / p.entry - 1) * 100)}）</span></div>
@@ -985,10 +993,22 @@ renderWhales();
     if (P.curve.length > 1) fixedCharts.push(['ch-paper', P.curve.map(c => c.equity), {title: '纸上交易账户权益', color: 'var(--sky)', h: 180, fmt: v => m2(v), lab: i => bj(P.curve[i].t)}]);
     else $('ch-paper').innerHTML = empty('刚开始记录，下次更新后显示曲线。');
     $('pp-clh').textContent = P.n_closed ? `做多 ${P.side.long.n} 笔 ${sm(P.side.long.pnl)} · 做空 ${P.side.short.n} 笔 ${sm(P.side.short.pnl)}` : '';
-    $('pp-closed').innerHTML = !P.closed.length ? empty('还没有平仓的单子。') : `<div class="scroll"><table><thead><tr><th>币种</th><th class="l">方向</th><th>开仓</th><th>平仓均价</th><th>盈亏</th><th>${wl ? '占账户' : 'R'}</th><th>持有</th><th class="l">原因</th><th>平仓时间</th></tr></thead><tbody>${P.closed.map(c => `<tr><td><b>${cs(c.sym)}</b></td><td class="l">${sd(c.dir)}</td><td>${px(c.entry)}</td><td>${px(c.exit)}</td><td class="${cls(c.pnl)}">${sm(c.pnl)}</td><td class="${cls(c.pnl)}">${wl ? pc(c.pct, 2) : rr(c.r)}</td><td>${c.days.toFixed(1)} 天</td><td class="l">${esc((c.tp1 ? '先平一半，' : '') + c.why)}</td><td>${bj(c.closed)}</td></tr>`).join('')}</tbody></table></div>`;
-    $('pp-sig').innerHTML = `<table><thead><tr><th>币种</th><th>净分</th><th class="l">状态</th></tr></thead><tbody>${P.signals.map(s => `<tr><td><b>${cs(s.sym)}</b></td><td><b class="v ${s.dir > 0 ? 'b' : s.dir < 0 ? 's' : ''}">${sgn(s.total)}</b></td><td class="l" style="white-space:normal">${esc(s.state)}${s.opened ? '<span class="tag o">新</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
+    $('pp-closed').innerHTML = !P.closed.length ? empty('还没有平仓的单子。') : `<div class="scroll"><table><thead><tr><th>币种</th><th class="l">方向</th><th>开仓</th><th>平仓均价</th><th>盈亏</th><th>${wl || hg ? '占账户' : 'R'}</th><th>持有</th><th class="l">原因</th><th>平仓时间</th></tr></thead><tbody>${P.closed.map(c => `<tr><td><b>${cs(c.sym)}</b></td><td class="l">${sd(c.dir)}</td><td>${px(c.entry)}</td><td>${px(c.exit)}</td><td class="${cls(c.pnl)}">${sm(c.pnl)}</td><td class="${cls(c.pnl)}">${wl || hg ? pc(c.pct, 2) : rr(c.r)}</td><td>${c.days.toFixed(1)} 天</td><td class="l">${esc((c.tp1 ? '先平一半，' : '') + c.why)}</td><td>${bj(c.closed)}</td></tr>`).join('')}</tbody></table></div>`;
+    $('pp-sgh').textContent = hg ? `成交额前 ${r.n} 名，${P.book_at ? bj(P.book_at) + ' 打分' : '还没打分'}` : '核心 10 币';
+    $('pp-sig').innerHTML = `<table><thead><tr><th>币种</th><th>${hg ? '合计分' : '净分'}</th><th class="l">状态</th></tr></thead><tbody>${P.signals.map(s => `<tr><td><b>${cs(s.sym)}</b></td><td><b class="v ${s.dir > 0 ? 'b' : s.dir < 0 ? 's' : ''}">${sgn(s.total)}</b></td><td class="l" style="white-space:normal">${esc(s.state)}${s.opened ? '<span class="tag o">新</span>' : ''}</td></tr>`).join('')}</tbody></table>`;
     $('pp-log').innerHTML = P.log.map(l => `<li><span class="lg">${bj(l.t)}</span> <b>${cs(l.sym)} ${esc(l.act)}</b> ${px(l.price)}${num(l.pnl) ? ` <span class="${cls(l.pnl)}">${sm(l.pnl)}</span>` : ''}<small class="lc">${esc(l.note.replace('总分', '净分'))}</small></li>`).join('') || '<li class="lg">还没有操作。</li>';
-    $('pp-rules').innerHTML = (wl ? [
+    $('pp-rules').innerHTML = (hg ? [
+      `起始资金 ${m2(P.start_equity)}。每周一北京时间 08:05 那次更新时调仓，两次调仓之间不动。`,
+      `名单：每月第一次调仓时，按最近 90 天日成交额的中位数选前 ${r.n} 个币（不含稳定币、波场、包装币、代币化黄金和股票），和首页的 15 币名单不完全一样。`,
+      '强弱：近 7、14、30、60 天的涨跌，除以这个币平时的波动，取平均。拥挤：近 7 天资金费率合计，越低说明做多的人越少，越好。两项各自排名后相加。',
+      `合计分最高的 ${r.side_n} 个做多，最低的 ${r.side_n} 个做空；多空各占权益一半，每边里波动小的币多放一些。仓位偏离目标超过 ${r.resize * 100}% 才调整。`,
+      '不设止损，也不看大盘方向。多空两边一起涨跌时互相抵消，赚的是强弱差距。',
+      '历史回放（当时成交额前 15 名，含手续费和资金费，7 种调仓日的中位数）：2018-07 到 2020-10 为 +133%、回撤 27%（那时没有资金费率，只看强弱）；2020-10 到 2023-10 为 +470%、回撤 30%；2023-10 到 2026-12 为 +513%、回撤 19%。',
+      '和五仓策略的日收益相关只有 0～0.2。两套各放一半资金：8 年多的历史年化 58%、回撤 18%；只做五仓是 43%、28%。真实收益通常比回放低，按打对折算是 24% 对 16%。',
+      '运气检验：把打分的日期错开 600 次，没有一次达到真实成绩。但换个调仓日影响不小：夏普最低 0.72，最高 2.67。',
+      '历史上最差的一天亏 13%，2022 年全年亏 27%，周一调仓的最大回撤是 39%。回撤超过 40% 就停下来检查。',
+      `成本：每边手续费 ${(r.fee * 100).toFixed(2)}% + 滑点 ${(r.slip * 100).toFixed(2)}%，资金费按 OKX 实际结算费率计。没有模拟交易所的最小下单量。`,
+      '模拟结果不代表实盘表现，不构成投资建议。'] : wl ? [
       `起始资金 ${m2(P.start_equity)}，全仓模式，只做核心 10 币，每个币同时最多一笔。`,
       `信号：和矩阵账户相同，净分 ≤ −${r.entry} 做空，≥ +${r.entry} 做多，每次更新（8 小时）检查一次。`,
       `仓位：10 个币都有信号时总仓位约为权益的 ${r.lev} 倍，BTC、ETH 各占三分之一，其余 8 个币平分剩下的三分之一；上限 ${r.max_lev} 倍。`,
@@ -1018,8 +1038,12 @@ renderWhales();
   }
   drawCharts();
   };
+  {                                                                   // 两套各放一半：只在看五仓、对冲时显示
+    const W = D.paper_pair;
+    if (W && W.runs > 1) { $('pp-pair').hidden = false; $('pp-pair').innerHTML = `<div class="ph"><h2>两套各放一半资金会怎样</h2><span class="hint">从北京时间 ${bj(W.since)} 算起</span></div><table class="ct"><thead><tr><th>做法</th><th>收益</th><th>最大回撤</th></tr></thead><tbody>${[['five', '只做五仓策略'], ['hedge', '只做对冲策略'], ['half', '各放一半']].map(([k, n]) => `<tr><td>${n}</td><td class="${cls(W[k].ret)}"><b>${pc(W[k].ret, 2)}</b></td><td>${W[k].dd.toFixed(1)}%</td></tr>`).join('')}</tbody></table><p class="lg" style="margin-top:8px">重点看回撤有没有变小。几个月内的收益高低大多是运气。</p>`; }
+  }
   $('pp-more').addEventListener('click', () => { $('pp-ref').hidden = !$('pp-ref').hidden; draw(); });
-  ['pp-seg', 'pp-ref'].forEach(k => $(k).addEventListener('click', e => { const x = e.target.closest('[data-p]'); if (!x) return; acct = x.dataset.p; if (acct === 'paper_five') $('pp-ref').hidden = true; draw(); }));
+  ['pp-seg', 'pp-ref'].forEach(k => $(k).addEventListener('click', e => { const x = e.target.closest('[data-p]'); if (!x) return; acct = x.dataset.p; if (['paper_five', 'paper_hedge'].includes(acct)) $('pp-ref').hidden = true; draw(); }));
   if (D.freeze && D.paper_five) { $('pp-frz').hidden = false; $('pp-frz').innerHTML = `<b>规则冻结到 ${esc(D.freeze.until)}。</b>期间只修错，不改开仓、退出和仓位规则，只看五仓策略。冻结后开的单已平仓 ${D.paper_five.n_frozen || 0} / ${D.freeze.goal} 笔，满 ${D.freeze.goal} 笔才判断策略有没有用。`; }
   draw();
 }

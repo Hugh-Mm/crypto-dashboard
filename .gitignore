@@ -1,2 +1,4 @@
 __pycache__/
 *.tmp
+research/data/
+research/*.so

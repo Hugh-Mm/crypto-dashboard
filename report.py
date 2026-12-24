@@ -57,7 +57,16 @@ def main(full):
             print(f"  持 {p['sym']} {side(p['dir'])} {p['entry']:.6g}→{p['last']:.6g} 止损{p['stop']:.6g} {p['net']:+.2f}（{p['r']:+.2f}R）分{p['score']}" + (" 已平一半" if p["tp1_done"] else ""))
     print("  满仓没开：", "、".join(q["sym"] for q in (d.get("paper_five") or {}).get("signals", []) if "已满" in q["state"]) or "无")
     R = {r["key"]: r for r in (d.get("paper_cmp") or {}).get("rows", [])}
-    ref = [(k, r) for k, r in R.items() if k not in ("paper_five", "paper_c5")]
+    x, w = d.get("paper_hedge"), d.get("paper_pair")
+    if x:
+        side_ = lambda v: "、".join(p["sym"] for p in x["positions"] if p["dir"] == v) or "无"
+        print(f"对冲策略：${x['equity']:.2f}（{x['pnl_pct']:+.2f}%），最大回撤 {x['max_dd']:.2f}%，多 {side_(1)}｜空 {side_(-1)}，调仓于 {bj(x['book_at']) if x['book_at'] else '无'}", *x["warn"])
+        ops = new("paper_hedge")
+        if ops:
+            print("  新 " + "；".join(f"{l['sym']} {l['act']}" + ("" if l["pnl"] is None else f" {l['pnl']:+.2f}") for l in ops))
+        if w and w["runs"] > 1:
+            print("  从对冲策略开始算：" + "，".join(f"{n}{w[k]['ret']:+.2f}%/回撤{w[k]['dd']:.1f}%" for k, n in (("five", "五仓"), ("hedge", "对冲"), ("half", "各一半"))))
+    ref = [(k, r) for k, r in R.items() if k not in ("paper_five", "paper_c5", "paper_hedge")]
     print("参考：" + "，".join(f"{r['name']}{r['ret']:+.2f}%" + (f"(${d[k]['equity']:.0f}/{len(d[k]['positions'])}笔/回撤{r['dd']:.1f}%)" if full and d.get(k) else "") for k, r in ref))
     bad = [f"{c['sym']} 只有 {c['score']['n']} 项" for c in d["coins"] if c["score"]["n"] < 9] + [k for k in ("macro_view", "hl_whales", "cftc") if not d["market"].get(k)] + [f"{k} 无结果" for k, *_ in paper.ACCOUNTS if not d.get(k)] + ([] if d.get("super") else ["超级评分"])
     print("数据缺失：", bad or "无")

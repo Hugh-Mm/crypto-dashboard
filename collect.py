@@ -15,7 +15,7 @@
 """
 import json, math, os, sys, time, urllib.request, urllib.error, datetime as dt
 from concurrent.futures import ThreadPoolExecutor
-import levels, options_mod, exchanges, whales, merge, paper, macro, overview, superscore
+import levels, options_mod, exchanges, whales, merge, paper, hedge, macro, overview, superscore
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -1040,9 +1040,25 @@ def main():
             r = superscore.row(c, mkt)
             return r["total"], r["n"]
         return c["score"]["total"], c["score"]["n"]
+    def run_hedge(st, now):
+        """对冲策略：每周第一次更新时重新打分，名单每月重选；取不到数据时仓位不动，下次再试。"""
+        rows = None
+        if not st or st.get("week") != hedge.week(now):
+            ex, vol, path = excluded_ids(), {}, os.path.join(STATE, "hedge_universe.json")
+            for r in markets:
+                s = r["symbol"].upper()
+                t = okx_swap_tk.get(f"{s}-USDT-SWAP")
+                if t and s not in vol and r["id"] not in ex and not looks_excluded(r):
+                    vol[s] = float(t["volCcy24h"] or 0) * float(t["last"] or 0)
+            rows, cached = safe(lambda: hedge.fetch(okx, sorted(vol, key=lambda s: -vol[s]), load_json(path, None), now), (None, None), "对冲策略打分")
+            if rows:
+                save_json(path, cached)
+        return hedge.run(st, rows, now, once("bars", paper.okx_bars), once("fund", paper.okx_funding), **paper.OPTS[paper.HEDGE])
     pstates, pviews = {}, {}
     for key, fname, name, entry, least in paper.ACCOUNTS:
         def go():
+            if key == paper.HEDGE:
+                return run_hedge(paper.load(os.path.join(STATE, fname)), int(time.time() * 1000))
             pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": t, "n": n, "rank": c.get("rank30"), "trend": c["score"]["items"].get("trend")} for c in coins for t, n in [signal(key, c)]]
             return (paper.run_whale if key == paper.WHALE else paper.run)(paper.load(os.path.join(STATE, fname)), pin, int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), entry, least, **paper.OPTS.get(key, {}))
         pstates[key], pviews[key] = safe(go, (None, None), name)
@@ -1069,6 +1085,7 @@ def main():
         "freeze": paper.FREEZE,
         **pviews,
         "paper_cmp": safe(lambda: paper.compare({k: v for k, v in pstates.items() if v}), None, "paper compare"),
+        "paper_pair": safe(lambda: hedge.pair(pstates[paper.MAIN], pstates[paper.HEDGE]), None, "paper pair"),
         "elapsed_s": round(time.time() - t0),
     }
     slog = os.path.join(DATA, "super_log.json")

@@ -15,6 +15,7 @@
   G 强弱分工：信号和规则同 A，但只做多市值排名前 5、只做空后 5，每笔风险 1.5%（state/paper_sw.json）
   H 五仓策略：信号和退出同 C，但最多 5 仓、每笔风险 1.5%、按市值先后开、只开和 BTC 趋势同方向的，和网页仓位计算器的规则一样（state/paper_five.json）
   I 组合加码：信号同 B，每笔风险 5%，不设合计风险上限、不限仓数，起始 $313.42；只做实验，看高风险能不能撑住（state/paper_c5.json）
+  J 对冲策略：做多最强 3 个、做空最弱 3 个，每周一调仓，起始 $313.42；规则和代码在 hedge.py（state/paper_hedge.json）
 状态文件里有全部成交记录，页面用的数据由 run() 返回。
 """
 import datetime as dt, json, math, os
@@ -36,7 +37,8 @@ ACCOUNTS = [("paper", "paper.json", "矩阵账户", ENTRY, MIN_ITEMS), ("paper_c
             ("paper_super", "paper_super.json", "超级账户", 5, 10), ("paper_whale", "paper_whale.json", "鲸鱼策略", ENTRY, MIN_ITEMS),
             ("paper_10d", "paper_10d.json", "十天止亏", ENTRY, MIN_ITEMS), ("paper_714", "paper_714.json", "限时止盈", 5, 10),
             ("paper_sw", "paper_sw.json", "强弱分工", ENTRY, MIN_ITEMS), ("paper_five", "paper_five.json", "五仓策略", 5, 10),
-            ("paper_c5", "paper_c5.json", "组合加码", COMBO_ENTRY, COMBO_MIN)]
+            ("paper_c5", "paper_c5.json", "组合加码", COMBO_ENTRY, COMBO_MIN), ("paper_hedge", "paper_hedge.json", "对冲策略", 0, 0)]
+HEDGE = "paper_hedge"     # 不看评分，由 hedge.py 处理
 MAIN = "paper_five"       # 只以它为准：手机推送和总览只报它，其他账户当参考
 # 规则冻结：期间只修错，不改 MAIN 的开仓、退出、仓位规则和超级评分的条目；test_freeze.py 会核对
 FREEZE = {"since": "2026-12-22 17:36", "until": "2027-06-22", "goal": 200}
@@ -53,7 +55,7 @@ COST = FEE + SLIP
 
 
 OPTS = {**{k: {"limits": v} for k, v in LIMITS.items()}, "paper_sw": {"side": True, "risk": 0.015}, "paper_five": {"max_pos": 5, "risk": 0.015, "start": 313.42, "with_btc": True},
-        "paper_c5": {"risk": 0.05, "start": 313.42, "max_heat": 9.0}}   # 传给 run() 的额外参数
+        "paper_c5": {"risk": 0.05, "start": 313.42, "max_heat": 9.0}, "paper_hedge": {"start": 313.42}}   # 传给 run() 的额外参数
 
 
 def iso(ms):
