@@ -377,7 +377,8 @@ def coin_metrics(sym, mk, inst, hlmap, okx_spot_tk, okx_swap_tk):
 
     # --- 现货 K 线：Binance 镜像，缺失时退回 OKX 现货（无主动买卖拆分） ---
     d1 = safe(lambda: spot_klines(sym, "1d", 300), None, f"{sym} spot 1d")
-    h4 = safe(lambda: spot_klines(sym, "4h", 300), None, f"{sym} spot 4h") if d1 else None
+    h4 = safe(lambda: spot_klines(sym, "4h", 330), None, f"{sym} spot 4h") if d1 else None
+    m["_h4_long"], h4 = h4, h4[-300:] if h4 else None      # 多取 30 根，重算前几天的支撑压力区时也够 300 根
     w1 = safe(lambda: spot_klines(sym, "1w", 6), None, f"{sym} spot 1w") if d1 else None
     m["src"]["spot"] = "Binance 现货"
     if not d1:
@@ -1009,7 +1010,7 @@ def main():
     lv_log = load_json(os.path.join(DATA, "levels_log.json"), {})
     for m in coins:
         if m.get("levels"):
-            log_m = safe(lambda: levels.fill_log(lv_log, m["sym"], m.get("_d1"), m.get("_h4")), lv_log, f"{m['sym']} level log")
+            log_m = safe(lambda: levels.fill_log(lv_log, m["sym"], m.get("_d1"), m.get("_h4_long") or m.get("_h4")), lv_log, f"{m['sym']} level log")
             m["levels"]["view"] = safe(lambda: levels.view(m["levels"], m.get("_d1"), log_m, m["sym"]), None, f"{m['sym']} level view")
         for x in (m, m.get("gate"), m.get("binance"), m.get("hyperliquid")):
             for k in [k for k in x or {} if k.startswith("_")]:

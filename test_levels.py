@@ -66,7 +66,8 @@ class Fill(unittest.TestCase):
         self.assertTrue(new["2026-12-20"]["BTC"] and new["2026-12-20"]["ETH"])
         self.assertNotIn("BTC", old["2026-12-20"])                    # 不改传入的记录
         kept = {"2026-12-20": {"BTC": [{"side": "support", "lo": 1, "hi": 2, "label": "强"}]}}
-        self.assertEqual(L.fill_log(kept, "BTC", d1, h4)["2026-12-20"], kept["2026-12-20"])      # 已有记录的不重算
+        self.assertEqual(L.fill_log(kept, "BTC", d1, h4)["2026-12-20"]["BTC"], new["2026-12-20"]["BTC"])       # 有记录也重算：记录会被当天后来的更新覆盖，和回测口径不同
+        self.assertEqual(L.fill_log(kept, "BTC", d1[-20:], h4)["2026-12-20"], kept["2026-12-20"])  # K 线不够时才用记录
         fut = [dict(b) for b in d1]
         for b in fut[-2:]:
             b["c"] = b["h"] = 999

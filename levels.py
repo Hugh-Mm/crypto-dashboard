@@ -404,8 +404,9 @@ def breakout(d1, log, sym, price):
 
 
 def fill_log(log, sym, d1, h4):
-    """突破要看前几天的区域。刚开始记录、或币刚进名单时缺的那几天，用截止到当天 0 点（UTC）的 K 线补算，做法和历史回测一致。
-    只返回补全后的副本，不写回 levels_log.json，免得混进命中率统计。"""
+    """突破要看前几天的区域：一律用截止到那天 0 点（UTC）的 K 线重算，和历史回测同一口径。
+    不用 levels_log.json 里的记录：它每次更新都会被当天最后一次覆盖，区域离价格更近，回放三段都更差（夏普 1.03 对 1.09）。
+    K 线不够时才用记录。只返回副本，不写回文件。"""
     out, day_ms = dict(log or {}), 86_400_000
     if not d1 or not h4:
         return out
@@ -413,8 +414,6 @@ def fill_log(log, sym, d1, h4):
     for n in range(2, BREAK_DAYS + 2):
         t = now - n * day_ms                                  # 收盘日 b 用 b 前一天的区域
         day = str(utc(t).date())
-        if (out.get(day) or {}).get(sym):
-            continue
         dd, hh = [b for b in d1 if b["t"] < t], [b for b in h4 if b["t"] + 4 * 3_600_000 <= t]
         if len(dd) < 80 or len(hh) < 60:
             continue
