@@ -4,6 +4,7 @@ import paper as P
 
 T0 = 1_800_000_000_000 // P.BAR * P.BAR
 H = 3_600_000
+HALF = ((7, False, 0.5, "满 7 天平一半"), (14, False, 1.0, "满 14 天没到 2R"))      # 分两次平的到期规则，现在没有账户在用（原“限时止盈”）
 
 
 def bars(t, rows, last=None):
@@ -156,7 +157,7 @@ class T(unittest.TestCase):
     def lim(self, st, key, total, day, rows=(), last=100.0):
         st = copy.deepcopy(st)
         gb = lambda s, since: bars(since if since is not None else T0, rows, last)
-        st, v = P.run(st, [coin(total=total)], T0 + day * 24 * H, gb, lambda s, t: [], limits=P.LIMITS[key])
+        st, v = P.run(st, [coin(total=total)], T0 + day * 24 * H, gb, lambda s, t: [], limits=P.LIMITS.get(key, HALF))
         self.audit(st, v)
         return st, v
 
@@ -179,25 +180,25 @@ class T(unittest.TestCase):
         _, v = self.lim(st, "paper_10d", 4, 13, last=104)
         self.assertEqual(v["positions"][0]["dir"], 1)
 
-    def test_714_half_then_all(self):
-        st, _ = self.lim(None, "paper_714", -5, 0)
+    def test_half_then_all(self):
+        st, _ = self.lim(None, "half", -5, 0)
         q = st["positions"]["BTC"]["qty"]
-        st, v = self.lim(st, "paper_714", -5, 7, last=95)
+        st, v = self.lim(st, "half", -5, 7, last=95)
         self.assertAlmostEqual(st["positions"]["BTC"]["qty"], q / 2)
         self.assertEqual((v["positions"][0]["cut"], v["positions"][0]["due"]["at"], len(v["closed"])), (True, P.iso(T0 + 336 * H), 0))
-        again, _ = self.lim(st, "paper_714", -5, 8, last=95)
+        again, _ = self.lim(st, "half", -5, 8, last=95)
         self.assertAlmostEqual(again["positions"]["BTC"]["qty"], q / 2)   # 只平一次
-        _, v = self.lim(st, "paper_714", -5, 14, last=95)
+        _, v = self.lim(st, "half", -5, 14, last=95)
         self.assertEqual(v["closed"][0]["why"], "满 14 天没到 2R")
-        s2, v = self.lim(st, "paper_714", -5, 9, [(95, 96, 79, 82), (82, 120, 81, 118)], 100)   # 平过一半后到 2R：剩下的全平
+        s2, v = self.lim(st, "half", -5, 9, [(95, 96, 79, 82), (82, 120, 81, 118)], 100)   # 平过一半后到 2R：剩下的全平
         self.assertEqual((v["closed"][0]["why"], len(v["closed"])), ("2R 止盈", 1))
         self.assertIn("2R 全平", [l["act"] for l in s2["log"]])
 
     def test_limits_skip_after_2r(self):
-        st, _ = self.lim(None, "paper_714", -5, 0)
-        st, v = self.lim(st, "paper_714", -5, 3, [(100, 100, 79, 85)], 85)
+        st, _ = self.lim(None, "half", -5, 0)
+        st, v = self.lim(st, "half", -5, 3, [(100, 100, 79, 85)], 85)
         self.assertTrue(v["positions"][0]["tp1_done"])
-        st, v = self.lim(st, "paper_714", -5, 15, [(85, 90, 84, 88)], 88)
+        st, v = self.lim(st, "half", -5, 15, [(85, 90, 84, 88)], 88)
         self.assertEqual((len(v["positions"]), v["positions"][0]["due"], v["closed"]), (1, None, []))
 
     def test_strong_weak_account(self):
