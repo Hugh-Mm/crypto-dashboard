@@ -8,7 +8,7 @@ import levels, paper, superscore
 
 RULES = {
     "account": ("paper_five", "paper_five.json", "五仓策略", 5, 10),
-    "opts": {"max_pos": 5, "risk": 0.015, "start": 313.42, "with_btc": True},
+    "opts": {"max_pos": 5, "risk": 0.015, "with_btc": True},      # 起始资金不算规则：2026-12-24 用户要求改回 $20,000，和其他账户一起重新开始
     "exit": (0, 2.0, 2.0, 0.5, 0.08, 5.0, 24),
     "items": ["trend", "ma", "week", "rsi", "oi", "ls", "macro", "power", "brk", "whale", "cost", "avwap"],
     "levels": (1.5, 2.0, 3),

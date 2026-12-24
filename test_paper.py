@@ -221,8 +221,8 @@ class T(unittest.TestCase):
         gb = lambda s, since: bars(T0, (), 100.0)
         st, v = P.run(None, cs, T0, gb, lambda s, t: [], 5, 12, **P.OPTS["paper_five"])
         self.assertEqual({p["sym"] for p in v["positions"]}, {"C9", "C8", "C7", "C6", "C5"})
-        self.assertEqual(v["start_equity"], 313.42)
-        self.assertAlmostEqual(v["positions"][0]["risk"], 313.42 * 0.015, 1)
+        self.assertEqual(v["start_equity"], 20000)
+        self.assertAlmostEqual(v["positions"][0]["risk"], 300, 0)
         self.assertEqual({s["sym"]: s["state"] for s in v["signals"]}["C0"], "已满 5 仓，不开仓")
         self.assertEqual((v["rules"]["max_pos"], v["rules"]["risk"], v["rules"]["entry"]), (5, 0.015, 5))
         next(c for c in cs if c["sym"] == "C9")["total"] = 0                                        # 平掉一仓，补上排名下一个
@@ -232,7 +232,7 @@ class T(unittest.TestCase):
     def test_boosted_combo_account(self):
         cs = [coin(f"C{i}", -2, n=4) for i in range(10)]
         _, v = P.run(None, cs, T0, lambda s, since: bars(T0, (), 100.0), lambda s, t: [], P.COMBO_ENTRY, P.COMBO_MIN, **P.OPTS["paper_c5"])
-        self.assertEqual((len(v["positions"]), v["start_equity"], v["rules"]["risk"]), (10, 313.42, 0.05))       # 不限仓数、不受 8% 合计上限
+        self.assertEqual((len(v["positions"]), v["start_equity"], v["rules"]["risk"]), (10, 20000, 0.05))       # 不限仓数、不受 8% 合计上限
         self.assertGreater(v["heat_pct"], 45)
         self.assertLessEqual(v["lev"], P.MAX_LEV + 0.01)
 
@@ -243,6 +243,18 @@ class T(unittest.TestCase):
         self.assertEqual((r["since"], r["runs"]), ("2026-12-22 16:36", 2))
         self.assertEqual((round(x["paper_five"]["ret"]), round(x["paper"]["ret"]), x["paper_c5"]["ret"], x["paper_c5"]["since"]), (10, -10, 0, "2026-12-23 00:05"))
         self.assertNotIn("since", x["paper"])
+
+    def test_restart(self):
+        """清零重来：各账户同一起点，编号接着旧的排（手机提醒按编号去重）。"""
+        import restart as R
+        old, _ = self.open()
+        new = R.fresh(old, T0 + 8 * H)
+        self.assertEqual((new["positions"], new["closed"], new["seq"], new["balance"], new["curve"][0]["equity"]), ({}, [], 1, 20000, 20000))
+        a, v = step(new, [coin()], T0 + 8 * H)
+        self.audit(a, v)
+        self.assertEqual(a["positions"]["BTC"]["id"], 2)
+        c = P.compare({"paper_five": a, "paper": R.fresh(None, T0 + 8 * H)})
+        self.assertEqual([round(r["ret"], 6) for r in c["rows"]], [0, round(v["pnl_pct"], 6)])                  # 从起始资金算，开仓手续费也算进去
 
     def test_with_btc(self):
         gb, go = lambda s, since: bars(T0, (), 100.0), lambda t: [{**coin("BTC", -6, n=15), "rank": 1, "trend": t}, {**coin("ETH", 6, n=15), "rank": 2, "trend": 1}]

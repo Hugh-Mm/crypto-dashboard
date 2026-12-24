@@ -1054,7 +1054,7 @@ def main():
             rows, cached = safe(lambda: hedge.fetch(okx, sorted(vol, key=lambda s: -vol[s]), load_json(path, None), now), (None, None), "对冲策略打分")
             if rows:
                 save_json(path, cached)
-        return hedge.run(st, rows, now, once("bars", paper.okx_bars), once("fund", paper.okx_funding), **paper.OPTS[paper.HEDGE])
+        return hedge.run(st, rows, now, once("bars", paper.okx_bars), once("fund", paper.okx_funding))
     pstates, pviews = {}, {}
     for key, fname, name, entry, least in paper.ACCOUNTS:
         def go():

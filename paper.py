@@ -11,16 +11,17 @@
   D 鲸鱼策略：信号同 A；目标 3 倍杠杆，BTC、ETH 各占 1/3，先开一半、反弹 1 ATR 补满；不设止损、不提前止盈，
     只按分数退出，权益不够维持保证金就全部爆仓（state/paper_whale.json，run_whale）
   E 十天止亏：信号和规则同 A，另加：满 10 天还在亏就平（state/paper_10d.json）
-  （F 限时止盈 2026-12-24 停用：三段历史里两段更差，见 README；最后的状态留在 state/paper_714.json，不再更新）
+  （F 限时止盈 2026-12-24 停用：三段历史里两段更差，见 README；最后的状态留在 state/archive/2026-12-24/paper_714.json，不再更新）
   G 强弱分工：信号和规则同 A，但只做多市值排名前 5、只做空后 5，每笔风险 1.5%（state/paper_sw.json）
   H 五仓策略：信号和退出同 C，但最多 5 仓、每笔风险 1.5%、按市值先后开、只开和 BTC 趋势同方向的，和网页仓位计算器的规则一样（state/paper_five.json）
-  I 组合加码：信号同 B，每笔风险 5%，不设合计风险上限、不限仓数，起始 $313.42；只做实验，看高风险能不能撑住（state/paper_c5.json）
-  J 对冲策略：做多最强 3 个、做空最弱 3 个，每周一调仓，起始 $313.42；规则和代码在 hedge.py（state/paper_hedge.json）
+  I 组合加码：信号同 B，每笔风险 5%，不设合计风险上限、不限仓数；只做实验，看高风险能不能撑住（state/paper_c5.json）
+  J 对冲策略：做多最强 3 个、做空最弱 3 个，每周一调仓；规则和代码在 hedge.py（state/paper_hedge.json）
+所有账户起始资金一样，2026-12-24 一起清零重新开始（restart.py）。
 状态文件里有全部成交记录，页面用的数据由 run() 返回。
 """
 import datetime as dt, json, math, os
 
-START_EQUITY = 20000.0   # 五仓策略单独用 313.42，见 OPTS
+START_EQUITY = 20000.0
 MAX_LEV = 5.0            # 全部仓位名义价值 / 权益 的上限（全仓模式）
 ENTRY = 4                # |总分| ≥ 4 开仓
 EXIT = 0                 # 多单 ≤ 0、空单 ≥ 0 平仓
@@ -41,7 +42,8 @@ ACCOUNTS = [("paper", "paper.json", "矩阵账户", ENTRY, MIN_ITEMS), ("paper_c
 HEDGE = "paper_hedge"     # 不看评分，由 hedge.py 处理
 MAIN = "paper_five"       # 只以它为准：手机推送和总览只报它，其他账户当参考
 # 规则冻结：期间只修错，不改 MAIN 的开仓、退出、仓位规则和超级评分的条目；test_freeze.py 会核对
-FREEZE = {"since": "2026-12-22 17:36", "until": "2027-06-22", "goal": 200}
+# 规则从 2026-12-22 17:36 起冻结；since 是记录的起点：2026-12-24 04:09 所有账户清零重来，笔数从这时数起
+FREEZE = {"since": "2026-12-24 04:09", "until": "2027-06-22", "goal": 200}
 SIGNAL = {"paper_whale": "paper", "paper_10d": "paper", "paper_sw": "paper", "paper_five": "paper_super", "paper_c5": "paper_combo"}   # 信号和哪个账户相同
 # 到期规则，只对还没到 2R 的仓位：(满几天, 只平亏损的, 平掉现有仓位的比例, 原因)。到期全平后，等信号消失过一次才再开同方向
 LIMITS = {"paper_10d": ((10, True, 1.0, "满 10 天还亏"),)}
@@ -53,8 +55,8 @@ BAR = 300_000            # 5 分钟
 COST = FEE + SLIP
 
 
-OPTS = {**{k: {"limits": v} for k, v in LIMITS.items()}, "paper_sw": {"side": True, "risk": 0.015}, "paper_five": {"max_pos": 5, "risk": 0.015, "start": 313.42, "with_btc": True},
-        "paper_c5": {"risk": 0.05, "start": 313.42, "max_heat": 9.0}, "paper_hedge": {"start": 313.42}}   # 传给 run() 的额外参数
+OPTS = {**{k: {"limits": v} for k, v in LIMITS.items()}, "paper_sw": {"side": True, "risk": 0.015}, "paper_five": {"max_pos": 5, "risk": 0.015, "with_btc": True},
+        "paper_c5": {"risk": 0.05, "max_heat": 9.0}}   # 传给 run() 的额外参数
 
 
 def iso(ms):

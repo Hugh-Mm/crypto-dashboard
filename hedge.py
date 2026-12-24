@@ -73,7 +73,7 @@ def targets(rows):
     return out
 
 
-def run(st, rows, now, get_bars, get_funding, start):
+def run(st, rows, now, get_bars, get_funding, start=paper.START_EQUITY):
     """rows：本周的 book() 结果，不用调仓或没取到数据时为 None。返回 (新状态, 页面数据)，格式同 paper.run。"""
     st = st or paper.new_state(now, start)
     warn, last = [], {}
