@@ -1,7 +1,7 @@
 {
  "started": "2026-12-24 04:09",
  "start_equity": 20000.0,
- "balance": 19981.29138812277,
+ "balance": 19983.495012176347,
  "peak": 20000.0,
  "max_dd": 0.008632552258679094,
  "positions": {
@@ -22,13 +22,13 @@
    "risk": 300.0,
    "realized": 0.0,
    "fees": 1.846371908366829,
-   "funding": 0.0,
+   "funding": -0.19285248569630375,
    "exits": [],
    "score_in": -6,
-   "score": -4,
-   "last": 1545.54,
-   "checked": 1798094400000,
-   "fund_to": 1798085567029,
+   "score": -1,
+   "last": 1562.8,
+   "checked": 1798110600000,
+   "fund_to": 1798099200000,
    "sleeve": "five"
   },
   "five:SOL": {
@@ -48,13 +48,13 @@
    "risk": 299.9723044213745,
    "realized": 0.0,
    "fees": 1.8784604705990322,
-   "funding": 0.0,
+   "funding": -0.2353634338574106,
    "exits": [],
    "score_in": -6,
    "score": -4,
-   "last": 59.62,
-   "checked": 1798094400000,
-   "fund_to": 1798085567029,
+   "last": 60.41,
+   "checked": 1798110600000,
+   "fund_to": 1798099200000,
    "sleeve": "five"
   },
   "five:ZEC": {
@@ -74,13 +74,13 @@
    "risk": 299.94412751431554,
    "realized": 0.0,
    "fees": 0.9837794982664336,
-   "funding": 0.0,
+   "funding": -0.14476700776412807,
    "exits": [],
    "score_in": -7,
-   "score": -4,
-   "last": 723.9,
-   "checked": 1798094400000,
-   "fund_to": 1798085567029,
+   "score": -1,
+   "last": 748.84,
+   "checked": 1798110600000,
+   "fund_to": 1798099200000,
    "sleeve": "five"
   },
   "hedge:WLD": {
@@ -98,12 +98,12 @@
    "tp1_done": false,
    "realized": 0.0,
    "fees": 2.3226349701179854,
-   "funding": 0.0,
+   "funding": -0.2863043009402997,
    "exits": [],
    "score_in": 1.71,
-   "last": 0.257,
-   "checked": 1798094400000,
-   "fund_to": 1798085567029,
+   "last": 0.2685,
+   "checked": 1798110600000,
+   "fund_to": 1798099200000,
    "sleeve": "hedge"
   },
   "hedge:PEPE": {
@@ -121,12 +121,12 @@
    "tp1_done": false,
    "realized": 0.0,
    "fees": 2.676161853310737,
-   "funding": 0.0,
+   "funding": -0.30860638467491625,
    "exits": [],
    "score_in": 1.29,
-   "last": 3.9058e-06,
-   "checked": 1798094400000,
-   "fund_to": 1798085567029,
+   "last": 3.9236e-06,
+   "checked": 1798110600000,
+   "fund_to": 1798099200000,
    "sleeve": "hedge"
   },
   "hedge:ENA": {
@@ -144,12 +144,12 @@
    "tp1_done": false,
    "realized": 0.0,
    "fees": 2.001203176571278,
-   "funding": 0.0,
+   "funding": -0.06526075464916699,
    "exits": [],
    "score_in": 1.14,
-   "last": 0.12609,
-   "checked": 1798094400000,
-   "fund_to": 1798085567029,
+   "last": 0.13237,
+   "checked": 1798110600000,
+   "fund_to": 1798099200000,
    "sleeve": "hedge"
   },
   "hedge:SOL": {
@@ -167,12 +167,12 @@
    "tp1_done": false,
    "realized": 0.0,
    "fees": 2.3110842201244726,
-   "funding": 0.0,
+   "funding": -0.28956942480067754,
    "exits": [],
    "score_in": -0.86,
-   "last": 59.62,
-   "checked": 1798094400000,
-   "fund_to": 1798085567029,
+   "last": 60.41,
+   "checked": 1798110600000,
+   "fund_to": 1798099200000,
    "sleeve": "hedge"
   },
   "hedge:NEAR": {
@@ -190,12 +190,12 @@
    "tp1_done": false,
    "realized": 0.0,
    "fees": 1.9980848741543364,
-   "funding": 0.0,
+   "funding": -0.29116512230481867,
    "exits": [],
    "score_in": -1.14,
-   "last": 2.217,
-   "checked": 1798094400000,
-   "fund_to": 1798085567029,
+   "last": 2.265,
+   "checked": 1798110600000,
+   "fund_to": 1798099200000,
    "sleeve": "hedge"
   },
   "hedge:XRP": {
@@ -213,12 +213,12 @@
    "tp1_done": false,
    "realized": 0.0,
    "fees": 2.6908309057211914,
-   "funding": 0.0,
+   "funding": -0.38973513888719874,
    "exits": [],
    "score_in": -1.43,
-   "last": 0.7879,
-   "checked": 1798094400000,
-   "fund_to": 1798085567029,
+   "last": 0.7866,
+   "checked": 1798110600000,
+   "fund_to": 1798099200000,
    "sleeve": "hedge"
   }
  },
@@ -239,6 +239,11 @@
    "t": "2026-12-24 06:43",
    "equity": 19827.35,
    "balance": 19981.29
+  },
+  {
+   "t": "2026-12-24 11:14",
+   "equity": 19923.89,
+   "balance": 19983.5
   }
  ],
  "log": [
@@ -334,11 +339,11 @@
   }
  ],
  "seq": 0,
- "updated": "2026-12-24 06:43",
+ "updated": "2026-12-24 11:14",
  "five": {
   "started": "2026-12-24 04:09",
   "start_equity": 20000.0,
-  "balance": 19995.29138812277,
+  "balance": 19995.864371050087,
   "peak": 20000.0,
   "max_dd": 0.008632552258679094,
   "positions": {
@@ -359,13 +364,13 @@
     "risk": 300.0,
     "realized": 0.0,
     "fees": 1.846371908366829,
-    "funding": 0.0,
+    "funding": -0.19285248569630375,
     "exits": [],
     "score_in": -6,
-    "score": -4,
-    "last": 1545.54,
-    "checked": 1798094400000,
-    "fund_to": 1798085567029
+    "score": -1,
+    "last": 1562.8,
+    "checked": 1798110600000,
+    "fund_to": 1798099200000
    },
    "SOL": {
     "id": 9,
@@ -384,13 +389,13 @@
     "risk": 299.9723044213745,
     "realized": 0.0,
     "fees": 1.8784604705990322,
-    "funding": 0.0,
+    "funding": -0.2353634338574106,
     "exits": [],
     "score_in": -6,
     "score": -4,
-    "last": 59.62,
-    "checked": 1798094400000,
-    "fund_to": 1798085567029
+    "last": 60.41,
+    "checked": 1798110600000,
+    "fund_to": 1798099200000
    },
    "ZEC": {
     "id": 10,
@@ -409,13 +414,13 @@
     "risk": 299.94412751431554,
     "realized": 0.0,
     "fees": 0.9837794982664336,
-    "funding": 0.0,
+    "funding": -0.14476700776412807,
     "exits": [],
     "score_in": -7,
-    "score": -4,
-    "last": 723.9,
-    "checked": 1798094400000,
-    "fund_to": 1798085567029
+    "score": -1,
+    "last": 748.84,
+    "checked": 1798110600000,
+    "fund_to": 1798099200000
    }
   },
   "closed": [],
@@ -451,13 +456,13 @@
    }
   ],
   "seq": 10,
-  "updated": "2026-12-24 06:43"
+  "updated": "2026-12-24 11:14"
  },
  "hedge": {
   "started": "2026-12-24 04:09",
   "start_equity": 20000.0,
-  "balance": 19986.0,
-  "peak": 20000.0,
+  "balance": 19987.63064112626,
+  "peak": 20038.727967318726,
   "max_dd": 0.003919144270267516,
   "positions": {
    "WLD": {
@@ -475,12 +480,12 @@
     "tp1_done": false,
     "realized": 0.0,
     "fees": 2.3226349701179854,
-    "funding": 0.0,
+    "funding": -0.2863043009402997,
     "exits": [],
     "score_in": 1.71,
-    "last": 0.257,
-    "checked": 1798094400000,
-    "fund_to": 1798085567029
+    "last": 0.2685,
+    "checked": 1798110600000,
+    "fund_to": 1798099200000
    },
    "PEPE": {
     "id": 8,
@@ -497,12 +502,12 @@
     "tp1_done": false,
     "realized": 0.0,
     "fees": 2.676161853310737,
-    "funding": 0.0,
+    "funding": -0.30860638467491625,
     "exits": [],
     "score_in": 1.29,
-    "last": 3.9058e-06,
-    "checked": 1798094400000,
-    "fund_to": 1798085567029
+    "last": 3.9236e-06,
+    "checked": 1798110600000,
+    "fund_to": 1798099200000
    },
    "ENA": {
     "id": 9,
@@ -519,12 +524,12 @@
     "tp1_done": false,
     "realized": 0.0,
     "fees": 2.001203176571278,
-    "funding": 0.0,
+    "funding": -0.06526075464916699,
     "exits": [],
     "score_in": 1.14,
-    "last": 0.12609,
-    "checked": 1798094400000,
-    "fund_to": 1798085567029
+    "last": 0.13237,
+    "checked": 1798110600000,
+    "fund_to": 1798099200000
    },
    "SOL": {
     "id": 10,
@@ -541,12 +546,12 @@
     "tp1_done": false,
     "realized": 0.0,
     "fees": 2.3110842201244726,
-    "funding": 0.0,
+    "funding": -0.28956942480067754,
     "exits": [],
     "score_in": -0.86,
-    "last": 59.62,
-    "checked": 1798094400000,
-    "fund_to": 1798085567029
+    "last": 60.41,
+    "checked": 1798110600000,
+    "fund_to": 1798099200000
    },
    "NEAR": {
     "id": 11,
@@ -563,12 +568,12 @@
     "tp1_done": false,
     "realized": 0.0,
     "fees": 1.9980848741543364,
-    "funding": 0.0,
+    "funding": -0.29116512230481867,
     "exits": [],
     "score_in": -1.14,
-    "last": 2.217,
-    "checked": 1798094400000,
-    "fund_to": 1798085567029
+    "last": 2.265,
+    "checked": 1798110600000,
+    "fund_to": 1798099200000
    },
    "XRP": {
     "id": 12,
@@ -585,12 +590,12 @@
     "tp1_done": false,
     "realized": 0.0,
     "fees": 2.6908309057211914,
-    "funding": 0.0,
+    "funding": -0.38973513888719874,
     "exits": [],
     "score_in": -1.43,
-    "last": 0.7879,
-    "checked": 1798094400000,
-    "fund_to": 1798085567029
+    "last": 0.7866,
+    "checked": 1798110600000,
+    "fund_to": 1798099200000
    }
   },
   "closed": [],
@@ -777,6 +782,6 @@
    }
   ],
   "book_at": "2026-12-24 04:12",
-  "updated": "2026-12-24 06:43"
+  "updated": "2026-12-24 11:14"
  }
 }
