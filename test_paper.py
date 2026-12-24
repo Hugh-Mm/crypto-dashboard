@@ -229,6 +229,18 @@ class T(unittest.TestCase):
         _, v = P.run(st, cs, T0 + 8 * H, lambda s, t: bars(t if t is not None else T0, [(100, 100, 100, 100)], 100.0), lambda s, t: [], 5, 12, **P.OPTS["paper_five"])
         self.assertEqual({p["sym"] for p in v["positions"]}, {"C8", "C7", "C6", "C5", "C4"})
 
+    def test_zone2_only_changes_risk(self):
+        """测试区 2：同样的币、价位、仓数，只有数量按风险放大。"""
+        cs = [{**coin(f"C{i}", -5, n=15), "rank": 10 - i} for i in range(10)] + [{**coin("BTC", 0, n=15), "rank": 11, "trend": -1}]
+        f = lambda k: P.run(None, cs, T0, lambda s, x: bars(T0, (), 100.0), lambda s, t: [], 5, 12, **P.OPTS[k])[1]
+        base = f("paper_five")
+        for k, r in P.ZONE2.items():
+            v = f(k)
+            self.assertEqual([(p["sym"], p["dir"], p["entry"], p["stop"], p["tp1"]) for p in v["positions"]], [(p["sym"], p["dir"], p["entry"], p["stop"], p["tp1"]) for p in base["positions"]])
+            self.assertEqual(len(v["positions"]), 5)
+            self.assertAlmostEqual(v["positions"][0]["risk"], 20000 * r, 0)
+            self.assertEqual({a: b for a, b in P.OPTS[k].items() if a not in ("risk", "max_heat")}, {a: b for a, b in P.OPTS["paper_five"].items() if a != "risk"})
+
     def test_boosted_combo_account(self):
         cs = [coin(f"C{i}", -2, n=4) for i in range(10)]
         _, v = P.run(None, cs, T0, lambda s, since: bars(T0, (), 100.0), lambda s, t: [], P.COMBO_ENTRY, P.COMBO_MIN, **P.OPTS["paper_c5"])

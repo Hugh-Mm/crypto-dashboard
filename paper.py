@@ -15,6 +15,7 @@
   G 强弱分工：信号和规则同 A，但只做多市值排名前 5、只做空后 5，每笔风险 1.5%（state/paper_sw.json）
   H 五仓策略：信号和退出同 C，但最多 5 仓、每笔风险 1.5%、按市值先后开、只开和 BTC 趋势同方向的，和网页仓位计算器的规则一样（state/paper_five.json）
   I 组合加码：信号同 B，每笔风险 5%，不设合计风险上限、不限仓数；只做实验，看高风险能不能撑住（state/paper_c5.json）
+  五仓 3%、五仓 5%（测试区 2）：和 H 完全相同，只把每笔风险提到 3%、5%，合计风险上限同比例提高（state/paper_five3.json、paper_five5.json）
   J 对冲策略：做多最强 3 个、做空最弱 3 个，每周一调仓；规则和代码在 hedge.py（state/paper_hedge.json）
 所有账户起始资金一样，2026-12-24 一起清零重新开始（restart.py）。
 状态文件里有全部成交记录，页面用的数据由 run() 返回。
@@ -38,13 +39,14 @@ ACCOUNTS = [("paper", "paper.json", "矩阵账户", ENTRY, MIN_ITEMS), ("paper_c
             ("paper_super", "paper_super.json", "超级账户", 5, 10), ("paper_whale", "paper_whale.json", "鲸鱼策略", ENTRY, MIN_ITEMS),
             ("paper_10d", "paper_10d.json", "十天止亏", ENTRY, MIN_ITEMS),
             ("paper_sw", "paper_sw.json", "强弱分工", ENTRY, MIN_ITEMS), ("paper_five", "paper_five.json", "五仓策略", 5, 10),
-            ("paper_c5", "paper_c5.json", "组合加码", COMBO_ENTRY, COMBO_MIN), ("paper_hedge", "paper_hedge.json", "对冲策略", 0, 0)]
+            ("paper_c5", "paper_c5.json", "组合加码", COMBO_ENTRY, COMBO_MIN), ("paper_hedge", "paper_hedge.json", "对冲策略", 0, 0),
+            ("paper_five3", "paper_five3.json", "五仓 3%", 5, 10), ("paper_five5", "paper_five5.json", "五仓 5%", 5, 10)]
 HEDGE = "paper_hedge"     # 不看评分，由 hedge.py 处理
 MAIN = "paper_five"       # 只以它为准：手机推送和总览只报它，其他账户当参考
 # 规则冻结：期间只修错，不改 MAIN 的开仓、退出、仓位规则和超级评分的条目；test_freeze.py 会核对
 # 规则从 2026-12-22 17:36 起冻结；since 是记录的起点：2026-12-24 04:09 所有账户清零重来，笔数从这时数起
 FREEZE = {"since": "2026-12-24 04:09", "until": "2027-06-22", "goal": 200}
-SIGNAL = {"paper_whale": "paper", "paper_10d": "paper", "paper_sw": "paper", "paper_five": "paper_super", "paper_c5": "paper_combo"}   # 信号和哪个账户相同
+SIGNAL = {"paper_whale": "paper", "paper_10d": "paper", "paper_sw": "paper", "paper_five": "paper_super", "paper_five3": "paper_super", "paper_five5": "paper_super", "paper_c5": "paper_combo"}   # 信号和哪个账户相同
 # 到期规则，只对还没到 2R 的仓位：(满几天, 只平亏损的, 平掉现有仓位的比例, 原因)。到期全平后，等信号消失过一次才再开同方向
 LIMITS = {"paper_10d": ((10, True, 1.0, "满 10 天还亏"),)}
 WHALE = "paper_whale"
@@ -57,6 +59,8 @@ COST = FEE + SLIP
 
 OPTS = {**{k: {"limits": v} for k, v in LIMITS.items()}, "paper_sw": {"side": True, "risk": 0.015}, "paper_five": {"max_pos": 5, "risk": 0.015, "with_btc": True},
         "paper_c5": {"risk": 0.05, "max_heat": 9.0}}   # 传给 run() 的额外参数
+ZONE2 = {"paper_five3": 0.03, "paper_five5": 0.05}      # 测试区 2：五仓策略只改每笔风险；合计上限同比例提高，不然开不满 5 仓
+OPTS.update({k: {**OPTS[MAIN], "risk": r, "max_heat": round(MAX_HEAT * r / OPTS[MAIN]["risk"], 2)} for k, r in ZONE2.items()})
 
 
 def iso(ms):
