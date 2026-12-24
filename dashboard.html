@@ -964,7 +964,7 @@ renderWhales();
       ['盈亏比', f2(P.pf), '总盈利 ÷ 总亏损，大于 1 为赚钱'],
       ['最大回撤', num(P.max_dd) ? P.max_dd.toFixed(1) + '%' : '—', '按每次更新时的权益计算'],
       ['实际杠杆', num(P.lev) ? P.lev.toFixed(2) + ' 倍' : '—', `仓位 ${m2(P.gross)} · 占用保证金 ${m2(P.margin)}`],
-      hg ? ['做多 / 做空', `${m2(P.longs)} / ${m2(P.shorts)}`, '两边接近相等，不赌大盘方向'] : bt ? ['盈亏来自', `五仓 ${sm(P.parts.five)}`, `对冲 <span class="${cls(P.parts.hedge)}">${sm(P.parts.hedge)}</span> · 做多 ${m2(P.longs)}，做空 ${m2(P.shorts)}`] : wl ? ['离爆仓', P.dead ? '已爆仓' : num(P.liq_move) ? P.liq_move.toFixed(0) + '%' : '—', P.dead ? `北京时间 ${bj(P.dead)}` : '所有持仓同时朝不利方向走这么多就爆仓'] : ['全部止损会亏', m2(P.heat), `占权益 ${num(P.heat_pct) ? P.heat_pct.toFixed(1) : '—'}%，${r.max_heat > 1 ? '不设上限' : `上限 ${+(r.max_heat * 100).toFixed(1)}%`}`],
+      hg ? ['做多 / 做空', `${m2(P.longs)} / ${m2(P.shorts)}`, '两边接近相等，不赌大盘方向'] : bt ? ['做多 / 做空', `${m2(P.longs)} / ${m2(P.shorts)}`, `盈亏：五仓 ${sm(P.parts.five)}，对冲 ${sm(P.parts.hedge)}`] : wl ? ['离爆仓', P.dead ? '已爆仓' : num(P.liq_move) ? P.liq_move.toFixed(0) + '%' : '—', P.dead ? `北京时间 ${bj(P.dead)}` : '所有持仓同时朝不利方向走这么多就爆仓'] : ['全部止损会亏', m2(P.heat), `占权益 ${num(P.heat_pct) ? P.heat_pct.toFixed(1) : '—'}%，${r.max_heat > 1 ? '不设上限' : `上限 ${+(r.max_heat * 100).toFixed(1)}%`}`],
     ];
     $('pp-kpi').innerHTML = k.map(x => `<div class="kpi"><span>${esc(x[0])}</span><b>${esc(x[1])}</b><small>${x[2]}</small></div>`).join('');
     $('pp-pos').innerHTML = !P.positions.length ? empty('现在没有持仓。') : `<div class="grid">${pin(P.positions, p => p.sym).map(p => {
