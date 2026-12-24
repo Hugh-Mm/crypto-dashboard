@@ -65,10 +65,17 @@ def main(full):
         if ops:
             print("  新 " + "；".join(f"{l['sym']} {l['act']}" + ("" if l["pnl"] is None else f" {l['pnl']:+.2f}") for l in ops))
         if w and w["runs"] > 1:
-            print("  从对冲策略开始算：" + "，".join(f"{n}{w[k]['ret']:+.2f}%/回撤{w[k]['dd']:.1f}%" for k, n in (("five", "五仓"), ("hedge", "对冲"), ("half", "各一半"))))
+            print("  从对冲策略开始算：" + "，".join(f"{n}{w[k]['ret']:+.2f}%/回撤{w[k]['dd']:.1f}%" for k, n in (("five", "五仓"), ("hedge", "对冲"), ("half", "各一半"), ("both", "都全额")) if k in w))
     if any(d.get(k) for k in paper.ZONE2):
         print("测试区2（五仓只改风险）：" + "，".join(f"{r * 100:.0f}% {d[k]['pnl_pct']:+.2f}%/回撤{d[k]['max_dd']:.1f}%/杠杆{d[k]['lev'] or 0:.1f}/平仓{d[k]['n_closed']}" for k, r in paper.ZONE2.items() if d.get(k)))
-    ref = [(k, r) for k, r in R.items() if k not in ("paper_five", "paper_c5", "paper_hedge", *paper.ZONE2)]
+    y = d.get(paper.BOTH)
+    if y:
+        print(f"合并账户（五仓+对冲都按全额）：{y['pnl_pct']:+.2f}%，回撤 {y['max_dd']:.1f}%，杠杆 {y['lev'] or 0:.1f}，五仓 {y['parts']['five']:+.0f}、对冲 {y['parts']['hedge']:+.0f}", *y["warn"])
+    y, q = d.get(paper.HEDGE2), d.get("paper_hedges")
+    if y:
+        s2 = lambda v: "、".join(p["sym"] for p in y["positions"] if p["dir"] == v) or "无"
+        print(f"新对冲：{y['pnl_pct']:+.2f}%，回撤 {y['max_dd']:.1f}%，多 {s2(1)}｜空 {s2(-1)}" + (f"，同期旧对冲 {q['hedge']['ret']:+.2f}%" if q else ""), *y["warn"])
+    ref = [(k, r) for k, r in R.items() if k not in ("paper_five", "paper_c5", "paper_hedge", paper.HEDGE2, paper.BOTH, *paper.ZONE2)]
     print("参考：" + "，".join(f"{r['name']}{r['ret']:+.2f}%" + (f"(${d[k]['equity']:.0f}/{len(d[k]['positions'])}笔/回撤{r['dd']:.1f}%)" if full and d.get(k) else "") for k, r in ref))
     bad = [f"{c['sym']} 只有 {c['score']['n']} 项" for c in d["coins"] if c["score"]["n"] < 9] + [k for k in ("macro_view", "hl_whales", "cftc") if not d["market"].get(k)] + [f"{k} 无结果" for k, *_ in paper.ACCOUNTS if not d.get(k)] + ([] if d.get("super") else ["超级评分"])
     print("数据缺失：", bad or "无")

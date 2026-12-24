@@ -1,6 +1,7 @@
-"""回放：python3 replay.py five|hedge|pair
+"""回放：python3 replay.py five|hedge|pair|zone2
 
 five：冻结的五仓策略，48 个种子的中位数。hedge：把历史数据喂给正式代码 ../hedge.py，7 种调仓日。pair：两套各放一半资金，每 30 天重新分一次。
+zone2：测试区 2 的合并账户（五仓、对冲都按全额）和新对冲（强弱换成超级评分）。
 """
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -11,11 +12,12 @@ sys.path.insert(0, os.path.dirname(HERE))
 import hedge, paper
 
 DS = periods()
+SC = {p: d.score(SUPER, 7) for p, d in DS.items()}
 
 
 def hedge_live(a):
     """off：调仓日往后挪几天。C 段没有资金费率，只用强弱排名。"""
-    p, off = a
+    p, off, new = (*a, False)[:3]
     d, fd, st, eq = DS[p], None, None, []
     fd, paper.BAR = d.F.reshape(d.S, d.ND, 6).sum(2), H4
     wk = lambda t: _week(t - off * D)
@@ -30,9 +32,10 @@ def hedge_live(a):
                 c = c[~np.isnan(c)]
                 if len(c) >= 61 and not np.isnan(d.close[i, k]):
                     cl[s], fu[s] = list(c), float(fd[i, k - 7:k].sum())
+            z = {s: SC[p][d.ix[s], k] for s in cl if SC[p][d.ix[s], k] == SC[p][d.ix[s], k]} if new else None
             if p == "C":
-                fu = {s: -hedge.strength(c)[0] for s, c in cl.items()}
-            rows = hedge.book(cl, fu)
+                fu = {s: -(z.get(s, 0) if new else hedge.strength(c)[0]) for s, c in cl.items()}
+            rows = hedge.book(cl, fu, z)
 
         def bars(s, since):
             i, lo = d.ix[s], k * 6 - 1 if since is None else int((since - d.t0) // H4)
@@ -70,7 +73,7 @@ def half(a, b, step=30):
 if __name__ == "__main__":
     w = sys.argv[1]
     F = {p: [five(d, s)["ret"] for s in range(1, 49)] for p, d in DS.items()} if w != "hedge" else None
-    if w != "five":
+    if w in ("hedge", "pair", "zone2"):
         with ProcessPoolExecutor() as ex:
             J = [(p, o) for p in DS for o in range(7)]
             G = dict(zip(J, ex.map(hedge_live, J)))
@@ -80,5 +83,17 @@ if __name__ == "__main__":
         show("对冲", lambda p, i: G[p, i], 7)
         for p in DS:
             print("  ", p, "7 种调仓日的夏普", [round(stat(G[p, o])[2], 2) for o in range(7)])
+    if w == "zone2":
+        with ProcessPoolExecutor() as ex:
+            J = [(p, o, True) for p in DS for o in range(7)]
+            N = dict(zip([j[:2] for j in J], ex.map(hedge_live, J)))
+        both = lambda a, b: a[:len(b)] + b[:len(a)]
+        show("新对冲", lambda p, i: N[p, i], 7)
+        show("现在的对冲", lambda p, i: G[p, i], 7)
+        for p in DS:
+            print("  ", p, "7 种调仓日的夏普：新", [round(stat(N[p, o])[2], 2) for o in range(7)], "现在", [round(stat(G[p, o])[2], 2) for o in range(7)])
+        show("五仓", lambda p, i: F[p][i], 48)
+        show("合并账户", lambda p, i: both(F[p][i], G[p, i % 7]))
+        show("合并(新对冲)", lambda p, i: both(F[p][i], N[p, i % 7]))
     if w == "pair":
         show("各一半", lambda p, i: half(F[p][i], G[p, i % 7]))

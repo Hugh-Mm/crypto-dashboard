@@ -16,6 +16,7 @@
   H 五仓策略：信号和退出同 C，但最多 5 仓、每笔风险 1.5%、按市值先后开、只开和 BTC 趋势同方向的，和网页仓位计算器的规则一样（state/paper_five.json）
   I 组合加码：信号同 B，每笔风险 5%，不设合计风险上限、不限仓数；只做实验，看高风险能不能撑住（state/paper_c5.json）
   五仓 3%、五仓 5%（测试区 2）：和 H 完全相同，只把每笔风险提到 3%、5%，合计风险上限同比例提高（state/paper_five3.json、paper_five5.json）
+  合并账户（测试区 2）：H 和 J 在同一个账户里都按全额做；新对冲（测试区 2）：同 J，只把强弱换成超级评分（hedge.py）
   J 对冲策略：做多最强 3 个、做空最弱 3 个，每周一调仓；规则和代码在 hedge.py（state/paper_hedge.json）
 所有账户起始资金一样，2026-12-24 一起清零重新开始（restart.py）。
 状态文件里有全部成交记录，页面用的数据由 run() 返回。
@@ -40,8 +41,9 @@ ACCOUNTS = [("paper", "paper.json", "矩阵账户", ENTRY, MIN_ITEMS), ("paper_c
             ("paper_10d", "paper_10d.json", "十天止亏", ENTRY, MIN_ITEMS),
             ("paper_sw", "paper_sw.json", "强弱分工", ENTRY, MIN_ITEMS), ("paper_five", "paper_five.json", "五仓策略", 5, 10),
             ("paper_c5", "paper_c5.json", "组合加码", COMBO_ENTRY, COMBO_MIN), ("paper_hedge", "paper_hedge.json", "对冲策略", 0, 0),
-            ("paper_five3", "paper_five3.json", "五仓 3%", 5, 10), ("paper_five5", "paper_five5.json", "五仓 5%", 5, 10)]
-HEDGE = "paper_hedge"     # 不看评分，由 hedge.py 处理
+            ("paper_five3", "paper_five3.json", "五仓 3%", 5, 10), ("paper_five5", "paper_five5.json", "五仓 5%", 5, 10),
+            ("paper_both", "paper_both.json", "合并账户", 5, 10), ("paper_hedge2", "paper_hedge2.json", "新对冲", 0, 0)]
+HEDGE, HEDGE2, BOTH = "paper_hedge", "paper_hedge2", "paper_both"     # 由 hedge.py 处理
 MAIN = "paper_five"       # 只以它为准：手机推送和总览只报它，其他账户当参考
 # 规则冻结：期间只修错，不改 MAIN 的开仓、退出、仓位规则和超级评分的条目；test_freeze.py 会核对
 # 规则从 2026-12-22 17:36 起冻结；since 是记录的起点：2026-12-24 04:09 所有账户清零重来，笔数从这时数起

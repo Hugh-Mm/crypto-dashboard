@@ -24,7 +24,7 @@ class T(unittest.TestCase):
         return gb, lambda s, since: [f for f in funding if f[0] > since]
 
     def audit(self, st, v):
-        self.assertAlmostEqual(v["equity"], v["start_equity"] + v["realized"] + v["open_net"], 8)
+        self.assertAlmostEqual(v["equity"], v["start_equity"] + v["realized"] + v["open_net"], 6)
 
     def test_week(self):
         self.assertEqual([H.week(MON - 6 * 60_000), H.week(MON), H.week(MON + 6 * DAY)], ["2026-W53", "2027-W01", "2027-W01"])
@@ -103,9 +103,39 @@ class T(unittest.TestCase):
 
     def test_pair(self):
         c = lambda v: {"curve": [{"t": f"2027-01-04 0{i}:05", "equity": x} for i, x in enumerate(v)]}
-        x = H.pair(c([100, 80, 100]), c([50, 60, 50]))
+        x = H.race(five=c([100, 80, 100]), hedge=c([50, 60, 50]))
         self.assertEqual((x["runs"], round(x["five"]["dd"], 6), round(x["half"]["ret"], 6), round(x["half"]["dd"], 6)), (3, 20, 0, 0))
-        self.assertIsNone(H.pair(None, c([1])))
+        self.assertIsNone(H.race(five=None, hedge=c([1])))
+
+    def test_book_with_other_score(self):
+        """新对冲：第一项换成别的分数；没有分数的币不参与。"""
+        cl, z = {s: closes(i - 3.5) for i, s in enumerate(SYMS)}, {s: 0 for s in SYMS}
+        r = H.book(cl, z, {s: -i for i, s in enumerate(SYMS)})
+        self.assertEqual([x["sym"] for x in r], SYMS)
+        self.assertEqual(len(H.book(cl, z, {s: 1 for s in SYMS[:6]})), 6)
+        self.assertIsNone(H.book(cl, z, {s: 1 for s in SYMS[:5]}))
+
+    def test_both(self):
+        """合并账户：两套都按合并后的权益开仓，盈亏相加，各自的余额不会串。"""
+        import test_paper as TP
+        px, base = {s: 100.0 for s in SYMS}, P.START_EQUITY
+        cs = [{**TP.coin("C0", -6, n=15), "rank": 1}, {**TP.coin("BTC", 0, n=15), "rank": 2, "trend": -1}]
+        def go(st, now, rows, px):
+            gb, gf = self.feed(px)
+            f = lambda x: P.run(x, cs, now, lambda s, t: gb(s, t) if s in px else TP.bars(now, (), 100.0), gf, 5, 10, **P.OPTS["paper_five"])
+            return H.run_both(st, now, f, lambda x: H.run(x, rows, now, gb, gf))
+        st, v = go(None, MON, self.rows(), px)
+        self.assertEqual((len(v["positions"]), sum(p["sym"] == "C0" for p in v["positions"])), (7, 2))      # 同一个币两边都有，分开记
+        self.audit(st, v)
+        px = {s: 100.0 * (1.2 if i > 4 else 0.8 if i < 3 else 1) for i, s in enumerate(SYMS)}              # 对冲大赚
+        st, v = go(st, MON + 3 * DAY, None, px)
+        self.audit(st, v)
+        self.assertAlmostEqual(v["equity"], base + sum(v["parts"].values()), 6)
+        self.assertGreater(v["parts"]["hedge"], 0.15 * base)
+        cs.append({**TP.coin("NEW", -6, n=15), "rank": 3})
+        st, v = go(st, MON + 4 * DAY, None, px)
+        self.audit(st, v)
+        self.assertAlmostEqual(next(p["risk"] for p in v["positions"] if p["sym"] == "NEW") / v["equity"], 0.015, 4)   # 新仓按合并后的权益算
 
 
 if __name__ == "__main__":

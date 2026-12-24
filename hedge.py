@@ -7,6 +7,10 @@
      两项各自在名单里排名，换算成 −1～1 后相加
   3) 做多合计最高的 3 个、做空最低的 3 个；多空各占权益的一半，每边按波动反比分配
 已经持有、方向没变的币，仓位偏离目标超过 25% 才调整大小。
+
+测试区 2 里还有两个账户用到这里：
+  新对冲（paper_hedge2）：把“强弱”换成超级评分里回测过的 10 条的合计分，其他完全一样
+  合并账户（paper_both，run_both）：五仓策略和对冲策略在同一个账户里都按全额做，都用合并后的权益算仓位
 """
 import datetime as dt, math
 
@@ -48,9 +52,12 @@ def _rank(x):
     return {s: 2 * at[y] / (len(v) - 1) - 1 for s, y in x.items()} if len(v) > 1 else {s: 0.0 for s in x}
 
 
-def book(closes, funding):
-    """closes：{币: 日线收盘价}；funding：{币: 近 7 天资金费率合计}。返回按合计分从高到低的 [{sym, strength, funding, score, vol, side}]。"""
+def book(closes, funding, first=None):
+    """closes：{币: 日线收盘价}；funding：{币: 近 7 天资金费率合计}；first：{币: 分数}，给了就用它代替强弱。返回按合计分从高到低的 [{sym, strength, funding, score, vol, side}]。"""
     S = {s: strength(c) for s, c in closes.items()}
+    if first is not None:
+        S = {s: (first.get(s), v) for s, (z, v) in S.items() if z is not None}
+        closes = {s: closes[s] for s in S}
     ok = [s for s in closes if S[s][0] is not None and funding.get(s) is not None]
     if len(ok) < 2 * SIDE:
         return None
@@ -73,8 +80,12 @@ def targets(rows):
     return out
 
 
-def run(st, rows, now, get_bars, get_funding, start=paper.START_EQUITY):
-    """rows：本周的 book() 结果，不用调仓或没取到数据时为 None。返回 (新状态, 页面数据)，格式同 paper.run。"""
+def due(st, now):
+    return not st or st.get("week") != week(now)
+
+
+def run(st, rows, now, get_bars, get_funding, start=paper.START_EQUITY, label="强弱"):
+    """rows：本周的 book() 结果，不用调仓或没取到数据时为 None。label：第一项排名的名字。返回 (新状态, 页面数据)，格式同 paper.run。"""
     st = st or paper.new_state(now, start)
     warn, last = [], {}
 
@@ -100,10 +111,9 @@ def run(st, rows, now, get_bars, get_funding, start=paper.START_EQUITY):
         p["last"], p["checked"] = last[sym], max([p["checked"]] + [x["t"] + paper.BAR for x in b if x["done"]])
 
     # 2) 每周调仓
-    due = st.get("week") != week(now)
-    if due and not rows:
+    if due(st, now) and not rows:
         warn.append("这周的调仓数据没取到，仓位先不动，下次更新再试")
-    if due and rows:
+    if due(st, now) and rows:
         want = targets(rows)
         for sym in want:
             if sym not in last:
@@ -152,32 +162,69 @@ def run(st, rows, now, get_bars, get_funding, start=paper.START_EQUITY):
     B = st.get("book") or []
     a, b = (sorted(B, key=lambda r: k(r)) for k in (lambda r: -r["strength"], lambda r: r["funding"]))
     sig = [{"sym": r["sym"], "total": round(r["score"], 2), "dir": r["side"], "opened": False,
-            "state": f"强弱第 {a.index(r) + 1}，费率第 {b.index(r) + 1} 低" + {1: "，做多", -1: "，做空", 0: ""}[r["side"]]} for r in B]
+            "state": f"{label}第 {a.index(r) + 1}，费率第 {b.index(r) + 1} 低" + {1: "，做多", -1: "，做空", 0: ""}[r["side"]]} for r in B]
     v = paper.view(st, eq, sig, warn)
     for q in v["positions"]:
         p = st["positions"][q["sym"]]
         q["pct"] = q["net"] / p["eq0"] * 100
     longs = sum(q["notional"] for q in v["positions"] if q["dir"] > 0)
     v.update(heat=None, heat_pct=None, longs=longs, shorts=v["gross"] - longs, book_at=st.get("book_at"))
-    v["rules"].update(style="hedge", n=N, side_n=SIDE, gross=GROSS, resize=RESIZE)
+    v["rules"].update(style="hedge", label=label, n=N, side_n=SIDE, gross=GROSS, resize=RESIZE)
     return st, v
 
 
-def pair(five, hed):
-    """从对冲策略开始的时间算起，比较：只做五仓、只做对冲、两边各放一半（中途不调钱）。返回收益和最大回撤（%）。"""
-    if not five or not hed:
+def run_both(st, now, five, hed):
+    """合并账户。five、hed：旧子状态 -> (新子状态, 页面数据)。
+    两套都按合并后的权益定仓位：运行前把另一套的盈亏临时加进余额，跑完再减掉；各自的成交、资金费分开记。"""
+    base = paper.START_EQUITY
+    st = st or paper.new_state(now, base)
+    sub = {k: st.get(k) or paper.new_state(now, base) for k in ("five", "hedge")}
+    pnl = lambda s: paper._equity(s) - base
+    V = {}
+    for k, other, go in (("hedge", "five", hed), ("five", "hedge", five)):
+        x = pnl(sub[other])
+        sub[k]["balance"] += x
+        sub[k], V[k] = go(sub[k])
+        sub[k]["balance"] -= x
+        sub[k]["curve"] = []                                 # 曲线、回撤只在合并后的层面记
+    tag = lambda k, p: {**p, "sleeve": k, "id": p["id"] if k == "five" else f"h{p['id']}"}
+    st.update(sub, positions={f"{k}:{s}": tag(k, p) for k in sub for s, p in sub[k]["positions"].items()}, closed=[tag(k, c) for k in sub for c in sub[k]["closed"]],
+              log=[{**l, "note": ("五仓：" if k == "five" else "对冲：") + l["note"], "sleeve": k} for k in sub for l in sub[k]["log"]], balance=base + sum(sub[k]["balance"] - base for k in sub))
+    eq = base + pnl(sub["five"]) + pnl(sub["hedge"])
+    st["peak"] = max(st["peak"], eq)
+    st["max_dd"] = max(st["max_dd"], 1 - eq / st["peak"])
+    st["curve"].append({"t": paper.iso(now), "equity": round(eq, 2), "balance": round(st["balance"], 2)})
+    st["updated"] = paper.iso(now)
+    v = paper.view(st, eq, V["five"]["signals"], V["hedge"]["warn"] + [w for w in V["five"]["warn"] if w not in V["hedge"]["warn"]], 5, 10)
+    P = {p["id"]: p for p in st["positions"].values()}
+    for q in v["positions"]:
+        p = P[q["id"]]
+        q.update(sleeve=p["sleeve"], pct=q["net"] / p["eq0"] * 100 if p.get("eq0") else None)
+    longs = sum(q["notional"] for q in v["positions"] if q["dir"] > 0)
+    v.update(heat=None, heat_pct=None, longs=longs, shorts=v["gross"] - longs, book_at=sub["hedge"].get("book_at"), parts={k: pnl(sub[k]) for k in sub})
+    v["rules"].update(style="both", n=N, side_n=SIDE)
+    return st, v
+
+
+def race(**states):
+    """从最晚开始的那个账户的起点算起，比较收益和最大回撤（%）；缺哪个就不比哪个。"""
+    S = {k: s["curve"] for k, s in states.items() if s and s["curve"]}
+    if len(S) < 2:
         return None
     ms = lambda t: dt.datetime.strptime(t, "%Y-%m-%d %H:%M").timestamp()
+    late = max(S, key=lambda k: ms(S[k][0]["t"]))
     pts = []
-    for h in hed["curve"]:                          # 同一次更新里两个账户只差几秒到几分钟
-        f = min(five["curve"], key=lambda x: abs(ms(x["t"]) - ms(h["t"])))
-        if abs(ms(f["t"]) - ms(h["t"])) <= 1800:
-            pts.append((f["equity"], h["equity"]))
+    for h in S[late]:                               # 同一次更新里各账户只差几秒到几分钟
+        q = {k: min(c, key=lambda x: abs(ms(x["t"]) - ms(h["t"]))) for k, c in S.items()}
+        if all(abs(ms(x["t"]) - ms(h["t"])) <= 1800 for x in q.values()):
+            pts.append({k: x["equity"] for k, x in q.items()})
     if not pts:
         return None
-    f0, h0 = pts[0]
-    out = {"since": hed["curve"][0]["t"], "runs": len(pts)}
-    for k, v in (("five", [f / f0 for f, _ in pts]), ("hedge", [h / h0 for _, h in pts]), ("half", [f / f0 / 2 + h / h0 / 2 for f, h in pts])):
+    out = {"since": S[late][0]["t"], "runs": len(pts)}
+    V = {k: [p[k] / pts[0][k] for p in pts] for k in S}
+    if "five" in V and "hedge" in V:
+        V["half"] = [(a + b) / 2 for a, b in zip(V["five"], V["hedge"])]      # 各放一半，中途不调钱
+    for k, v in V.items():
         peak = dd = 0.0
         for x in v:
             peak = max(peak, x)
@@ -189,7 +236,7 @@ def pair(five, hed):
 # ---------- 取数 ----------
 def fetch(okx, syms, cached, now):
     """syms：可以选的币（已剔除稳定币、黄金等），按 OKX 24 小时成交额从大到小。cached：{"month", "syms"}。
-    返回 (rows, 名单缓存)；名单每月重选一次。"""
+    返回 (收盘价, 近 7 天费率合计, 名单缓存)；名单每月重选一次。"""
     month = dt.datetime.fromtimestamp(now / 1000, dt.timezone.utc).strftime("%Y-%m")
     new = (cached or {}).get("month") != month
     pick, closes, vols = syms[:40] if new else cached["syms"], {}, {}
@@ -200,4 +247,4 @@ def fetch(okx, syms, cached, now):
         cached = {"month": month, "syms": universe(vols)}
     lo = now - FUND_DAYS * 86_400_000
     fund = {s: sum(float(r.get("realizedRate") or r["fundingRate"]) for r in okx(f"/api/v5/public/funding-rate-history?instId={s}-USDT-SWAP&limit=200") if int(r["fundingTime"]) > lo) for s in cached["syms"]}
-    return book({s: closes[s] for s in cached["syms"]}, fund), cached
+    return {s: closes[s] for s in cached["syms"]}, fund, cached

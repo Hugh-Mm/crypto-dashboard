@@ -973,7 +973,8 @@ def main():
     okx_spot_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SPOT")}
     okx_swap_tk = {d["instId"]: d for d in okx("/api/v5/market/tickers?instType=SWAP")}
     bars = {}
-    def one(sym):
+    def one(sym, full=True):
+        """full=False：名单外的币，只给“新对冲”打分用，不取和打分无关的数据。"""
         m = coin_metrics(sym, mk.get(sym, {}), inst, hlmap, okx_spot_tk, okx_swap_tk)
         e = info.get(sym, {})
         m["tier"] = "fixed" if sym in FIXED else "core" if sym in core else "watch"
@@ -981,8 +982,8 @@ def main():
         k = st.get("streak", {}).get(sym, {})
         m["streak_promote"], m["streak_demote"] = k.get("promote", 0), k.get("demote", 0)
         m["gate"] = safe(lambda: exchanges.gate(sym, gate_c), None, f"{sym} gate")
-        m["binance"] = safe(lambda: exchanges.binance(sym, STATE), None, f"{sym} binance")
-        m["hyperliquid"] = safe(lambda: exchanges.hyperliquid(sym, hl_ctx, STATE), None, f"{sym} hyperliquid")
+        m["binance"] = safe(lambda: exchanges.binance(sym, STATE), None, f"{sym} binance") if full else None
+        m["hyperliquid"] = safe(lambda: exchanges.hyperliquid(sym, hl_ctx, STATE), None, f"{sym} hyperliquid") if full else None
         combine(m, safe(lambda: merge.gate_series(sym, gate_c), None, f"{sym} gate series"))
         m["whale"] = whale_map.get(sym)
         m["whale_accounts"] = whale_accts
@@ -993,6 +994,8 @@ def main():
             ma={"MA20": m.get("ma20"), "MA60": m.get("ma60"), "EMA50": m.get("ema50"), "MA200": m.get("ma200")},
             walls={"call_wall": o.get("near_call_wall"), "put_wall": o.get("near_put_wall")} if o else None,
             dvol=o.get("dvol"), vol_d1=m.get("_vol_d1"), cvd_h4=m.get("_cvd_h4")), None, f"{sym} levels")
+        if not full:
+            return m
         m["atr1d_closed"] = paper.atr_closed(m.get("_d1"), time.time() * 1000)
         m["mmr_tiers"] = safe(lambda: margin_tiers(sym, inst), None, f"{sym} margin tiers")
         bars[sym] = safe(lambda: perp_bars(sym), None, f"{sym} perp 1H")
@@ -1008,10 +1011,12 @@ def main():
             c["lot"] = {**lots[c["sym"]], "min_usd": exchanges.MIN_USD.get(c["sym"], 5)}
     tracking = safe(lambda: track_levels(coins, dt.datetime.now(dt.timezone.utc).date()), None, "tracking")
     lv_log = load_json(os.path.join(DATA, "levels_log.json"), {})
-    for m in coins:
+    def add_view(m):
         if m.get("levels"):
             log_m = safe(lambda: levels.fill_log(lv_log, m["sym"], m.get("_d1"), m.get("_h4_long") or m.get("_h4")), lv_log, f"{m['sym']} level log")
             m["levels"]["view"] = safe(lambda: levels.view(m["levels"], m.get("_d1"), log_m, m["sym"]), None, f"{m['sym']} level view")
+    for m in coins:
+        add_view(m)
         for x in (m, m.get("gate"), m.get("binance"), m.get("hyperliquid")):
             for k in [k for k in x or {} if k.startswith("_")]:
                 del x[k]
@@ -1041,27 +1046,48 @@ def main():
             r = superscore.row(c, mkt)
             return r["total"], r["n"]
         return c["score"]["total"], c["score"]["n"]
-    def run_hedge(st, now):
-        """对冲策略：每周第一次更新时重新打分，名单每月重选；取不到数据时仓位不动，下次再试。"""
-        rows = None
-        if not st or st.get("week") != hedge.week(now):
+    hd = {}
+    def hedge_data(now):
+        """对冲名单的收盘价和费率，一次更新只取一次；取不到时为 (None, None)，仓位不动，下次再试。"""
+        if not hd:
             ex, vol, path = excluded_ids(), {}, os.path.join(STATE, "hedge_universe.json")
             for r in markets:
                 s = r["symbol"].upper()
                 t = okx_swap_tk.get(f"{s}-USDT-SWAP")
                 if t and s not in vol and r["id"] not in ex and not looks_excluded(r):
                     vol[s] = float(t["volCcy24h"] or 0) * float(t["last"] or 0)
-            rows, cached = safe(lambda: hedge.fetch(okx, sorted(vol, key=lambda s: -vol[s]), load_json(path, None), now), (None, None), "对冲策略打分")
-            if rows:
+            hd["closes"], hd["fund"], cached = safe(lambda: hedge.fetch(okx, sorted(vol, key=lambda s: -vol[s]), load_json(path, None), now), (None, None, None), "对冲策略打分")
+            if cached:
                 save_json(path, cached)
-        return hedge.run(st, rows, now, once("bars", paper.okx_bars), once("fund", paper.okx_funding))
+        return hd["closes"], hd["fund"]
+    def tested_scores(syms):
+        """{币: 回测过的 10 条合计分}；不在 15 币名单里的现算。"""
+        have = {c["sym"]: c for c in coins}
+        def f(s):
+            if s in have:
+                return superscore.tested(have[s])
+            m = one(s, False)
+            add_view(m)
+            return superscore.tested(m)
+        with ThreadPoolExecutor(3) as ex:
+            return {s: x for s, x in zip(syms, ex.map(lambda s: safe(lambda: f(s), None, f"{s} 新对冲打分"), syms)) if x is not None}
+    def run_hedge(st, now, new=False):
+        rows = None
+        if hedge.due(st, now):
+            closes, fund = hedge_data(now)
+            if closes:
+                rows = hedge.book(closes, fund, tested_scores(list(closes)) if new else None)
+        return hedge.run(st, rows, now, once("bars", paper.okx_bars), once("fund", paper.okx_funding), label="超级分" if new else "强弱")
     pstates, pviews = {}, {}
     for key, fname, name, entry, least in paper.ACCOUNTS:
         def go():
-            if key == paper.HEDGE:
-                return run_hedge(paper.load(os.path.join(STATE, fname)), int(time.time() * 1000))
-            pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": t, "n": n, "rank": c.get("rank30"), "trend": c["score"]["items"].get("trend")} for c in coins for t, n in [signal(key, c)]]
-            return (paper.run_whale if key == paper.WHALE else paper.run)(paper.load(os.path.join(STATE, fname)), pin, int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), entry, least, **paper.OPTS.get(key, {}))
+            now, old = int(time.time() * 1000), paper.load(os.path.join(STATE, fname))
+            if key in (paper.HEDGE, paper.HEDGE2):
+                return run_hedge(old, now, key == paper.HEDGE2)
+            sig = paper.MAIN if key == paper.BOTH else key
+            pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": t, "n": n, "rank": c.get("rank30"), "trend": c["score"]["items"].get("trend")} for c in coins for t, n in [signal(sig, c)]]
+            f = lambda x: (paper.run_whale if key == paper.WHALE else paper.run)(x, pin, now, once("bars", paper.okx_bars), once("fund", paper.okx_funding), entry, least, **paper.OPTS.get(sig, {}))
+            return hedge.run_both(old, now, f, lambda x: run_hedge(x, now)) if key == paper.BOTH else f(old)
         pstates[key], pviews[key] = safe(go, (None, None), name)
         for w in (pviews[key] or {}).get("warn", []):
             log(f"  [paper] {name}：{w}")
@@ -1086,7 +1112,8 @@ def main():
         "freeze": paper.FREEZE,
         **pviews,
         "paper_cmp": safe(lambda: paper.compare({k: v for k, v in pstates.items() if v}), None, "paper compare"),
-        "paper_pair": safe(lambda: hedge.pair(pstates[paper.MAIN], pstates[paper.HEDGE]), None, "paper pair"),
+        "paper_pair": safe(lambda: hedge.race(five=pstates[paper.MAIN], hedge=pstates[paper.HEDGE], both=pstates[paper.BOTH]), None, "paper pair"),
+        "paper_hedges": safe(lambda: hedge.race(hedge=pstates[paper.HEDGE], new=pstates[paper.HEDGE2]), None, "paper hedges"),
         "elapsed_s": round(time.time() - t0),
     }
     slog = os.path.join(DATA, "super_log.json")

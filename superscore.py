@@ -49,6 +49,12 @@ def row(c, m):
             "groups": {g: sum(it.get(k, 0) for k in ks) for g, _, ks in GROUPS}, "matrix": c["score"]["total"], "extra": extra}
 
 
+def tested(c):
+    """只算有历史数据、回测过的 10 条（去掉宏观、链上大户）；少于 7 条时为 None，和回测口径一致。"""
+    it = {k: v for k, v in row(c, {})["items"].items() if k not in ("macro", "whale")}
+    return sum(it.values()) if len(it) >= 7 else None
+
+
 def corr(x, y):
     n = len(x)
     if n < 3:
