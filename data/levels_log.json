@@ -1554,5 +1554,397 @@
     "label": "强"
    }
   ]
+ },
+ "2026-12-25": {
+  "BTC": [
+   {
+    "side": "support",
+    "lo": 46872.34900000004,
+    "hi": 48031.87,
+    "label": "强"
+   },
+   {
+    "side": "support",
+    "lo": 45000.0,
+    "hi": 46493.32,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 51100.24,
+    "hi": 52000.0,
+    "label": "中"
+   },
+   {
+    "side": "resistance",
+    "lo": 55000.0,
+    "hi": 55715.40570882073,
+    "label": "强"
+   }
+  ],
+  "ETH": [
+   {
+    "side": "support",
+    "lo": 1530.6145882142855,
+    "hi": 1551.5710167857142,
+    "label": "强"
+   },
+   {
+    "side": "support",
+    "lo": 1490.31,
+    "hi": 1518.35,
+    "label": "弱"
+   },
+   {
+    "side": "resistance",
+    "lo": 1584.57,
+    "hi": 1618.21,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 1634.03,
+    "hi": 1691.27,
+    "label": "强"
+   }
+  ],
+  "BNB": [
+   {
+    "side": "support",
+    "lo": 456.51354516806725,
+    "hi": 460.8958665966387,
+    "label": "中"
+   },
+   {
+    "side": "support",
+    "lo": 445.0,
+    "hi": 451.3,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 467.0,
+    "hi": 476.375,
+    "label": "中"
+   },
+   {
+    "side": "resistance",
+    "lo": 500.457662815126,
+    "hi": 504.8399842436975,
+    "label": "强"
+   }
+  ],
+  "XRP": [
+   {
+    "side": "support",
+    "lo": 0.7923,
+    "hi": 0.80995625,
+    "label": "强"
+   },
+   {
+    "side": "support",
+    "lo": 0.7604,
+    "hi": 0.7801,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 0.8313580357142857,
+    "hi": 0.8402419642857143,
+    "label": "中"
+   },
+   {
+    "side": "resistance",
+    "lo": 0.8555580357142858,
+    "hi": 0.8644419642857144,
+    "label": "中"
+   }
+  ],
+  "SOL": [
+   {
+    "side": "support",
+    "lo": 59.94505392156863,
+    "hi": 60.700053921568625,
+    "label": "中"
+   },
+   {
+    "side": "support",
+    "lo": 58.3,
+    "hi": 59.49,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 61.58,
+    "hi": 63.650000000000006,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 64.87,
+    "hi": 65.84,
+    "label": "强"
+   }
+  ],
+  "HYPE": [
+   {
+    "side": "support",
+    "lo": 66.79258333333333,
+    "hi": 68.41,
+    "label": "强"
+   },
+   {
+    "side": "support",
+    "lo": 64.84,
+    "hi": 66.49974999999999,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 71.83984577922077,
+    "hi": 72.73288149350647,
+    "label": "中"
+   },
+   {
+    "side": "resistance",
+    "lo": 74.4,
+    "hi": 75.35,
+    "label": "中"
+   }
+  ],
+  "ZEC": [
+   {
+    "side": "support",
+    "lo": 700.0,
+    "hi": 749.61,
+    "label": "强"
+   },
+   {
+    "side": "support",
+    "lo": 631.1869999999999,
+    "hi": 694.9,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 817.76,
+    "hi": 868.02,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 880.5,
+    "hi": 903.48,
+    "label": "强"
+   }
+  ],
+  "DOGE": [
+   {
+    "side": "support",
+    "lo": 0.04884,
+    "hi": 0.05,
+    "label": "弱"
+   },
+   {
+    "side": "support",
+    "lo": 0.04669,
+    "hi": 0.04846508333333333,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 0.05057950892857142,
+    "hi": 0.05124861607142857,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 0.05221,
+    "hi": 0.05316,
+    "label": "强"
+   }
+  ],
+  "LINK": [
+   {
+    "side": "support",
+    "lo": 7.620365864999806,
+    "hi": 7.762,
+    "label": "中"
+   },
+   {
+    "side": "support",
+    "lo": 7.269,
+    "hi": 7.587,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 8.463,
+    "hi": 8.714,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 8.761,
+    "hi": 9.011,
+    "label": "强"
+   }
+  ],
+  "ADA": [
+   {
+    "side": "support",
+    "lo": 0.12636350962072748,
+    "hi": 0.1303,
+    "label": "强"
+   },
+   {
+    "side": "support",
+    "lo": 0.12,
+    "hi": 0.1258,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 0.1315,
+    "hi": 0.1365,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 0.14,
+    "hi": 0.1426,
+    "label": "强"
+   }
+  ],
+  "NEAR": [
+   {
+    "side": "support",
+    "lo": 2.10092445054945,
+    "hi": 2.142460164835165,
+    "label": "强"
+   },
+   {
+    "side": "support",
+    "lo": 2.0,
+    "hi": 2.066,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 2.317,
+    "hi": 2.392,
+    "label": "中"
+   },
+   {
+    "side": "resistance",
+    "lo": 2.454099999999999,
+    "hi": 2.501,
+    "label": "强"
+   }
+  ],
+  "LTC": [
+   {
+    "side": "support",
+    "lo": 40.68175198412698,
+    "hi": 41.20014484126984,
+    "label": "强"
+   },
+   {
+    "side": "support",
+    "lo": 38.9,
+    "hi": 40.11,
+    "label": "中"
+   },
+   {
+    "side": "resistance",
+    "lo": 43.62,
+    "hi": 45.0,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 45.44,
+    "hi": 46.5,
+    "label": "强"
+   }
+  ],
+  "UNI": [
+   {
+    "side": "support",
+    "lo": 4.063,
+    "hi": 4.188,
+    "label": "强"
+   },
+   {
+    "side": "support",
+    "lo": 3.847,
+    "hi": 4.022,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 4.556,
+    "hi": 4.7170000000000005,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 4.757,
+    "hi": 4.899324999999999,
+    "label": "强"
+   }
+  ],
+  "SUI": [
+   {
+    "side": "support",
+    "lo": 0.556,
+    "hi": 0.579,
+    "label": "强"
+   },
+   {
+    "side": "support",
+    "lo": 0.5288908333333333,
+    "hi": 0.55,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 0.5827,
+    "hi": 0.6004275,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 0.6037,
+    "hi": 0.6145,
+    "label": "强"
+   }
+  ],
+  "TAO": [
+   {
+    "side": "support",
+    "lo": 160.2,
+    "hi": 165.4,
+    "label": "强"
+   },
+   {
+    "side": "support",
+    "lo": 154.46954946832096,
+    "hi": 157.7,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 174.8,
+    "hi": 181.14249999999998,
+    "label": "强"
+   },
+   {
+    "side": "resistance",
+    "lo": 182.8,
+    "hi": 189.8,
+    "label": "强"
+   }
+  ]
  }
 }
