@@ -109,9 +109,13 @@
   "MON": {
    "promote": 0,
    "demote": 0
+  },
+  "PIEVERSE": {
+   "promote": 0,
+   "demote": 0
   }
  },
- "last_day": "2026-12-26",
+ "last_day": "2026-12-27",
  "history": [
   {
    "date": "2026-12-20",
