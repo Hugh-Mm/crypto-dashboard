@@ -13,6 +13,7 @@ import paper
 
 TITLE = "纸上交易提醒"
 SYNC = "同步我的持仓"
+PAPER = False            # 要不要推送五仓策略的纸上开仓、平仓；2026-12-31 用户要求关掉，改成 True 就恢复
 STALE_H = 10             # 正常每 8 小时更新一次，留 2 小时给推迟和重试
 BOT = "github-actions[bot]"
 RECENT_H = 24            # 只发最近 24 小时内的事件，避免停用一段时间后补发一大批
@@ -210,7 +211,7 @@ def main():
     root = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(root, "data", "latest.json")) as f:
         latest = json.load(f)
-    states = [(k, n, s) for k, f, n, *_ in paper.ACCOUNTS if k == paper.MAIN and (s := paper.load(os.path.join(root, "state", f)))]
+    states = [(k, n, s) for k, f, n, *_ in paper.ACCOUNTS if PAPER and k == paper.MAIN and (s := paper.load(os.path.join(root, "state", f)))]
     ev, src = events(states, bars, int(time.time() * 1000))
     if not issue["comments"] and not comments:
         held = sum(len(s["positions"]) for _, _, s in states)
