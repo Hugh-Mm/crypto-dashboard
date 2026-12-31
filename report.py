@@ -1,4 +1,4 @@
-"""打印定时汇报的要点（时间为北京时间）。python3 report.py full 为完整版。上一次的数据取自 git 历史里前一个版本的 data/latest.json。"""
+"""打印定时汇报的要点（时间为北京时间）。python3 report.py full 为每天一次的完整版，和一天前比；不加 full 和上一次更新比。旧数据取自 git 历史里的 data/latest.json。"""
 import datetime as dt, json, re, subprocess, sys
 
 import paper
@@ -8,11 +8,17 @@ sh = lambda *a: subprocess.run(a, capture_output=True, text=True).stdout
 side = lambda d: "多" if d > 0 else "空"
 
 
-def previous(gen):
-    for h in sh("git", "log", "-12", "--format=%h", "--", "data/latest.json").split():
-        d = json.loads(sh("git", "show", f"{h}:data/latest.json"))
-        if d["generated_utc"] < gen:
-            return d
+def previous(gen, hours=0):
+    """比 gen 早至少 hours 小时的最近一份；没有那么早的就用找到的最早一份。"""
+    ms = lambda t: dt.datetime.strptime(t, "%Y-%m-%d %H:%M")
+    d = None
+    for h in sh("git", "log", "-20", "--format=%h", "--", "data/latest.json").split():
+        x = json.loads(sh("git", "show", f"{h}:data/latest.json"))
+        if x["generated_utc"] < gen:
+            d = x
+            if ms(gen) - ms(x["generated_utc"]) >= dt.timedelta(hours=hours):
+                break
+    return d
 
 
 def mine(sup, o):
@@ -37,7 +43,7 @@ def mine(sup, o):
 
 def main(full):
     d = json.load(open("data/latest.json"))
-    o = previous(d["generated_utc"]) or d
+    o = previous(d["generated_utc"], 20 if full else 0) or d       # 每天的更新早晚差几分钟，按 20 小时找昨天同一档
     new = lambda k: [l for l in d[k]["log"][::-1] if l not in (o.get(k) or d[k])["log"]]
     C, P = ({c["sym"]: c for c in x["coins"]} for x in (d, o))
     S, S0 = ({r["sym"]: r for r in (x.get("super") or {}).get("rows", [])} for x in (d, o))

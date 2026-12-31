@@ -32,7 +32,7 @@ class T(unittest.TestCase):
             d[k] = None
         d["market"]["hl_whales"] = None
         prev, mine, load = R.previous, R.mine, R.json.load
-        R.previous, R.mine, R.json.load = lambda g: copy.deepcopy(d), lambda *a: None, lambda f: d
+        R.previous, R.mine, R.json.load = lambda *a: copy.deepcopy(d), lambda *a: None, lambda f: d
         try:
             with contextlib.redirect_stdout(io.StringIO()) as f:
                 R.main(True)
