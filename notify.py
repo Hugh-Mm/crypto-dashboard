@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """纸上交易提醒：在本仓库的一个 Issue 里 @仓库主人，GitHub 手机应用会弹推送。由 .github/workflows/alert.yml 运行。
 
-两类事件：
+几类事件：
   1) state/paper*.json 里新的操作记录（开仓、分数退出，以及更新时补查到的止损 / 2R）
   2) 两次更新之间：用 paper.replay 在副本上补查 5 分钟 K 线，提前发现止损 / 2R；不改账户文件
   3) 我的持仓：仓库主人用网页按钮提交的 Issue“同步我的持仓”，最新一条就是当前持仓；提醒止损、2R、保本、分数退出
+  4) 每日单子：三合一账户这次更新有单才发一条，没单不发（2027-01-02 用户要求）
 同一件事的编号相同（账户:仓位编号:动作），写在评论的隐藏注释里，发过的不再发。
 """
 import copy, datetime as dt, json, math, os, re, sys, time, urllib.request
@@ -14,6 +15,9 @@ import paper
 TITLE = "纸上交易提醒"
 SYNC = "同步我的持仓"
 PAPER = False            # 要不要推送五仓策略的纸上开仓、平仓；2026-12-31 用户要求关掉，改成 True 就恢复
+TRIO = True              # 要不要推送“每日单子”；有单才发，改成 False 就关掉
+TRIO_H = 6               # 出单超过几小时就不再发：下一张快出来了，照旧单子下反而更差
+PAGE = "https://hugh-mm.github.io/crypto-dashboard/"
 STALE_H = 10             # 正常每 8 小时更新一次，留 2 小时给推迟和重试
 BOT = "github-actions[bot]"
 RECENT_H = 24            # 只发最近 24 小时内的事件，避免停用一段时间后补发一大批
@@ -128,6 +132,18 @@ def stale_events(gen, now_ms):
     return [(f"stale:{gen.replace(' ', 'T')}", f"数据已经 {age:.0f} 小时没有更新，自动更新可能停了。评分、开仓信号和分数退出都是旧的，先不要按它开新仓；止损以交易所挂单为准")] if age > STALE_H else []
 
 
+def trio_events(P, now_ms):
+    """每日单子：P 是 latest.json 里的 paper_trio。这次有单才提醒，同一次更新只发一条；推送只显示开头，所以触发兜底的排最前面。"""
+    if not TRIO or not P or not P.get("orders"):
+        return []
+    age = now_ms / 3_600_000 - dt.datetime.strptime(P["updated"], "%Y-%m-%d %H:%M").replace(tzinfo=dt.timezone.utc).timestamp() / 3600
+    if age > TRIO_H:
+        return []
+    one = lambda o: f"{o['act']} {o['sym']}" + ("（触发兜底，全部平掉）" if o.get("lost") else f" 到本金的 {abs(o['to']) * 100:.1f}%" if o["to"] else " 全部")
+    L = sorted(P["orders"], key=lambda o: not o.get("lost"))
+    return [(f"trio:{P['updated'].replace(' ', 'T')}", f"每日单子 {len(L)} 笔：{'、'.join(map(one, L))}。金额和数量看 {PAGE}#trio")]
+
+
 def super_totals(d):
     """超级评分；有数据的条数不够超级账户的要求时不判断。"""
     least = next(a[4] for a in paper.ACCOUNTS if a[0] == "paper_super")
@@ -223,7 +239,7 @@ def main():
     if mine:
         totals = super_totals(latest)
         ev += mine_events(mine, sent, totals, bars, int(time.time() * 1000))
-    ev += stale_events(latest["generated_utc"], int(time.time() * 1000))
+    ev = trio_events(latest.get("paper_trio"), int(time.time() * 1000)) + ev + stale_events(latest["generated_utc"], int(time.time() * 1000))
     new = [e for e in ev if e[0] not in sent]
     if new:
         get(f"{api}/issues/{num}/comments", h, {"body": body(owner, new)}, "POST")

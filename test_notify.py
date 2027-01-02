@@ -1,5 +1,6 @@
 """python3 test_notify.py：离线检查提醒的触发和去重。"""
-import copy, unittest
+import copy, datetime as dt, unittest
+from unittest import mock
 
 import notify as N
 import paper as P
@@ -49,6 +50,37 @@ class T(unittest.TestCase):
         self.assertTrue(text.startswith("@me 甲"))
         self.assertEqual(N.sent_keys([{"user": {"login": N.BOT}, "body": text}]), {"paper:1:开空", "paper:2:止损"})
         self.assertEqual(N.sent_keys([{"user": {"login": "someone"}, "body": text}]), set())
+
+
+class Trio(unittest.TestCase):
+    """每日单子：有单才发。"""
+    O = [{"sym": "XRP", "act": "减空", "from": -0.2, "to": -0.1, "price": 0.7}, {"sym": "WLD", "act": "开多", "from": 0.0, "to": 0.094, "price": 0.2},
+         {"sym": "ADA", "act": "平空", "from": -0.05, "to": 0.0, "price": 0.1}, {"sym": "SOL", "act": "平空", "from": -0.12, "to": 0.0, "price": 82.0, "lost": 0.053}]
+
+    def ev(self, orders, hours=0.1):
+        t = int(dt.datetime(2027, 1, 2, 16, 8, tzinfo=dt.timezone.utc).timestamp() * 1000)
+        return N.trio_events({"updated": "2027-01-02 16:08", "orders": orders}, int(t + hours * H))
+
+    def test_only_with_orders(self):
+        self.assertEqual(self.ev([]), [])
+        self.assertEqual(N.trio_events(None, T0), [])
+        k, t = self.ev(self.O)[0]
+        self.assertEqual((k, len(self.ev(self.O))), ("trio:2027-01-02T16:08", 1))      # 几笔单也只发一条
+        self.assertTrue(t.startswith("每日单子 4 笔：平空 SOL（触发兜底，全部平掉）、减空 XRP 到本金的 10.0%、开多 WLD 到本金的 9.4%、平空 ADA 全部"), t)
+        self.assertIn("#trio", t)
+
+    def test_sent_once(self):
+        e = self.ev(self.O)
+        sent = N.sent_keys([{"user": {"login": N.BOT}, "body": N.body("me", e)}])
+        self.assertEqual([x for x in self.ev(self.O, 3) if x[0] not in sent], [])      # 同一次更新，3 小时后再查也不重发
+
+    def test_old_list_not_sent(self):
+        self.assertEqual(len(self.ev(self.O, 5.9)), 1)
+        self.assertEqual(self.ev(self.O, 6.1), [])
+
+    def test_switch(self):
+        with mock.patch.object(N, "TRIO", False):
+            self.assertEqual(self.ev(self.O), [])
 
 
 def issue(rows):
