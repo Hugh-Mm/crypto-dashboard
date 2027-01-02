@@ -1102,7 +1102,7 @@ def main():
         def names():
             ex = excluded_ids()
             return trio.candidates(markets, okx_swap_tk, lambda r: r["id"] in ex or looks_excluded(r))
-        ls = load_json(p("trio_ls.json"), {})
+        ls = paper.load(p("trio_ls.json")) or {}        # 读不出来就报错，不当成空的：过期的历史拿不回来
         st, v, data = trio.step(paper.load(p(trio.FILE)), pstates.get(paper.MAIN) or paper.load(p("paper_five.json")), load_json(p("trio_data.json"), {}), ls, okx, names,
                                 int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), log)
         exchanges._save(p("trio_ls.json"), ls)
