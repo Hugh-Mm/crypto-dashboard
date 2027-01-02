@@ -240,7 +240,9 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 .pl3 b{font:700 22px/1.3 var(--ft);display:block}
 .pl3 small{font-size:12.5px;color:var(--mute);display:block}
 .todo{list-style:none;margin:0;padding:0;display:grid;gap:10px}.todo li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 16px;padding:12px;border-radius:8px;background:var(--soft)}.todo li.w{background:var(--dnbg)}.todo li>div:first-child{flex:1 1 300px;min-width:0}.todo b{font-size:15px}.todo small{display:block;font-size:13px;color:var(--mute);margin-top:2px}.todo .bts{margin:0}
-#tr-list .todo li{flex-wrap:nowrap}#tr-list .todo li>div:first-child{flex:1 1 0}#tr-list .bts{flex:none}@media(max-width:600px){#v-trio .src{display:none}}
+#tr-list .todo li{flex-wrap:nowrap}#tr-list .todo li>div:first-child{flex:1 1 0}#tr-list .bts{flex:none}#tr-list .todo li.ok{padding:8px 12px}#tr-list .todo li.ok>div:first-child{opacity:.7}#tr-list .todo li.fm,.my li.fm{flex-wrap:wrap}#tr-list .cf3,.my .cf3{flex:1 1 100%;margin:0;background:var(--panel)}#tr-list .todo li.fm>div:first-child{flex:1 1 100%}
+@media(max-width:600px){#tr-list .todo li:not(.ok){flex-wrap:wrap}#tr-list .todo li:not(.ok)>div:first-child{flex:1 1 100%}#tr-list .todo li:not(.ok)>.bts{flex:1 1 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#tr-list .todo li:not(.ok)>.bts .bt{padding:9px 4px}}
+.my{list-style:none;margin:0;padding:0}.my li{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;padding:10px 0;border-top:1px dashed var(--line)}.my li:first-child{border-top:0}.my li>div:first-child{flex:1 1 0}.my small{display:block;font-size:13px;color:var(--mute);margin-top:2px}.my .w{color:var(--dn)}.my .bt{padding:6px 12px}.cf3 select{font:500 16px var(--ft);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}@media(max-width:600px){#v-trio .src{display:none}}
 .act{padding:10px 12px;border-radius:8px;background:var(--soft);font-size:14px;margin-top:10px}
 .act.w{background:var(--dnbg);color:var(--dn)}
 .bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -461,6 +463,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
         <div class="ff" style="grid-template-columns:minmax(0,320px)"><label>按多少本金算（美元）<input id="tr-cap" inputmode="decimal" autocomplete="off" placeholder="例如 1000"><small>填交易所账户现在的余额，隔几天改一次；只存在这台设备</small></label></div>
         <div id="tr-list" aria-live="polite" style="margin-top:12px"></div></div>
       <div class="panel"><div class="ph"><h2>做完后应该有的仓位</h2><span class="hint">刚开始跟，或者漏了一次，就照这张表补齐</span></div><div id="tr-hold"></div></div>
+      <div class="panel"><div class="ph"><h2>我的实际仓位</h2><span class="hint" id="tr-myh"></span></div><div id="tr-my" aria-live="polite"></div></div>
       <div class="panel" id="tr-acct" hidden></div>
     </div>
   </section>
@@ -1144,39 +1147,125 @@ renderWhales();
   draw();
 }
 
-// ---- 每日单子：数王策略（trio.py）这次的调仓。程序算目标仓位，用户手动下单；本金和“下好了”只存在这台设备 ----
+// ---- 每日单子：数王策略（trio.py）这次的调仓，用户手动下单 ----
+// 每笔三个选项：下好了（按单子的价格记）、成交价不同（自己填）、不能开单。成交记录存在这台设备的 cd-tbook，claude.ai 上另存一份到数据库。
+// 有记录的币，之后的单子按用户实际拿着的算：没开成的不会再叫人去减、去平，以免凭空开出反方向的仓位。没有记录的币照策略的仓位算。
+const TB = {};                                       // 给仓位计算器用：get 取记录、put 并入备份、link 接 claude.ai 的数据库
 {
-  const P = D.paper_trio, bj = t => new Date(Date.parse(t.replace(' ', 'T') + ':00Z') + 288e5).toISOString().slice(5, 16).replace('T', ' ');
-  const m0 = v => '$' + Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: Math.abs(v) < 10 ? 1 : 0}), p1 = v => (Math.abs(v) * 100).toFixed(1) + '%';
+  const P = D.paper_trio, G = P ? P.updated : '', FEE = P ? P.rules.fee : 0, bj = t => new Date(Date.parse(t.replace(' ', 'T') + ':00Z') + 288e5).toISOString().slice(5, 16).replace('T', ' ');
+  const m0 = v => '$' + Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: Math.abs(v) < 10 ? 1 : 0}), tone = v => Math.abs(v) < 0.005 ? '' : cls(v), m2 = v => Math.abs(v) < 0.005 ? '$0.00' : `${v > 0 ? '+' : '−'}$${Math.abs(v).toFixed(2)}`, p1 = v => (Math.abs(v) * 100).toFixed(1) + '%';
   const sd = v => `<b class="${v > 0 ? 'up' : 'dn'}" style="font-weight:600">${v > 0 ? '做多' : '做空'}</b>`, sp = v => !v ? '<span class="lg">—</span>' : `<span class="${cls(v)}">${v > 0 ? '+' : '−'}${p1(v)}</span>`;
-  const q3 = v => (+v.toPrecision(3)).toLocaleString('en-US', {maximumFractionDigits: 6});
-  let cap = +store.get('cd-tcap') || 0;
+  const qn = v => (+v.toPrecision(7)).toLocaleString('en-US', {maximumFractionDigits: 6}), val = x => { const t = String(x).replace(/[,，\s$]/g, ''); return t === '' ? NaN : Number(t); };
+  const dec = v => v >= 1 ? String(+v.toFixed(6)) : v > 0 ? v.toFixed(5 - Math.floor(Math.log10(v))).replace(/0+$/, '') : '';      // 填进输入框用，不用科学计数法
+  let cap = +store.get('cd-tcap') || 0, when = '', form = null, full = false;                                    // form：正在填的表 {w: 单子 o / 仓位 m, s: 币, px, q, d, err, sure}；full：存不下了
   if (!cap) try { cap = +(JSON.parse(store.get('cd-acct') || 'null') || {}).bal || 0; } catch (e) {}            // 没填过就用计算器里的账户本金
-  const done = () => { try { const x = JSON.parse(store.get('cd-tdone') || '{}'); return x.g === P.updated && Array.isArray(x.s) ? x.s : []; } catch (e) { return []; } };
   const old = () => Date.now() - day0.getTime() > 36e6;                                                           // 超过 10 小时没更新
-  const minOf = y => ((coins.find(c => c.sym === y) || {}).lot || {}).min_usd || 5;                               // 名单外的币按 5 美元
-  const order = o => {                                                                                            // [标题, 说明]
-    const gone = !o.to, flip = o.from * o.to < 0, part = Math.abs(flip ? o.to : o.to - o.from), al = P.alias[o.sym], k = al ? parseInt(al, 10) || 1 : 1;
-    const size = cap ? `约 ${m0(part * cap)}` : `本金的 ${p1(part)}`, held = o.from > 0 ? '多单' : '空单';
-    if (o.lost) return [`平掉全部 ${esc(o.sym)} ${held}（触发兜底）`, `这个仓位累计亏了本金的 ${p1(o.lost)}，${P.rules.ban} 天内不再${o.from > 0 ? '做多' : '做空'}它，出单时价格 ${price(o.price)}`];
-    return [gone ? `平掉全部 ${esc(o.sym)} ${held}` : flip ? `${esc(o.sym)} 先平掉${held}，再${o.to > 0 ? '开多' : '开空'} ${size}` : `${esc(o.act)} ${esc(o.sym)}，${size}`,
-      `占本金 ${o.from ? p1(o.from) + ' → ' : ''}${p1(o.to)}` + (cap && !gone ? `，约 ${q3(part * cap / o.price / k)} 个${al ? `（币安代号 ${esc(al)}）` : ''}` : '') + `，出单时价格 ${price(o.price)}`
-      + (cap && !gone && part * cap < minOf(o.sym) ? `。<b>低于最低下单额（约 ${m0(minOf(o.sym))}），可以跳过</b>` : '')];
+  const lotOf = y => (coins.find(c => c.sym === y) || {}).lot || null, minOf = y => (lotOf(y) || {}).min_usd || 5;      // 名单外的币按 5 美元
+  const ali = y => { const a = P.alias[y]; return {name: a || y, k: a ? parseInt(a, 10) || 1 : 1}; };           // 币安里的叫法：1000PEPE 一个等于 1000 个 PEPE
+  const fit = (y, q) => { const l = lotOf(y), a = Math.abs(q); return l ? +(Math.floor(a / l.step + 1e-7) * l.step).toFixed(8) : +a.toPrecision(3); };      // 按币安的数量单位向下取整；不知道单位的取 3 位有效数字
+  const pxOf = y => { const a = P.positions.find(x => x.sym === y), b = P.orders.find(x => x.sym === y), c = coins.find(x => x.sym === y); return a ? a.last : b ? b.price : (P.px || {})[y] || (c ? c.price : null); };
+
+  // ---------- 成交记录 ----------
+  // 一条：g 哪次更新的单子（直接改仓位时为空）、s 币、k（done 照单 / fix 自己填的 / no 没下成 / set 改成现在的仓位）、q 数量（买正卖负；set 时为改后的仓位；没填本金时为 null）、p 成交价、o 单子价、z 全部平掉、
+  //       b [之前的数量, 均价]：这个币以前没有记录时，假定和策略一样、t 时间
+  const okR = r => r && typeof r.g === 'string' && r.g.length < 20 && /^[A-Z0-9]{1,15}$/.test(r.s) && ['done', 'fix', 'no', 'set'].includes(r.k) && num(r.t) && (r.q === null || num(r.q)) && (r.p === null || (num(r.p) && r.p > 0));
+  const clean = o => o && o.v === 1 && o.kind === 'trio' && num(o.at) && Array.isArray(o.r) ? {v: 1, kind: 'trio', at: o.at, r: o.r.filter(okR).map(r => ({g: r.g, s: r.s, k: r.k, q: r.q, p: r.p, o: num(r.o) ? r.o : null, z: !!r.z, b: Array.isArray(r.b) && r.b.length === 2 && r.b.every(num) ? r.b : null, t: r.t}))} : null;
+  let send = null, book = (() => { try { return clean(JSON.parse(store.get('cd-tbook') || 'null')); } catch (e) { return null; } })() || {v: 1, kind: 'trio', at: 0, r: []};
+  const local = () => { try { localStorage.setItem('cd-tbook', JSON.stringify(book)); full = false; } catch (e) { full = !send; } };
+  const keep = () => { book.at = Math.max(Date.now(), book.at + 1); local(); if (send) send(JSON.parse(JSON.stringify(book))); };
+  const walk = rs => {                                                                                             // 照记录走一遍：每个币现在拿着多少、均价、已实现盈亏（扣了手续费）
+    const H = {};
+    [...rs].sort((a, b) => a.t - b.t).forEach(r => {
+      const h = H[r.s] = H[r.s] || {q: 0, e: null, real: 0, no: false, n: 0};
+      if (r.k === 'set') { Object.assign(h, {q: r.q, e: r.q ? r.p : null, no: false, n: h.n + 1}); return; }
+      if (!h.n || h.q === null) { h.q = r.b ? r.b[0] : 0; h.e = r.b ? r.b[1] : null; }
+      h.n++; h.no = r.k === 'no';
+      if (h.no) return;
+      if (r.q === null) { h.q = r.z ? 0 : null; h.e = null; return; }
+      h.real -= Math.abs(r.q) * r.p * FEE;
+      if (h.q * r.q >= 0) { h.e = ((h.e || 0) * Math.abs(h.q) + r.p * Math.abs(r.q)) / (Math.abs(h.q) + Math.abs(r.q)); h.q += r.q; }
+      else {
+        const c = Math.min(Math.abs(h.q), Math.abs(r.q)), left = h.q + r.q;
+        h.real += Math.sign(h.q) * (r.p - h.e) * c;
+        if (Math.abs(r.q) > Math.abs(h.q)) h.e = r.p;
+        h.q = Math.abs(left) < Math.abs(r.q) * 1e-6 ? 0 : left;
+      }
+      if (r.z || !h.q) { h.q = 0; h.e = null; }
+    });
+    return H;
   };
+  const recOf = y => book.r.find(r => r.g === G && r.s === y), before = y => walk(book.r.filter(r => !(r.g === G && r.s === y)))[y];
+
+  // ---------- 这一笔对用户来说要做什么 ----------
+  // t：open 开 / add 加 / cut 减 / close 平 / flip 反手 / skip 不用动；add、cut：要开、要平的数量（没填本金时为 null）；d0：现在的方向；base：现在的数量，没有记录时为 null
+  const todoOf = o => {
+    const h = before(o.sym), base = h && h.q !== null ? h.q : null, px = o.price, up = Math.abs(o.to) > Math.abs(o.from) || o.from * o.to < 0, n = x => cap ? fit(o.sym, x * cap / px) : null;
+    if (base === null || (!cap && o.to)) return {t: !o.to ? 'close' : o.from * o.to < 0 ? 'flip' : !o.from ? 'open' : up ? 'add' : 'cut', d0: Math.sign(o.from), base: null,
+      add: !o.to ? null : n(o.from * o.to < 0 ? o.to : o.to - o.from), cut: !o.from ? null : n(o.from * o.to <= 0 ? o.from : o.from - o.to)};
+    const d0 = Math.sign(base), a = Math.abs(base), want = Math.abs(o.to) * cap / px, skip = why => ({t: 'skip', why, base, d0});
+    if (!o.to) return a ? {t: 'close', cut: a, d0, base} : skip(h.no ? '你之前没开成，没有仓位可平' : '你没有这个仓位');
+    if (base * o.to < 0) return {t: 'flip', cut: a, add: fit(o.sym, want), d0, base};
+    if (up) return (want - a) * px >= (a ? minOf(o.sym) : 0) ? {t: a ? 'add' : 'open', add: fit(o.sym, want - a), late: !a && !!o.from, d0, base} : skip('你拿着的已经够了');
+    return a > want && fit(o.sym, a - want) > 0 ? {t: 'cut', cut: fit(o.sym, a - want), d0, base} : skip(a ? '你拿着的本来就不比目标多' : h.no ? '你之前没开成，没有仓位可减' : '你没有这个仓位');
+  };
+  const change = (o, T, n) => { const d = Math.sign(o.to); return T.t === 'open' || T.t === 'add' ? d * n : T.t === 'flip' ? -T.d0 * (T.cut || 0) + d * n : -T.d0 * n; };      // 买正卖负；n：填的数量，反手时为新仓位的数量
+  const was = o => {                                                                                               // 以前没有记录时，假定用户原来拿着的和策略一样：数量和策略当时的均价
+    if (!o.from || !cap) return null;
+    const a = Math.abs(o.from), b = Math.abs(o.to), x = P.positions.find(q => q.sym === o.sym), c = P.closed.find(q => q.sym === o.sym && q.closed === G);
+    const e = o.from * o.to <= 0 ? (c || {}).entry : x ? b > a ? (x.entry * b - o.price * (b - a)) / a : x.entry : null;
+    return [Math.sign(o.from) * fit(o.sym, a * cap / o.price), e > 0 ? e : o.price];
+  };
+  const record = (o, T, k, n, p) => {
+    book.r = book.r.filter(r => !(r.g === G && r.s === o.sym));
+    book.r.push({g: G, s: o.sym, k, q: k === 'no' || n === null ? null : change(o, T, n), p: k === 'no' ? null : p, o: o.price, z: k !== 'no' && T.t === 'close' && (T.cut === null || n >= T.cut * 0.999), b: T.base === null ? was(o) : null, t: Date.now()});
+    form = null; keep(); all();
+  };
+
+  // ---------- 文字 ----------
+  const size = (o, T) => T.t === 'cut' || T.t === 'close' ? T.cut : T.add;
+  const title = (o, T) => {
+    const y = esc(o.sym), held = T.d0 > 0 ? '多单' : '空单', side = o.to > 0 ? '多' : '空', n = size(o, T), much = n === null ? `本金的 ${p1(T.t === 'flip' ? o.to : o.to - o.from)}` : `约 ${m0(n * o.price)}`;
+    return T.t === 'skip' ? `${y} 这次不用动` : T.t === 'close' ? `平掉全部 ${y} ${held}${o.lost ? '（触发兜底）' : ''}` : T.t === 'flip' ? `${y} 先平掉${held}，再开${side} ${much}` : `${ {open: '开', add: '加', cut: '减'}[T.t]}${side} ${y}，${much}`;
+  };
+  const amount = (y, n) => { const a = ali(y); return `${qn(n / a.k)} 个${a.k > 1 ? ` ${esc(a.name)}` : ''}`; }, pr = (y, v) => price(v * ali(y).k);
+  const detail = (o, T) => {
+    const n = size(o, T), a = ali(o.sym), low = (T.t === 'open' || T.t === 'add') && n !== null && n * o.price < minOf(o.sym);
+    return (o.lost ? `这个仓位累计亏了本金的 ${p1(o.lost)}，${P.rules.ban} 天内不再${o.from > 0 ? '做多' : '做空'}它` : `占本金 ${o.from ? p1(o.from) + ' → ' : ''}${p1(o.to)}`)
+      + (n === null ? '' : `，${amount(o.sym, n)}${a.k > 1 ? '（币安的代号）' : ''}`) + `，出单时价格 ${pr(o.sym, o.price)}` + (T.late ? '。之前没开成，这次能开就一起补上' : '')
+      + (low ? `。<b>低于最低下单额（约 ${m0(minOf(o.sym))}），下不了就点“不能开单”</b>` : '');
+  };
+  const off = r => r.o && r.p && r.q ? (r.p / r.o - 1) * Math.sign(r.q) * 100 : null;                              // 成交价比单子差多少（%）：买贵了、卖便宜了为正
+  const said = (o, T, r) => {
+    const name = {close: '平掉', open: '开', add: '加', cut: '减', flip: '反手做', skip: ''}[T.t] + (T.t === 'close' || T.t === 'skip' ? '' : o.to > 0 ? '多' : '空') + ' ' + esc(o.sym), up = ['open', 'add', 'flip'].includes(T.t), x = off(r);
+    if (r.k === 'no') return [`${name}：${up ? '没开成' : '没下成'}`, up ? '之后的单子会按你没有这笔来算。' : '这笔还拿着，之后的单子会照样提醒。'];
+    return [`${name}：已下好`, r.q === null ? '没填本金，没有记下数量。' : `${amount(o.sym, T.t === 'flip' ? Math.max(0, Math.abs(r.q) - (T.cut || 0)) : Math.abs(r.q))}，成交价 ${pr(o.sym, r.p)}` + (r.k === 'fix' && num(x) && Math.abs(x) >= 0.005 ? `，比单子${x > 0 ? '差' : '好'} ${Math.abs(x).toFixed(2)}%` : '')];
+  };
+  const field = (f, label) => `<label>${label}<input data-f="${f}" inputmode="decimal" autocomplete="off" value="${esc(form[f])}"></label>`, wrong = () => form.err ? `<p class="dn" role="alert" style="grid-column:1/-1;font-size:13px">${esc(form.err)}</p>` : '';
+  const sheet = (o, T) => `<div class="cf3">${field('px', `成交均价${ali(o.sym).k > 1 ? `（${esc(ali(o.sym).name)}）` : ''}`)}${field('q', T.t === 'flip' ? '新仓位的数量' : '成交数量')}<p class="lg" style="grid-column:1/-1">照交易所的成交记录填。分几次成交的，填平均价和总数量。${T.t === 'flip' ? '原来的仓位按同一个价格全部平掉。' : ''}</p>${wrong()}<div class="bts"><button type="button" class="bt m" data-go3="save">保存</button><button type="button" class="bt" data-go3="back">取消</button></div></div>`;
+
+  // ---------- 画 ----------
   const draw = () => {
-    const box = $('tr-list'), ok = done();
+    const box = $('tr-list');
     if (old()) { box.innerHTML = '<p class="act w">数据已经超过 10 小时没有更新，先不要照单子下。</p>'; return; }
     if (!P.fresh && !P.orders.length) { box.innerHTML = `<p class="act w">这次数据没取全，仓位先不动，等下一次。${esc(P.warn.join('；'))}</p>`; return; }
-    box.innerHTML = (P.orders.length ? `<ol class="todo">${P.orders.map(o => { const [a, b] = order(o), y = ok.includes(o.sym); return `<li${y ? ' style="opacity:.55"' : ''}><div><b>${a}</b><small>${b}</small>${o.why ? `<small>原因：${esc(o.why)}</small>` : ''}</div><div class="bts"><button type="button" class="bt${y ? '' : ' m'}" data-tr="${esc(o.sym)}" aria-pressed="${y}">${y ? '已下好' : '下好了'}</button></div></li>`; }).join('')}</ol>
-      <p class="lg" style="margin-top:10px">从上到下做：先平仓、减仓，再开仓。最好在 4 小时内下完，拖得越久效果越差。金额是仓位价值，不是保证金：用 ${P.rules.max_lev} 倍杠杆时，占用的保证金约是它的 ${P.rules.max_lev} 分之一，不要再乘 ${P.rules.max_lev}。</p>` : '<p style="font-size:15px"><b>这次不用下单。</b>仓位和目标差得不多，放着就行。</p>')
+    box.innerHTML = (P.orders.length ? `<ol class="todo">${P.orders.map(o => {
+      const T = todoOf(o), r = recOf(o.sym), f = form && form.w === 'o' && form.s === o.sym, b = (a, t, m, x = '') => `<button type="button" class="bt${m ? ' m' : ''}" data-tr="${esc(o.sym)}" data-go3="${a}"${x}>${t}</button>`;
+      if (r && !f) { const [x, y] = said(o, T, r); return `<li class="ok"><div><b>${x}</b><small>${y}</small></div><div class="bts">${b('undo', '改')}</div></li>`; }
+      if (T.t === 'skip') return `<li class="ok"><div><b>${title(o, T)}</b><small>${esc(T.why)}。</small></div></li>`;
+      return `<li class="${f ? 'fm' : ''}" data-li="${esc(o.sym)}"><div><b>${title(o, T)}</b><small>${detail(o, T)}</small>${o.why ? `<small>原因：${esc(o.why)}</small>` : ''}</div>${f ? sheet(o, T)
+        : `<div class="bts">${b('done', '下好了', 1, size(o, T) === 0 ? ' disabled' : '')}${b('fix', '成交价不同')}${b('no', ['open', 'add', 'flip'].includes(T.t) ? '不能开单' : '没下成')}</div>`}</li>`; }).join('')}</ol>
+      <p class="lg" style="margin-top:10px">从上到下做：先平仓、减仓，再开仓。最好在 4 小时内下完，拖得越久效果越差。平仓、减仓用交易所的“平仓”或勾上“只减仓”，免得多平成反方向。金额是仓位价值，不是保证金：用 ${P.rules.max_lev} 倍杠杆时，占用的保证金约是它的 ${P.rules.max_lev} 分之一，不要再乘 ${P.rules.max_lev}。</p>` : '<p style="font-size:15px"><b>这次不用下单。</b>仓位和目标差得不多，放着就行。</p>')
       + (P.warn.length ? `<p class="lg" style="margin-top:8px">有数据没取到：${esc(P.warn.join('；'))}</p>` : '');
   };
-  // 总览的“今天要做什么”：只提示每日单子，点过“下好了”的不再列
+  const rest = () => P.orders.filter(o => !recOf(o.sym) && todoOf(o).t !== 'skip');                                // 还没处理的
+  const late = () => { const H = walk(book.r), L = rest().map(o => o.sym); return Object.keys(H).filter(y => H[y].q && !L.includes(y) && !P.positions.some(p => p.sym === y && p.w * H[y].q > 0)); };      // 策略已经没有、我还拿着的
+  // 总览的“今天要做什么”：只提示每日单子，处理过的不再列
   const brief = () => {
-    const ok = P ? done() : [], L = P ? P.orders.filter(o => !ok.includes(o.sym)) : [], n = P ? P.orders.length : 0;
+    const L = P ? rest() : [], R = P ? P.orders.map(o => recOf(o.sym)).filter(Boolean) : [], miss = R.filter(r => r.k === 'no').length, X = P ? late() : [];      // L 还没处理的，R 处理过的；自动跳过的两边都不算
     $('ov-trio').innerHTML = `<div class="ph"><h2>今天要做什么</h2><button type="button" class="go" data-go="trio">打开单子</button></div><p class="lg" style="margin:-4px 0 6px">每日单子（数王策略）${P ? '，' + when : ''}</p>`
-      + (!P ? '<p>这次没有算出来，仓位先不动，等下一次。</p>' : old() ? '<p>数据太旧，先不要照单子下。</p>' : !P.fresh && !n ? '<p>这次数据没取全，仓位先不动。</p>'
-      : L.length ? `<p><b>${L.length < n ? '还剩' : '这次'} ${L.length} 笔：</b>${L.map(o => `${esc(o.act)} ${esc(o.sym)}（${o.to ? '到 ' + p1(o.to) : '清掉'}）`).join('、')}</p>` : `<p><b>${n ? `这次 ${n} 笔都下好了，等下一张。` : '这次不用下单。'}</b></p>`);
+      + (!P ? '<p>这次没有算出来，仓位先不动，等下一次。</p>' : old() ? '<p>数据太旧，先不要照单子下。</p>' : !P.fresh && !P.orders.length ? '<p>这次数据没取全，仓位先不动。</p>'
+      : L.length ? `<p><b>${R.length ? '还剩' : '这次'} ${L.length} 笔：</b>${L.map(o => `${esc(o.act)} ${esc(o.sym)}（${o.to ? '到 ' + p1(o.to) : '清掉'}）`).join('、')}</p>` : `<p><b>${R.length ? `这次 ${R.length} 笔都处理完了${miss ? `，${miss} 笔没下成` : ''}，等下一张。` : '这次不用下单。'}</b></p>`)
+      + (X.length ? `<p class="act w">你还拿着 ${X.map(esc).join('、')}，策略已经平掉了。到“我的实际仓位”里看。</p>` : '');
   };
   const hold = () => {
     const H = [...P.positions].sort((a, b) => Math.abs(b.w) - Math.abs(a.w));
@@ -1184,26 +1273,102 @@ renderWhales();
       ${H.map(p => { const s = P.parts[p.sym] || {}; return `<tr class="${tint(p.w)}"><td><b>${cs(p.sym)}</b></td><td class="l">${sd(p.w)}</td><td><b>${p1(p.w)}</b></td>${cap ? `<td>${m0(p.w * cap)}</td>` : ''}<td class="src">${sp(s.trend)}</td><td class="src">${sp(s.crowd)}</td><td class="src">${sp(s.spread)}</td><td class="${cls(p.net)}">${pc(p.net / p.notional * 100)}</td></tr>`; }).join('')}</tbody></table></div>
       <p class="lg src" style="margin-top:8px">中间三列是三个来源各自想持有多少，正数做多、负数做空。加起来和实际仓位会有出入：只留最大的 ${P.rules.top} 个币，而且差得不多时不动。</p>`;
   };
-  let when = '';
+  const mine = () => {
+    const H = walk(book.r), box = $('tr-my'), X = late(), names = [...new Set([...[...P.positions].sort((a, b) => Math.abs(b.w) - Math.abs(a.w)).map(p => p.sym), ...Object.keys(H).filter(y => H[y].q)])];
+    $('tr-myh').textContent = send ? '保存在你的 claude.ai 账号里' : '只存在这台设备';
+    if (!book.r.length) { box.innerHTML = '<p class="lg">在上面的单子里点“下好了”“成交价不同”或“不能开单”，这里就会记下你实际拿着多少、成交价和盈亏。之后的单子也会按你实际的仓位来算。</p>'; return; }
+    let un = 0, blind = 0; const rows = names.map(y => {
+      const h = H[y], p = P.positions.find(x => x.sym === y), w = p ? p.w : 0, v = pxOf(y), has = h && h.q, net = has && h.e && v ? (v - h.e) * h.q : null, d = has ? Math.sign(h.q) : Math.sign(w), due = cap && w ? `，应有约 ${m0(w * cap)}` : '', f = form && form.w === 'm' && form.s === y;
+      if (net !== null) un += net; else if (has) blind++;
+      const t = !h || h.q === null ? `<small>还没记录${due}</small>` : !h.q ? `<small>${h.no ? '没开成' : '你没有这个仓位'}${due}</small>` : `<small>${amount(y, h.q < 0 ? -h.q : h.q)}，均价 ${h.e ? pr(y, h.e) : '—'}，现价 ${v ? pr(y, v) : '没有'}</small>`
+        + (X.includes(y) ? '<small class="w">策略已经没有这个仓位，应该平掉。平掉后点“改”。</small>' : cap && w && v && Math.abs(Math.abs(h.q * v) - Math.abs(w * cap)) > Math.max(minOf(y), Math.abs(w * cap) * 0.35) ? `<small>现在约 ${m0(h.q * v)}${due}</small>` : '');
+      return `<li class="${f ? 'fm' : ''}"><div><b>${cs(y)}</b> ${sd(d)}${t}</div>${net === null ? '' : `<span class="${tone(net)}">${m2(net)}</span>`}${f ? `<div class="cf3"><label>方向<select data-f="d"><option value="1"${form.d > 0 ? ' selected' : ''}>做多</option><option value="-1"${form.d < 0 ? ' selected' : ''}>做空</option></select></label>${field('q', `现在拿着多少个${ali(y).k > 1 ? `（${esc(ali(y).name)}）` : ''}`)}${field('px', '均价')}${wrong()}<div class="bts"><button type="button" class="bt m" data-my="save">保存</button><button type="button" class="bt" data-my="zero">我没有这个仓位</button><button type="button" class="bt" data-my="back">取消</button></div></div>` : `<button type="button" class="bt" data-my="edit" data-s="${esc(y)}">改</button>`}</li>`; });
+    const real = Object.values(H).reduce((a, h) => a + h.real, 0), F = book.r.filter(r => num(off(r))), V = F.reduce((a, r) => a + Math.abs(r.q) * r.p, 0), slip = V && F.some(r => r.k === 'fix') ? F.reduce((a, r) => a + off(r) * Math.abs(r.q) * r.p, 0) / V : null;
+    box.innerHTML = (full ? '<p class="act w">这台设备存不下记录，关掉网页就会丢。</p>' : '') + `<p>浮动盈亏 <b class="${tone(un)}">${m2(un)}</b>，已实现和手续费 <b class="${tone(real)}">${m2(real)}</b></p><p class="lg" style="margin-bottom:6px">按 ${when.slice(5, 16)} 的价格算，没算资金费。${blind ? `有 ${blind} 个币没有价格，没算进去。` : ''}${slip === null ? '' : `成交价平均比单子${slip > 0 ? '差' : '好'} ${Math.abs(slip).toFixed(2)}%。`}</p><ul class="my">${rows.join('')}</ul>`
+      + `<p class="lg" style="margin-top:8px">和交易所对不上时点“改”。${send ? '' : '清除浏览器数据会丢失，可以在“仓位计算器”最下面生成备份。'}<button type="button" class="go" data-my="wipe">${form && form.w === 'wipe' ? '再点一次，清空全部记录' : '清空记录'}</button></p>`;
+  };
+  const all = () => { draw(); hold(); mine(); brief(); };
+  const focus = (box, q) => { const x = $(box).querySelector(q); if (x) { x.focus(); if (x.select) x.select(); } };
+
+  // ---------- 点击 ----------
+  const check = (y, p, n, p0, n0) => {                                                                             // 填得离谱就先拦一次，再点一次才存
+    if (!(p > 0) || !(n > 0)) { form.err = '价格和数量都要填大于 0 的数字。'; form.sure = false; return false; }
+    if (form.sure) return true;
+    const a = p0 ? Math.abs(p / p0 - 1) : 0, b = n0 ? n / n0 : 1;
+    form.err = a > 0.2 ? `价格和${form.w === 'o' ? '单子' : '现价'}差了 ${(a * 100).toFixed(0)}%，看看小数点有没有填错。没填错就再点一次保存。` : b > 3 || b < 1 / 3 ? `数量和${form.w === 'o' ? '单子' : '应有的'}差很多（约 ${amount(y, n0)}），看看是不是填成了金额。没填错就再点一次保存。` : '';
+    form.sure = !!form.err; return !form.err;
+  };
+  const saveO = () => {
+    const o = P.orders.find(x => x.sym === form.s), T = todoOf(o), k = ali(o.sym).k, p = val(form.px) / k, n = val(form.q) * k, m = size(o, T);
+    if (T.base !== null && (T.t === 'cut' || T.t === 'close') && n > Math.abs(T.base) * 1.001) { form.err = `记录里你只有 ${amount(o.sym, Math.abs(T.base))}，填多了会变成反方向的仓位。`; form.sure = false; }
+    else if (check(o.sym, p, n, o.price, m)) { record(o, T, 'fix', n, p); return; }
+    draw(); focus('tr-list', '[data-f]');
+  };
+  const saveM = () => {
+    const y = form.s, k = ali(y).k, p = val(form.px) / k, n = val(form.q) * k, w = (P.positions.find(x => x.sym === y) || {}).w;
+    if (!check(y, p, n, pxOf(y), cap && w && pxOf(y) ? Math.abs(w) * cap / pxOf(y) : 0)) { mine(); focus('tr-my', '[data-f=q]'); return; }
+    book.r.push({g: '', s: y, k: 'set', q: form.d * n, p, o: null, z: false, b: null, t: Date.now()}); form = null; keep(); all();
+  };
+  $('tr-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-go3]'); if (!b) return;
+    const a = b.dataset.go3, y = b.dataset.tr, o = P.orders.find(x => x.sym === y);
+    if (a === 'save') { saveO(); return; }
+    if (a === 'back') { const s = form.s; form = null; draw(); focus('tr-list', `[data-tr="${s}"]`); return; }
+    const T = todoOf(o);
+    if (a === 'done') record(o, T, 'done', size(o, T), o.price);
+    else if (a === 'no') record(o, T, 'no', null, null);
+    else if (a === 'undo') { book.r = book.r.filter(r => !(r.g === G && r.s === y)); form = null; keep(); all(); }
+    else if (a === 'fix') { const n = size(o, T), k = ali(y).k; form = {w: 'o', s: y, px: dec(o.price * k), q: n ? dec(n / k) : '', err: '', sure: false}; all(); focus('tr-list', '[data-f=px]'); return; }
+    focus('tr-list', `[data-tr="${y}"]`);
+  });
+  $('tr-my').addEventListener('click', e => {
+    const b = e.target.closest('[data-my]'); if (!b) return;
+    const a = b.dataset.my;
+    if (a === 'save') { saveM(); return; }
+    if (a === 'edit') {
+      const y = b.dataset.s, h = walk(book.r)[y], p = P.positions.find(x => x.sym === y), k = ali(y).k, v = pxOf(y), has = h && h.q;
+      form = {w: 'm', s: y, d: has ? Math.sign(h.q) : Math.sign((p || {}).w || 1), q: has ? dec(Math.abs(h.q) / k) : p && cap && v ? dec(fit(y, p.w * cap / v) / k) : '', px: has && h.e ? dec(h.e * k) : v ? dec(v * k) : '', err: '', sure: false};
+      all(); focus('tr-my', '[data-f=q]'); return;
+    }
+    if (a === 'zero') { book.r.push({g: '', s: form.s, k: 'set', q: 0, p: null, o: null, z: false, b: null, t: Date.now()}); keep(); }
+    if (a === 'wipe' && !(form && form.w === 'wipe')) { form = {w: 'wipe'}; all(); setTimeout(() => { if (form && form.w === 'wipe') { form = null; all(); } }, 4000); return; }
+    if (a === 'wipe') { book.r = []; keep(); }
+    form = null; all();
+  });
+  ['tr-list', 'tr-my'].forEach(id => {
+    const set = e => { const k = e.target.dataset.f; if (form && k) { form[k] = k === 'd' ? +e.target.value : e.target.value; form.sure = false; } };
+    $(id).addEventListener('input', set); $(id).addEventListener('change', set);
+    $(id).addEventListener('keydown', e => { if (e.key === 'Enter' && form && e.target.dataset.f) { e.preventDefault(); if (form.w === 'o') saveO(); else saveM(); } });
+  });
+
+  // ---------- 备份和同步 ----------
+  TB.get = () => book.r.length ? book : null;
+  TB.put = o => { const x = clean(o), add = x ? x.r.filter(r => !book.r.some(l => l.s === r.s && (l.t === r.t || (r.g && l.g === r.g)))) : []; if (add.length) { book.r.push(...add); keep(); if (P) all(); } return add.length; };
+  TB.link = (doc, write) => {                                                                                      // claude.ai：数据库和这台设备哪边新用哪边
+    const x = clean(doc); send = write;
+    if (x && x.at > book.at) { book = x; local(); } else if (book.r.length && book.at > (x ? x.at : 0)) write(JSON.parse(JSON.stringify(book)));
+    if (P && !form) all();
+  };
+
   if (!P) { $('tr-list').innerHTML = '<p class="lg">这次没有算出来，仓位先不动，等下一次。</p>'; $('tr-cap').disabled = true; brief(); }
   else {
     const nx = [0, 8, 16, 24].map(h => day0.getTime() - day0.getTime() % 864e5 + h * 36e5 + 3e5).find(t => t > day0.getTime() + 36e5);
     $('tr-when').textContent = when = `北京时间 ${bj(P.updated)} 出单，下一张约 ${new Date(nx + 288e5).toISOString().slice(11, 16)}`;
     $('tr-acct').hidden = false;
     $('tr-acct').innerHTML = `<div class="ph"><h2>数王策略的模拟账户</h2><button type="button" class="go" data-go="king">打开</button></div><p>权益 <b>$${P.equity.toLocaleString('en-US', {maximumFractionDigits: 0})}</b>（<span class="${cls(P.pnl)}">${pc(P.pnl_pct, 2)}</span>），最大回撤 ${P.max_dd.toFixed(1)}%，总仓位 ${(P.lev || 0).toFixed(2)} 倍。</p><p class="lg" style="margin-top:4px">上面的单子就是它这次的调仓。每个币为什么开、为什么平，还有规则和历史回放，都在“纸上交易”的“数王策略”里。</p>`;
-    draw(); hold(); brief();
-    setInterval(() => { if (old()) { draw(); brief(); } }, 6e4);
+    try {                                                                                                          // 旧版只记了“下好了”的币名，转成成交记录
+      const x = JSON.parse(store.get('cd-tdone') || 'null');
+      if (x && x.g === G && Array.isArray(x.s)) P.orders.filter(o => x.s.includes(o.sym) && !recOf(o.sym)).forEach((o, i) => { const T = todoOf(o); if (T.t !== 'skip') book.r.push({g: G, s: o.sym, k: 'done', q: size(o, T) === null ? null : change(o, T, size(o, T)), p: o.price, o: o.price, z: T.t === 'close', b: T.base === null ? was(o) : null, t: Date.now() + i}); });
+      if (x) { store.set('cd-tdone', ''); if (book.r.length) keep(); }
+    } catch (e) {}
+    all();
+    setInterval(() => { if (old() && !form) { draw(); brief(); } }, 6e4);
   }
   $('tr-cap').value = cap || '';
   $('tr-cap').addEventListener('input', e => {
     const t = e.target.value.replace(/[,，\s]/g, ''), v = +t, bad = t !== '' && !(v > 0 && isFinite(v));
     e.target.setAttribute('aria-invalid', String(bad)); if (bad) return;
-    cap = v || 0; store.set('cd-tcap', cap ? String(cap) : ''); draw(); hold();
-  });
-  $('tr-list').addEventListener('click', e => {
-    const b = e.target.closest('[data-tr]'); if (!b) return;
-    const s = done(), y = b.dataset.tr; store.set('cd-tdone', JSON.stringify({g: P.updated, s: s.includes(y) ? s.filter(x => x !== y) : [...s, y]})); draw(); brief();
-    const n = [...$('tr-list').querySelectorAll('[data-tr]')].find(x => x.dataset.tr === y); if (n) n.focus();
+    cap = v || 0; store.set('cd-tcap', cap ? String(cap) : ''); if (P) all();
   });
 }
 
@@ -1567,6 +1732,7 @@ renderWhales();
         if (s.metadata.hasPendingWrites) return;
         clearTimeout(slow); col = c; const firstTime = !ready; ready = true; where = '保存在你的 claude.ai 账号里，只有你能看到';
         acctRec = s.docs.map(d => cleanA(d.data())).find(Boolean) || null; setAll(s.docs.map(d => clean(d.data())).filter(Boolean)); if (!form) drawPos(); if (firstTime) check();
+        TB.link(s.docs.map(d => d.data()).find(x => x && x.kind === 'trio'), b => { writing.trio = (writing.trio || Promise.resolve()).then(() => c.doc('trio').set(b)).catch(fail); });
       }, () => { clearTimeout(slow); ready = false; where = '和保存的数据断开了，请刷新页面'; drawPos(); });
     } catch (e) { clearTimeout(slow); useLocal('数据库不可用，暂存在这台设备的浏览器里'); }
   };
@@ -1844,12 +2010,12 @@ renderWhales();
   };
   ['hp-open', 'hp-closed'].forEach(x => $(x).addEventListener('click', act));
   $('hp-open').addEventListener('input', e => { if (form && e.target.dataset.f) form[e.target.dataset.f] = e.target.value; });
-  $('hp-ex').addEventListener('click', () => { $('hp-bk').value = JSON.stringify({v: 1, items: [...items.values()], ...(acctRec ? {acct: acctRec} : {})}); $('hp-bk').select(); $('hp-bkm').textContent = `已生成 ${items.size} 条记录，请复制上面的文字保存。`; });
+  $('hp-ex').addEventListener('click', () => { $('hp-bk').value = JSON.stringify({v: 1, items: [...items.values()], ...(acctRec ? {acct: acctRec} : {}), ...(TB.get() ? {trio: TB.get()} : {})}); $('hp-bk').select(); $('hp-bkm').textContent = `已生成 ${items.size} 条记录${TB.get() ? `，和每日单子的 ${TB.get().r.length} 条成交记录` : ''}，请复制上面的文字保存。`; });
   $('hp-im').addEventListener('click', () => {
-    let list = null, ac = null; try { const o = JSON.parse($('hp-bk').value); list = o.items.map(clean).filter(Boolean); ac = cleanA(o.acct); } catch (e) {}
+    let list = null, ac = null, tr = null; try { const o = JSON.parse($('hp-bk').value); list = o.items.map(clean).filter(Boolean); ac = cleanA(o.acct); tr = o.trio; } catch (e) {}
     if (!ready || !list) { $('hp-bkm').textContent = ready ? '这段文字读不出来，请粘贴完整的备份。' : '保存的数据还没读取完，请稍等。'; return; }
-    const add = list.filter(p => !items.has(p.id)); add.forEach(p => save(p)); if (ac && !acctRec) saveA(ac);
-    $('hp-bkm').textContent = `恢复了 ${add.length} 条，跳过已有的 ${list.length - add.length} 条。`; drawPos(); check();
+    const add = list.filter(p => !items.has(p.id)); add.forEach(p => save(p)); if (ac && !acctRec) saveA(ac); const nt = tr ? TB.put(tr) : 0;
+    $('hp-bkm').textContent = `恢复了 ${add.length} 条，跳过已有的 ${list.length - add.length} 条。${tr ? `每日单子的成交记录恢复了 ${nt} 条。` : ''}`; drawPos(); check();
   });
   addEventListener('storage', e => { if (e.key === 'cd-acct' && !col && ready) { acctRec = localA(); drawPos(); } if (e.key === 'cd-pos' && !col && ready && !form) { setAll(local()); drawPos(); } });
   setInterval(() => { if (!document.hidden && !($('v-calc').hidden && $('v-overview').hidden)) { check(); if (!$('v-calc').hidden) { livePx(); liveRec(); } } }, 60000);

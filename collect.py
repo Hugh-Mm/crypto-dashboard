@@ -1107,6 +1107,7 @@ def main():
                                 int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), log)
         exchanges._save(p("trio_ls.json"), ls)
         exchanges._save(p("trio_data.json"), data)
+        v["px"] = {s: float(t["last"]) for s in {*v["order"], *(q["sym"] for q in v["positions"])} for t in [okx_swap_tk.get(f"{s}-USDT-SWAP")] if t and float(t["last"] or 0) > 0}      # 只给页面算用户自己的盈亏用：策略平掉了、用户还拿着的币也要有价格
         return st, v
     tstate, tview = safe(run_trio, (None, None), trio.NAME)
     for w in (tview or {}).get("warn", []):
