@@ -58,7 +58,7 @@ def main(full):
     print("规则冻结：", "和冻结时一致" if not bad else "规则被改动 " + "、".join(bad))
     x = d.get("paper_trio")
     if x:
-        put = lambda q: f"{q['act']} {q['sym']}" + (f" 到本金 {abs(q['to']) * 100:.1f}%" if q["to"] else " 全部")
+        put = lambda q: f"{q['act']} {q['sym']}" + (f" 到本金 {abs(q['to']) * 100:.1f}%" if q["to"] else " 全部") + ("（触发兜底）" if q.get("lost") else "")
         print(f"三合一（每日单子）：${x['equity']:.2f}（{x['pnl_pct']:+.2f}%），最大回撤 {x['max_dd']:.2f}%，总仓位 {x['lev'] or 0:.2f} 倍（多 {x['longs'] * 100:.0f}%｜空 {x['shorts'] * 100:.0f}%）", *x["warn"])
         print("  这次要下的单：" + ("；".join(map(put, x["orders"])) or ("不用下单" if x["fresh"] else "数据没取全，仓位不动")))
         print("  做完后的仓位：" + ("，".join(f"{p['sym']} {side(p['dir'])} {abs(p['w']) * 100:.1f}%" for p in sorted(x["positions"], key=lambda p: -abs(p["w"]))) or "空仓"))

@@ -1,13 +1,14 @@
 """三合一账户：把趋势、逆散户、强弱差三个几乎不相关的来源合成一张目标仓位表，每次更新出一张“每日单子”。纸上账户 state/paper_trio.json。
 
-2027-01-02 用户同意加入，按“手动、每天三次”设计：最多 10 个币、单个币不超过本金 20%、偏差够大才动、不设止损。依据见 README“三合一账户”。
+2027-01-02 用户同意加入，按“手动、每天三次”设计：最多 10 个币、单个币不超过本金 20%、偏差够大才动。依据见 README“三合一账户”。
+平仓看目标：每次更新重算，目标小了就减，没了就平，不看价格跌了多少。另有一条兜底：一个仓位累计亏到本金的 5% 就平掉，14 天内不再开同方向。
   趋势    五仓策略账户（paper.MAIN）当时的持仓，规则不变，只按比例缩小
   逆散户  成交额前 10 / 15 / 20 名。散户多空比在它自己过去 15、30、60 天里的分位，越高越做空、越低越做多；
           OKX、Gate、币安三家平均（币安只有公开日文件，晚 8～24 小时），仓位和日波动成反比
   强弱差  打分同对冲策略（涨跌强弱 + 低资金费率），名单取前 10～30 名共 7 种，各做多 3 个、做空 3 个，再平均；每天算一次，用最近 7 天的平均
 三部分按 PARTS 相加，同一个币多空先抵掉。其他账户的规则和状态都不受影响。
 """
-import datetime as dt
+import datetime as dt, math
 from concurrent.futures import ThreadPoolExecutor
 
 import exchanges, hedge, paper
@@ -19,6 +20,7 @@ LISTS, DAYS = (10, 12, 15, 18, 20, 25, 30), 7               # 强弱差：名单
 CROWD, WINDOWS, FULL, UNIT = (10, 15, 20), (15, 30, 60), 25, 0.06      # 逆散户：名单大小；分位窗口（天）；离 50 差多少算满；仓位系数
 TOP, CAP, GAP, STRETCH = 10, 0.20, 0.6, 1.6                 # 最多几个币；单币上限；偏差超过平均仓位的几倍才动；只留前几个币后最多放大几倍
 PICK, MIN_DAYS = 60, 75                                     # 选名单时看 24 小时成交额前几名；90 天里至少几天有数据
+LOSS, BAN = 0.05, 14                                        # 兜底：一个仓位累计亏到本金的多少就平掉，之后几天内不再开同方向（只按比例补仓的话，遇到 LUNA 那样的暴跌会越跌越买，亏得比单币上限还多）
 SKIP, GONE = 3, 3                                           # 算强弱差时最多几个币可以取不到；持有的币几天没有行情就当作下架
 STALE = {"OKX": 3, "Gate": 3, "币安": 9}                    # 多空比最新一格最多旧几个 4 小时，再旧就不用这一家
 KEEP = 400 * 6                                              # 多空比保存多少个 4 小时：OKX 只给约 200 天、Gate 180 天，过期拿不回来
@@ -112,7 +114,7 @@ def act(a, b):
 
 
 def run(st, goal, now, get_bars, get_funding, start=paper.START_EQUITY):
-    """结资金费、按现价算权益，再照单子调仓。goal：目标占比，数据没取全时为 None（只更新盈亏，不动仓位）。返回 (新状态, 页面数据)。"""
+    """结资金费、按现价算权益，再照单子调仓。goal：目标占比，数据没取全时为 None（只更新盈亏、检查兜底，别的仓位不动）。返回 (新状态, 页面数据)。"""
     st = st or paper.new_state(now, start)
     warn, last, gone = [], {}, []
 
@@ -145,9 +147,15 @@ def run(st, goal, now, get_bars, get_funding, start=paper.START_EQUITY):
 
     eq = paper._equity(st)
     weight = lambda s: st["positions"][s]["dir"] * st["positions"][s]["qty"] * st["positions"][s]["last"] / eq if s in st["positions"] else 0.0
+    lost = {s: (p["realized"] + p["dir"] * (p["last"] - p["entry"]) * p["qty"] - p["fees"] - p["funding"]) / eq for s, p in st["positions"].items() if s in last} if eq > 0 else {}
+    lost = {s: -x for s, x in lost.items() if x < -LOSS}         # 碰到兜底的仓位：累计亏了本金的多少，含已经平掉的部分
+    for s in lost:
+        st["stops"][f"{s}:{st['positions'][s]['dir']}"] = now
+    if goal is not None:
+        goal = {s: w for s, w in goal.items() if s not in lost and now - st["stops"].get(f"{s}:{1 if w > 0 else -1}", -math.inf) >= BAN * DAY}
     orders = []
-    if goal is not None and eq > 0:
-        todo = plan({s: weight(s) for s in st["positions"]}, goal)
+    if (goal is not None or lost) and eq > 0:
+        todo = {**(plan({s: weight(s) for s in st["positions"]}, goal) if goal is not None else {}), **{s: 0.0 for s in lost}}
         for s in todo:
             if s not in last and s not in st["positions"]:
                 price(s, None)
@@ -157,7 +165,7 @@ def run(st, goal, now, get_bars, get_funding, start=paper.START_EQUITY):
             p = st["positions"].get(s)
             if p and (a * b <= 0 or abs(b) < abs(a)):                       # 平掉或减仓；反手先全平
                 q = p["qty"] if a * b <= 0 else (abs(a) - abs(b)) * eq / px
-                pid, pnl = p["id"], paper._reduce(st, p, q, px, now, "减仓" if a * b > 0 else "不在目标里" if not b else "反手")
+                pid, pnl = p["id"], paper._reduce(st, p, q, px, now, "减仓" if a * b > 0 else "兜底" if s in lost else "不在目标里" if not b else "反手")
             if b and (a * b <= 0 or abs(b) > abs(a)):                       # 开仓或加仓
                 size = (abs(b) - (abs(a) if a * b > 0 else 0.0)) * eq
                 q, fee, p = size / px, size * paper.COST, st["positions"].get(s)
@@ -173,8 +181,10 @@ def run(st, goal, now, get_bars, get_funding, start=paper.START_EQUITY):
                                               "qty0": q, "qty": q, "eq0": eq, "risk": None, "tp1_done": False, "realized": 0.0, "fees": fee, "funding": 0.0, "exits": [],
                                               "score_in": None, "last": px, "checked": -(-now // paper.BAR) * paper.BAR, "fund_to": now}
                 pid = p["id"]
-            paper._log(st, now, s, what, px, f"占本金 {f'{abs(a) * 100:.1f}% → ' if a else ''}{abs(b) * 100:.1f}%", pid, pnl)
-            orders.append({"sym": s, "act": what, "from": a, "to": b, "price": px})
+            note = f"兜底：这个仓位累计亏了本金的 {lost[s] * 100:.1f}%，{BAN} 天内不再做{'多' if a > 0 else '空'}" if s in lost else f"占本金 {f'{abs(a) * 100:.1f}% → ' if a else ''}{abs(b) * 100:.1f}%"
+            paper._log(st, now, s, what, px, note, pid, pnl)
+            orders.append({"sym": s, "act": what, "from": a, "to": b, "price": px, **({"lost": lost[s]} if s in lost else {})})
+    if goal is not None:
         st["made"] = paper.iso(now)
 
     eq = paper._equity(st)
@@ -187,7 +197,7 @@ def run(st, goal, now, get_bars, get_funding, start=paper.START_EQUITY):
         q["w"], q["pct"] = q["dir"] * q["notional"] / eq, q["net"] / st["positions"][q["sym"]]["eq0"] * 100
     longs = sum(q["w"] for q in v["positions"] if q["dir"] > 0)
     v.update(heat=None, heat_pct=None, orders=orders, made=st.get("made"), fresh=goal is not None, longs=longs, shorts=longs - sum(q["w"] for q in v["positions"]))
-    v["rules"].update(style="trio", parts=PARTS, top=TOP, cap=CAP, gap=GAP)
+    v["rules"].update(style="trio", parts=PARTS, top=TOP, cap=CAP, gap=GAP, loss=LOSS, ban=BAN)
     return st, v
 
 
@@ -370,7 +380,7 @@ def step(st, five, data, ls, okx, syms, now, get_bars, get_funding, log=print):
         parts = {"trend": trend_weights(five), "crowd": crowd_weights(sig, data["vol"], order), "spread": mean(list(data["books"].values())[-DAYS:])}
         goal = pick(blend(parts))
     else:
-        warn.append("目标没算全，这次仓位不动")
+        warn.append("目标没算全，这次只执行兜底，别的仓位不动")
     st, v = run(st, goal, now, get_bars, get_funding)
     v["warn"] = warn + v["warn"]
     names = {s for p in (goal or {}, {q["sym"]: 0 for q in v["positions"]}) for s in p}

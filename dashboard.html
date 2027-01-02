@@ -1109,6 +1109,7 @@ renderWhales();
   const order = o => {                                                                                            // [标题, 说明]
     const gone = !o.to, flip = o.from * o.to < 0, part = Math.abs(flip ? o.to : o.to - o.from), al = P.alias[o.sym], k = al ? parseInt(al, 10) || 1 : 1;
     const size = cap ? `约 ${m0(part * cap)}` : `本金的 ${p1(part)}`, held = o.from > 0 ? '多单' : '空单';
+    if (o.lost) return [`平掉全部 ${esc(o.sym)} ${held}（触发兜底）`, `这个仓位累计亏了本金的 ${p1(o.lost)}，${P.rules.ban} 天内不再${o.from > 0 ? '做多' : '做空'}它，出单时价格 ${price(o.price)}`];
     return [gone ? `平掉全部 ${esc(o.sym)} ${held}` : flip ? `${esc(o.sym)} 先平掉${held}，再${o.to > 0 ? '开多' : '开空'} ${size}` : `${esc(o.act)} ${esc(o.sym)}，${size}`,
       `占本金 ${o.from ? p1(o.from) + ' → ' : ''}${p1(o.to)}` + (cap && !gone ? `，约 ${q3(part * cap / o.price / k)} 个${al ? `（币安代号 ${esc(al)}）` : ''}` : '') + `，出单时价格 ${price(o.price)}`
       + (cap && !gone && part * cap < minOf(o.sym) ? `。<b>低于最低下单额（约 ${m0(minOf(o.sym))}），可以跳过</b>` : '')];
@@ -1116,7 +1117,7 @@ renderWhales();
   const draw = () => {
     const box = $('tr-list'), ok = done();
     if (old()) { box.innerHTML = '<p class="act w">数据已经超过 10 小时没有更新，先不要照单子下。</p>'; return; }
-    if (!P.fresh) { box.innerHTML = `<p class="act w">这次数据没取全，仓位先不动，等下一次。${esc(P.warn.join('；'))}</p>`; return; }
+    if (!P.fresh && !P.orders.length) { box.innerHTML = `<p class="act w">这次数据没取全，仓位先不动，等下一次。${esc(P.warn.join('；'))}</p>`; return; }
     box.innerHTML = (P.orders.length ? `<ol class="todo">${P.orders.map(o => { const [a, b] = order(o), y = ok.includes(o.sym); return `<li${y ? ' style="opacity:.55"' : ''}><div><b>${a}</b><small>${b}</small></div><div class="bts"><button type="button" class="bt${y ? '' : ' m'}" data-tr="${esc(o.sym)}" aria-pressed="${y}">${y ? '已下好' : '下好了'}</button></div></li>`; }).join('')}</ol>
       <p class="lg" style="margin-top:10px">从上到下做：先平仓、减仓，再开仓。最好在 4 小时内下完，拖得越久效果越差。</p>` : '<p style="font-size:15px"><b>这次不用下单。</b>仓位和目标差得不多，放着就行。</p>')
       + (P.warn.length ? `<p class="lg" style="margin-top:8px">有数据没取到：${esc(P.warn.join('；'))}</p>` : '');
@@ -1132,7 +1133,7 @@ renderWhales();
     const nx = [0, 8, 16, 24].map(h => day0.getTime() - day0.getTime() % 864e5 + h * 36e5 + 3e5).find(t => t > day0.getTime() + 36e5), R_ = P.rules, W = D.trio_cmp, VS = [['five', '五仓'], ['hedge', '对冲'], ['both', '合并']];
     $('tr-when').textContent = `北京时间 ${bj(P.updated)} 出单，下一张约 ${new Date(nx + 288e5).toISOString().slice(11, 16)}`;
     $('ov-trio').hidden = false;
-    $('ov-trio').innerHTML = `<div class="ph"><h2>每日单子（三合一）</h2><button type="button" class="go" data-go="trio">打开单子</button></div>` + (old() ? '<p class="lg">数据太旧，先不要照单子下。</p>' : !P.fresh ? '<p class="lg">这次数据没取全，仓位先不动。</p>'
+    $('ov-trio').innerHTML = `<div class="ph"><h2>每日单子（三合一）</h2><button type="button" class="go" data-go="trio">打开单子</button></div>` + (old() ? '<p class="lg">数据太旧，先不要照单子下。</p>' : !P.fresh && !P.orders.length ? '<p class="lg">这次数据没取全，仓位先不动。</p>'
       : P.orders.length ? `<p><b>这次 ${P.orders.length} 笔：</b>${P.orders.map(o => `${esc(o.act)} ${esc(o.sym)}（${o.to ? '到 ' + p1(o.to) : '清掉'}）`).join('、')}</p>` : '<p><b>这次不用下单。</b></p>');
     $('tr-kpi').innerHTML = [['模拟账户权益', '$' + P.equity.toLocaleString('en-US', {maximumFractionDigits: 0}), `起始 $${P.start_equity.toLocaleString('en-US')} · <span class="${cls(P.pnl)}">${pc(P.pnl_pct, 2)}</span>`],
       ['最大回撤', P.max_dd.toFixed(1) + '%', '超过 25% 就停下来检查'], ['总仓位', (P.lev || 0).toFixed(2) + ' 倍', `做多 ${p1(P.longs)} · 做空 ${p1(P.shorts)}`],
@@ -1145,8 +1146,9 @@ renderWhales();
     $('tr-rules').innerHTML = ['<b>模拟账户，不下真实订单。</b>程序每 8 小时算一张目标仓位表，你照单子手动下。成交价取 OKX 永续，每边扣 0.07% 手续费和滑点，另计资金费。',
       `<b>趋势</b>：五仓策略当时的持仓，乘 ${R_.parts.trend} 倍。<b>逆散户</b>：散户多空比处在自己过去 15～60 天的高位就做空，低位就做多；OKX、Gate、币安三家平均。<b>强弱差</b>：做多涨势强、资金费低的币，做空相反的，按最近 7 天的平均。`,
       `同一个币多空先抵掉，再留最大的 ${R_.top} 个，单个币不超过本金 ${Math.round(R_.cap * 100)}%。实际和目标差得超过平均仓位的 ${Math.round(R_.gap * 100)}% 才动，平均每天 3 笔左右。`,
-      '<b>不设止损。</b>回放里 10%～30% 的止损都让结果变差，所以用单币上限控制风险。代价是：做空的币如果一天翻倍，会亏掉约 20% 本金。',
-      '用这套正式代码回放 2022～2026 年，每年收益 +46%、+85%、+117%、+64%、+75%，最大回撤 18%，最久 187 天没创新高。回放偏乐观，按一半的优势估计，年化约 30%、回撤约 25%。',
+      '<b>平仓看信号，不看价格跌了多少。</b>每次更新重算目标：信号变弱就减仓，信号反过来、或者被更强的币挤出前 10 就平掉。一半的仓位不到 3 天就平了。按价格跌幅止损的做法都试过，结果更差，所以不用。',
+      `<b>兜底：一个仓位从开仓算起，累计亏到本金的 ${Math.round(R_.loss * 100)}% 就平掉，${R_.ban} 天内不再开同方向。</b>没有它，遇到 LUNA 那样的暴跌会越跌越补，回放里一个币亏掉过本金的 23%；加上后是 8%。它只在每次更新时检查，两次更新之间猛涨猛跌，亏损仍可能超过 ${Math.round(R_.loss * 100)}%。`,
+      '用这套正式代码回放 2022～2026 年，每年收益 +70%、+85%、+117%、+64%、+75%，最大回撤 14%，最久 95 天没创新高。其中 2022 年靠兜底躲过了 LUNA，而兜底是看过这段历史后才加的；没有它是 +46%、回撤 18%。回放偏乐观，按一半的优势估计，年化约 30%、回撤约 25%。',
       '逆散户这部分近两年在走弱，要继续观察。至少跑一两年，才能判断这套方法是不是真的有效。', '模拟结果不代表实盘表现，不构成投资建议。'].map(x => `<li>${x}</li>`).join('');
     draw(); hold();
     setInterval(() => { if (old()) draw(); }, 6e4);

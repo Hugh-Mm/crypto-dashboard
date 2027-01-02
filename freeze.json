@@ -66,12 +66,12 @@
   "trio.py:blend": "70685aa7e6fb",
   "trio.py:pick": "9dd8c8582f84",
   "trio.py:plan": "c8d7d44ab544",
-  "trio.py:run": "197d61966c35",
+  "trio.py:run": "d716ac5e2485",
   "trio.py:candidates": "f092b100a310",
   "trio.py:universe": "aff9015b2eb2",
   "trio.py:daily": "a0ff1613ca77",
   "trio.py:signals": "c1b792c9deaa",
-  "trio.py:step": "ada1b951f49e",
+  "trio.py:step": "c194e528ae56",
   "trio.py:KEY, FILE, NAME": "\"paper_trio\", \"paper_trio.json\", \"三合一账户\"",
   "trio.py:DAY, H4": "86_400_000, 14_400_000",
   "trio.py:PARTS": "{\"trend\": 0.47, \"crowd\": 0.31, \"spread\": 0.66}",
@@ -79,6 +79,7 @@
   "trio.py:CROWD, WINDOWS, FULL, UNIT": "(10, 15, 20), (15, 30, 60), 25, 0.06",
   "trio.py:TOP, CAP, GAP, STRETCH": "10, 0.20, 0.6, 1.6",
   "trio.py:PICK, MIN_DAYS": "60, 75",
+  "trio.py:LOSS, BAN": "0.05, 14",
   "trio.py:SKIP, GONE": "3, 3",
   "trio.py:STALE": "{\"OKX\": 3, \"Gate\": 3, \"币安\": 9}",
   "trio.py:KEEP": "400 * 6",
@@ -199,6 +200,15 @@
     "trio.py:step",
     "trio.py:trend_weights",
     "trio.py:universe"
+   ]
+  },
+  {
+   "date": "2027-01-02 11:02",
+   "why": "三合一账户上线前，用户同意加一条兜底：单个仓位累计亏到本金 5% 就平掉，14 天内不再开同方向",
+   "what": [
+    "trio.py:LOSS, BAN",
+    "trio.py:run",
+    "trio.py:step"
    ]
   }
  ]

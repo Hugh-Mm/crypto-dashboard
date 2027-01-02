@@ -1,5 +1,5 @@
 """python3 test_trio.py：检查三合一账户的三个来源、合成、下单、记账和取数。"""
-import datetime as dt, unittest
+import datetime as dt, json, unittest
 from unittest import mock
 import exchanges, hedge, paper as P, trio as T
 
@@ -168,6 +168,67 @@ class Account(unittest.TestCase):
         self.assertEqual({o["sym"] for o in v["orders"]}, {"B", "C"})
         self.assertEqual(len(v["warn"]), 2)
 
+
+    def crash(self, steps, goal=None):
+        """目标一直要 5% 的 A 多单，A 每次更新都跌四成：按比例补仓的话会越跌越买。返回每一步的 (状态, 页面数据, 时间)。"""
+        px, t, goal = {"A": 100.0, "B": 10.0}, NOW, goal or {"A": 0.05, "B": -0.05}
+        st, v = T.run(None, goal, t, *feed(px))
+        for _ in range(steps):
+            t, px["A"] = t + 8 * 3_600_000, px["A"] * 0.6
+            st, v = T.run(st, goal, t, *feed(px))
+            self.audit(st, v)
+            yield st, v, t
+
+    def test_loss_limit_stops_averaging_down(self):
+        with mock.patch.object(T, "LOSS", 9.0):                              # 没有兜底
+            acts, worst = [], 0.0
+            for st, v, _ in self.crash(12):
+                acts += [o["act"] for o in v["orders"]]
+                worst = min([worst] + [q["net"] / v["equity"] for q in v["positions"]])
+        self.assertGreater(acts.count("加多"), 2)
+        self.assertLess(worst, -0.12)                                       # 单币仓位从没超过 5%，累计却亏了 12% 以上
+        *_, (st, v, _) = self.crash(12)
+        a = [c for c in st["closed"] if c["sym"] == "A"]
+        self.assertEqual([c["why"] for c in a], ["兜底"])
+        self.assertTrue(0.05 < -a[0]["pnl"] / 20000 < 0.055)
+        self.assertEqual(set(st["positions"]), {"B"})                       # 目标还在要，也不再开；别的币照旧
+
+    def test_loss_limit_order_and_ban(self):
+        *_, (st, v, t) = self.crash(3)
+        self.assertEqual([(o["sym"], o["act"], o["to"]) for o in v["orders"]], [("A", "平多", 0.0)])
+        self.assertTrue(0.05 < v["orders"][0]["lost"] < 0.055)
+        self.assertIn("14 天内不再做多", st["log"][-1]["note"])
+        px = feed({"A": 20.0, "B": 10.0})
+        days = lambda n: t + int(n * DAY)
+        st, v = T.run(st, {"A": 0.05, "B": -0.05}, days(13.9), *px)
+        self.assertNotIn("A", st["positions"])
+        st2, v = T.run(json.loads(json.dumps(st)), {"A": 0.05, "B": -0.05}, days(14), *px)
+        self.assertEqual(st2["positions"]["A"]["dir"], 1)                   # 满 14 天可以再开
+        st, v = T.run(st, {"A": -0.05, "B": -0.05}, days(1), *px)
+        self.assertEqual(st["positions"]["A"]["dir"], -1)                   # 反方向不受限制
+
+    def test_loss_limit_edge(self):
+        for px, hit in ((77.0, False), (76.0, True)):                       # 20% 仓位跌 23% 亏掉现有本金的 4.84%，跌 24% 亏 5.06%
+            st, _ = T.run(None, {"A": 0.20}, NOW, *feed({"A": 100.0}))
+            st, v = T.run(st, {"A": 0.20}, NOW + 1, *feed({"A": px}))
+            self.assertEqual("A" not in st["positions"], hit, px)
+        st, _ = T.run(None, {"A": -0.20}, NOW, *feed({"A": 100.0}))
+        st, v = T.run(st, {"A": -0.20}, NOW + 1, *feed({"A": 130.0}))
+        self.assertEqual([o["act"] for o in v["orders"]], ["平空"])          # 空单被拉爆也一样
+
+    def test_loss_limit_counts_realized(self):
+        """先减仓认亏约 2%，剩下的又亏约 3.6%：单看哪一段都不到 5%，合起来要触发。"""
+        st, _ = T.run(None, {"A": 0.20}, NOW, *feed({"A": 100.0}))
+        st, v = T.run(st, {"A": 0.05}, NOW + 1, *feed({"A": 85.0}))
+        self.assertEqual([o["act"] for o in v["orders"]], ["减多"])
+        st, v = T.run(st, {"A": 0.05}, NOW + 2, *feed({"A": 40.0}))
+        self.assertEqual(st["closed"][-1]["why"], "兜底")
+        self.assertTrue(0.05 < v["orders"][0]["lost"] < 0.065)
+
+    def test_loss_limit_works_without_goal(self):
+        st, _ = T.run(None, {"A": 0.20, "B": 0.20}, NOW, *feed({"A": 100.0, "B": 10.0}))
+        st, v = T.run(st, None, NOW + 1, *feed({"A": 60.0, "B": 10.0}))
+        self.assertEqual((v["fresh"], [o["sym"] for o in v["orders"]], set(st["positions"])), (False, ["A"], {"B"}))     # 数据没取全，兜底照样执行
 
     def test_delisted_coin_is_closed(self):
         st, _ = T.run(None, {"A": 0.10, "B": -0.10}, NOW, *feed({"A": 100.0, "B": 10.0}))
