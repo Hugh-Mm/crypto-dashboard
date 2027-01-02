@@ -79,21 +79,33 @@ def atr_closed(d1, now_ms, n=14):
 
 
 def okx_bars(okx, sym, since):
-    """since（毫秒）起的 5 分钟 K 线，旧→新；最后一根可能未收盘（done=False）。"""
+    """since（毫秒）起的 5 分钟 K 线，旧→新；最后一根可能未收盘（done=False）。
+
+    中间缺了几根时分两种：历史接口在同一次返回里给出缺口前后两根，说明交易所真没有（停机、维护），可以当作没有成交；给不出来就是接口没返回全。
+    第一根不晚于 since，表示从 since 到最新都核对过（正好缺 since 那根时，第一根是缺口前的最后一根）；晚于 since 就是没取全，不能用来查止损。"""
     inst, rows = f"{sym}-USDT-SWAP", {}
     for r in okx(f"/api/v5/market/candles?instId={inst}&bar=5m&limit=300"):
         rows[int(r[0])] = r
-    for _ in range(100):  # 漏跑过几次时往前翻页
-        old = min(rows)
-        if since is None or old <= since:
+    t, pages = max(rows), 0
+    while since is not None and t > since:           # 从最新一根往前接，接到 since 为止
+        if t - BAR in rows:
+            t -= BAR
+            continue
+        page = {}
+        if pages < 100:                              # 漏跑过几次、或者前一根缺了：往前翻一页，从手上这根开始
+            page = {int(r[0]): r for r in okx(f"/api/v5/market/history-candles?instId={inst}&bar=5m&limit=100&after={t + 1}")}
+        if len(page) < 2 or max(page) != t:          # 和手上这根接不上，或者更早的没有了
             break
-        page = okx(f"/api/v5/market/history-candles?instId={inst}&bar=5m&limit=100&after={old}")
-        if not page:
-            break
-        for r in page:
-            rows[int(r[0])] = r
-    return [{"t": t, "o": float(r[1]), "h": float(r[2]), "l": float(r[3]), "c": float(r[4]), "done": r[8] == "1"}
-            for t, r in sorted(rows.items()) if since is None or t >= since or t == max(rows)]
+        rows, t, pages = {**page, **rows}, sorted(page)[-2], pages + 1
+    return [{"t": x, "o": float(r[1]), "h": float(r[2]), "l": float(r[3]), "c": float(r[4]), "done": r[8] == "1"}
+            for x, r in sorted(rows.items()) if since is None or x >= t]
+
+
+def gaps(sym, bars, since):
+    """since 之后交易所缺的 K 线，写成页面上的提示。bars 是核对过的 okx_bars 结果。"""
+    bj = lambda ms: iso(ms + 8 * 3_600_000)[5:]
+    miss = [] if since is None else [(max(a["t"] + BAR, since), b["t"]) for a, b in zip(bars, bars[1:])]
+    return [f"{sym} 北京时间 {bj(a)} 到 {bj(b)} 交易所没有 K 线（可能是停机、维护），当作没有成交，其余照常检查" for a, b in miss if a < b]
 
 
 def okx_funding(okx, sym, since):
@@ -265,6 +277,7 @@ def run(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_ITEMS,
                 raise ValueError("没有 K 线")
             if since is not None and b[0]["t"] > since:
                 raise ValueError("K 线不连续")
+            warn.extend(gaps(sym, b, since))
             last[sym] = b[-1]["c"]
             return b
         except Exception as e:
@@ -401,6 +414,7 @@ def run_whale(st, coins, now, get_bars, get_funding, entry=ENTRY, min_items=MIN_
             b = get_bars(sym, since)
             if not b or (since is not None and b[0]["t"] > since):
                 raise ValueError("K 线缺失或不连续")
+            warn.extend(gaps(sym, b, since))
             last[sym] = b[-1]["c"]
             return b
         except Exception as e:
