@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>加密策略台</title>
-<meta name="claude:search" content="市值前十加密货币的每日指标仪表盘：顶部是 BTC 价格、恐惧贪婪、资金费率等关键指标，首页上方是 15 个币按九项指标打分的评分矩阵，点任一币在下方查看价格走势、CVD、得分理由和 OKX、Gate、币安多交易所对比。其他标签页有支撑压力与大资金足迹、BTC 与 ETH 期权、CME 机构持仓、Hyperliquid 盈利榜（累计和本月）大资金账户在矩阵币上的多空情绪、宏观与稳定币、选币规则和命中率跟踪。类似交易所数据看板或量化监控面板。">
+<meta name="claude:search" content="加密货币策略和指标的仪表盘。总览列出今天要下的单、三个策略的投票、六个板块的方向和行情数字；“每日单子”给出这次的调仓清单；“数据分析”里有评分数据（评分矩阵、超级评分、组合评分）、支撑压力、期权、机构持仓和链上大户；“纸上交易”里有冻结策略的模拟账户和仓位计算器；另有市场与宏观。类似交易所数据看板或量化监控面板。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap">
 <style>
@@ -40,6 +40,9 @@ p{margin:0}
 .tabs .wrap{display:flex;gap:4px;overflow-x:auto}
 .tabs button{flex:none;font:500 15px var(--ft);color:var(--mute);background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;min-height:46px;cursor:pointer}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--org);font-weight:600}
+.t2{background:var(--soft);border-top:1px solid var(--line)}
+.tabs .t2 button{font-size:14px;padding:10px 14px;min-height:44px;border-bottom-width:2px}.tabs .t2 button[aria-selected=true]{border-bottom-color:var(--sky)}
+@media(max-width:600px){.tabs .wrap{gap:0}.tabs button,.tabs .t2 button{flex:1 0 auto;padding-left:4px;padding-right:4px}.tabs button{font-size:14px}.tabs .t2 button{font-size:13.5px}}
 button:focus-visible,tr:focus-visible{outline:2px solid var(--sky);outline-offset:-2px}
 main{padding-top:16px;padding-bottom:28px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
@@ -60,16 +63,16 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .mx tbody tr.bu:hover,.mx tbody tr.bu.sel{background:var(--ruph)}.mx tbody tr.be:hover,.mx tbody tr.be.sel{background:var(--rdnh)}
 .mx tbody tr.sel:not(.bu):not(.be){background:var(--soft)}
 .mx tbody tr.sel{box-shadow:inset 3px 0 0 var(--org)}
-#matrix td,#matrix th{padding:9px 12px;font-size:15px}
-#matrix th{font-size:13px}
+#mxtable td,#mxtable th{padding:9px 12px;font-size:15px}
+#mxtable th{font-size:13px}
 #lvtable td,#lvtable th{padding:6px 4px}#lvtable td{font-size:14px}#lvtable .tag{margin-left:2px;padding:1px 5px}
-#matrix .sym{font-size:16px}
+#mxtable .sym{font-size:16px}
 .mx td.c{width:64px;padding:4px 3px;text-align:center}
-#matrix td.c{padding:5px 4px}
-#matrix .meter{width:110px;height:8px}
+#mxtable td.c{padding:5px 4px}
+#mxtable .meter{width:110px;height:8px}
 .mx td.c span{display:grid;place-items:center;height:30px;border-radius:4px;font-size:12px;font-weight:600;background:var(--soft);color:var(--mute)}
 .mx td.c span.p{background:var(--upbg);color:var(--up)}.mx td.c span.n{background:var(--dnbg);color:var(--dn)}
-#matrix th.c,.mx th.c{text-align:center;padding:6px 3px;font-size:13px}
+#mxtable th.c,.mx th.c{text-align:center;padding:6px 3px;font-size:13px}
 .mx tr.sep td{background:var(--bg);color:var(--mute);font-size:12px;font-weight:600;padding:5px 6px}
 .sym{font:700 15px var(--ft)}
 .ci{display:inline-block;width:1.3em;height:1.3em;margin-right:.45em;border-radius:50%;background:var(--line) center/cover no-repeat;vertical-align:-.28em;flex:none;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 12%,transparent);filter:saturate(.85)}
@@ -180,11 +183,13 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
 .seg button{font:500 14px var(--ft);padding:10px 16px;min-height:44px;border:0;background:none;color:var(--mute);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);font-weight:600}
+.s4{display:flex;border:0;border-radius:0;background:none;gap:8px;flex-wrap:wrap}.s4 button{padding:8px 14px;border:1px solid var(--line);border-radius:22px;background:var(--panel)}.s4 button[aria-pressed=true]{background:var(--panel);color:var(--ink);border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+@media(max-width:600px){.seg button{padding-left:12px;padding-right:12px}}
 .wk .kpi{background:var(--panel);border:1px solid var(--line)}
 .wa{grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr))}
 .acc{border:1px solid var(--line);border-radius:10px;padding:12px}
 .acc.off{opacity:.7}
-.acc table td,.acc table th{font-size:12.5px;padding:4px 5px}
+.acc table td,.acc table th{font-size:12.5px;padding:4px 5px}@media(max-width:400px){.acc table td,.acc table th{font-size:11.5px;padding:4px 2px}}
 .nb{display:grid;grid-template-columns:78px minmax(0,1fr) minmax(0,1fr) 130px;gap:6px;align-items:center;font-size:13px;margin:4px 0}
 .nb .l{display:flex;justify-content:flex-end}
 .nb .b{height:12px}
@@ -254,7 +259,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 .duo i{position:absolute;top:0;bottom:0}.duo .n{right:50%;background:var(--dn);border-radius:4px 0 0 4px}.duo .p{left:50%;background:var(--up);border-radius:0 4px 4px 0}
 .kpi small .sp{display:inline}.np td{white-space:nowrap}
 .kpi small b{display:inline;font:inherit;font-weight:600;margin:0}
-.tly{min-width:max-content}#matrix td,#matrix th{padding:9px 9px}#matrix td.c{width:56px;padding:5px 3px}#matrix th.c{padding:6px 2px}#sptable td.c span{padding:0 6px;white-space:nowrap}#cbtable td,#cbtable th{padding:9px 10px}
+.tly{min-width:max-content}#mxtable td,#mxtable th{padding:9px 9px}#mxtable td.c{width:56px;padding:5px 3px}#mxtable th.c{padding:6px 2px}#sptable td.c span{padding:0 6px;white-space:nowrap}#cbtable td,#cbtable th{padding:9px 10px}
 @media(max-width:600px){#cbtable td,#cbtable th{padding:8px 4px}#cbtable tr>:nth-child(2),#cbtable tr>:nth-child(3),#cbtable tr>:nth-child(8),#cbtable tr>:nth-child(11){display:none}#cbtable th.c{white-space:normal;font-size:12px}}
 .net{color:var(--mute);font-size:12.5px!important}
 .ovd b~b{font:600 15px var(--ft)}
@@ -294,25 +299,32 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   </div>
 </header>
 
-<nav class="tabs" aria-label="视图"><div class="wrap" role="tablist" id="tabs">
-  <button role="tab" data-v="overview" id="t-overview">总览</button>
-  <button role="tab" data-v="trio" id="t-trio">每日单子</button>
-  <button role="tab" data-v="data" id="t-data">数据分析</button>
-  <button role="tab" data-v="levels" id="t-levels">支撑压力</button>
-  <button role="tab" data-v="options" id="t-options">期权</button>
-  <button role="tab" data-v="cftc" id="t-cftc">机构持仓</button>
-  <button role="tab" data-v="whales" id="t-whales">链上大户</button>
-  <button role="tab" data-v="paper" id="t-paper">纸上交易</button>
-  <button role="tab" data-v="calc" id="t-calc">仓位计算器</button>
-  <button role="tab" data-v="market" id="t-market">市场与宏观</button>
-</div></nav>
+<nav class="tabs" aria-label="视图">
+  <div class="wrap" role="tablist" id="tabs" aria-label="一级标签">
+    <button role="tab" data-v="overview">总览</button>
+    <button role="tab" data-v="trio">每日单子</button>
+    <button role="tab" data-v="data">数据分析</button>
+    <button role="tab" data-v="paper">纸上交易</button>
+    <button role="tab" data-v="market">市场与宏观</button>
+  </div>
+  <div class="t2" data-g="data" hidden><div class="wrap" role="tablist" aria-label="数据分析">
+    <button role="tab" data-v="data">评分数据</button>
+    <button role="tab" data-v="levels">支撑压力</button>
+    <button role="tab" data-v="options">期权</button>
+    <button role="tab" data-v="cftc">机构持仓</button>
+    <button role="tab" data-v="whales">链上大户</button>
+  </div></div>
+  <div class="t2" data-g="paper" hidden><div class="wrap" role="tablist" aria-label="纸上交易">
+    <button role="tab" data-v="paper">冻结策略</button>
+    <button role="tab" data-v="calc">仓位计算器</button>
+  </div></div>
+</nav>
 
 <main class="wrap">
   <p class="act w" id="stale" role="alert" style="margin:0 0 16px;font-weight:600" hidden></p>
   <section id="v-overview">
     <div class="stack">
-      <div class="panel" id="ov-trio" hidden></div>
-      <div class="panel" id="ov-todo" aria-live="polite"></div>
+      <div class="panel" id="ov-trio" aria-live="polite"></div>
       <div class="panel"><div class="ph"><h2>三个策略的投票</h2><span class="hint">矩阵、组合、超级各一票</span></div><div id="ov-vote"></div></div>
       <div class="panel" id="ov-head"></div>
       <div class="kpis wk" id="kpis" style="margin-top:0"></div>
@@ -354,7 +366,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
     <div class="ov">
       <div class="panel">
         <div class="mh"><div><h2>评分矩阵</h2><p class="hint">点一行，下方显示该币详情。空的条数比多的多 3 条以上为偏空，反过来为偏多，其余观望。</p></div><div class="verdict" id="verdict" aria-label="核心 10 币结论分布"></div></div>
-        <div class="scroll"><table class="mx" id="matrix"></table></div>
+        <div class="scroll"><table class="mx" id="mxtable"></table></div>
         <div class="legend"><span><i style="background:var(--upbg);outline:1px solid var(--up)"></i>多：这条偏多</span><span><i style="background:var(--soft);outline:1px solid var(--mute)"></i>—：没有方向</span><span><i style="background:var(--dnbg);outline:1px solid var(--dn)"></i>空：这条偏空</span><span>持仓、费率、CVD、散户多空比均为多家交易所合并 · 周线看已收盘的上周 · 大户为 Hyperliquid 两个盈利榜入选账户合并</span></div>
         <p class="lg" style="margin-top:6px">历史检验里最有用的是趋势、均线、RSI（高于 50 为多，否则为空）和散户多空比；详细结果在“超级评分”页。净分 = 多的条数 − 空的条数，只用来对照矩阵账户 ±4 的开仓门槛。</p>
       </div>
@@ -406,7 +418,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 
   <section id="v-cftc" hidden>
     <p class="lg" style="margin-bottom:10px">CFTC 每周公布的 CME 比特币和以太坊期货持仓，标准合约和微型合约已合并，按币数计。方向判断共 5 项：资产管理机构净多增加为偏多（较上期、近 4 周各一项）；杠杆基金净空减少为偏多、增加为偏空（较上期、近 4 周各一项）（但杠杆基金常做现货与期货的基差套利，空头多不一定是看空）；总持仓与同期价格同涨为偏多、价跌仓增为偏空。变化小于总持仓 1% 视为不明显。交易商通常站在客户对面，只显示多空变化，不判断方向。</p>
-    <div class="grid" id="cftc"></div>
+    <div class="grid" id="cfgrid"></div>
   </section>
 
   <section id="v-whales" hidden>
@@ -436,10 +448,10 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   </section>
 
   <section id="v-paper" hidden>
-    <p class="act" id="pp-frz" style="margin:0 0 12px" hidden></p>
     <div class="seg" id="pp-seg" role="group" aria-label="账户"><button type="button" data-p="paper_five">五仓策略</button><button type="button" data-p="paper_hedge">对冲策略</button><button type="button" id="pp-more" aria-expanded="false" aria-controls="pp-ref">参考账户</button><button type="button" id="pp-z2b" aria-expanded="false" aria-controls="pp-z2s">测试区 2</button></div>
-    <div class="seg" id="pp-z2s" role="group" aria-label="测试区 2" style="margin-top:8px" hidden><button type="button" data-p="paper_five3">五仓 3%</button><button type="button" data-p="paper_five5">五仓 5%</button><button type="button" data-p="paper_both">合并账户</button><button type="button" data-p="paper_hedge2">新对冲</button></div>
-    <div class="seg" id="pp-ref" role="group" aria-label="参考账户" style="margin-top:8px" hidden><button type="button" data-p="paper_super">超级账户</button><button type="button" data-p="paper">矩阵账户</button><button type="button" data-p="paper_combo">组合账户</button><button type="button" data-p="paper_c5">组合加码</button><button type="button" data-p="paper_whale">鲸鱼策略</button><button type="button" data-p="paper_10d">十天止亏</button><button type="button" data-p="paper_sw">强弱分工</button></div>
+    <div class="seg s4" id="pp-z2s" role="group" aria-label="测试区 2" style="margin-top:8px" hidden><button type="button" data-p="paper_five3">五仓 3%</button><button type="button" data-p="paper_five5">五仓 5%</button><button type="button" data-p="paper_both">合并账户</button><button type="button" data-p="paper_hedge2">新对冲</button></div>
+    <div class="seg s4" id="pp-ref" role="group" aria-label="参考账户" style="margin-top:8px" hidden><button type="button" data-p="paper_super">超级账户</button><button type="button" data-p="paper">矩阵账户</button><button type="button" data-p="paper_combo">组合账户</button><button type="button" data-p="paper_c5">组合加码</button><button type="button" data-p="paper_whale">鲸鱼策略</button><button type="button" data-p="paper_10d">十天止亏</button><button type="button" data-p="paper_sw">强弱分工</button></div>
+    <p class="act" id="pp-frz" style="margin:12px 0 0" hidden></p>
     <p class="lg" id="pp-lede" style="margin:10px 0"></p>
     <div class="panel" id="pp-z2" style="margin-bottom:16px" hidden></div>
     <div class="panel" id="pp-hh" style="margin-bottom:16px" hidden></div>
@@ -480,7 +492,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
       </form>
       <div class="panel" id="cc-out" aria-live="polite"></div>
     </div>
-    <div class="panel" style="margin-top:16px"><div class="ph"><h2>我的持仓</h2><span class="hint" id="hp-src"></span></div><div id="hp-msg" aria-live="polite"></div><div id="hp-acct"></div><div id="hp-sync" aria-live="polite"></div><div id="hp-open"></div></div>
+    <div class="panel" style="margin-top:16px"><div class="ph"><h2>我的持仓</h2><span class="hint" id="hp-src"></span></div><div id="hp-msg" aria-live="polite"></div><div id="hp-todo" aria-live="polite"></div><div id="hp-acct"></div><div id="hp-sync" aria-live="polite"></div><div id="hp-open"></div></div>
     <div class="panel" style="margin-top:16px"><div class="ph"><h2>我的已平仓</h2><span class="hint" id="hp-sum"></span></div><div id="hp-closed"></div></div>
     <div class="panel" style="margin-top:16px"><div class="ph"><h2>有没有照规则做</h2><span class="hint">和五仓策略逐笔对照</span></div><div id="hp-cmp"></div></div>
     <div class="panel" style="margin-top:16px"><h2>说明与备份</h2>
@@ -645,7 +657,7 @@ $('kpis').innerHTML = kpis.map(k => `<div class="kpi"><span>${esc(k[0])}</span><
 
 // ---- 评分矩阵 ----
 const mrow = c => `<tr data-sym="${esc(c.sym)}" class="${tint(Math.abs(c.score.total) >= 3 ? c.score.total : 0)}" tabindex="0"><td><span class="sym">${cs(c.sym)}</span>${c.tier === 'fixed' ? '<span class="tag">固定</span>' : ''}</td><td>${price(c.price)}</td><td class="${cls(c.chg24)}">${pc(c.chg24)}</td><td class="${cls(c.chg7d)}">${pc(c.chg7d)}</td><td class="${cls(c.chg30d)}">${pc(c.chg30d)}</td>${KEYS.map(k => { const v = c.score.items[k[0]]; return `<td class="c"><span class="${chipCls(v)}" title="${esc(k[1] + '：' + (c.score.why[k[0]] || '无数据'))}">${chipTxt(v)}</span></td>`; }).join('')}<td class="l"><span class="tly">${duo(c.score.items, 9)}<span>${tally(c.score.items)}</span></span></td><td><span class="pill ${chipCls(Math.abs(c.score.total) >= 3 ? c.score.total : 0)}">${c.score.total >= 3 ? '偏多' : c.score.total <= -3 ? '偏空' : '观望'}</span></td><td class="net">${sgn(c.score.total)}</td></tr>`;
-$('matrix').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th>24h</th><th>7 天</th><th>30 天</th>${KEYS.map(k => `<th class="c">${k[1]}</th>`).join('')}<th class="l">空 / 多</th><th>结论</th><th title="多的条数减空的条数，±4 是矩阵账户的开仓门槛">净分</th></tr></thead><tbody>` +
+$('mxtable').innerHTML = `<thead><tr><th>币种</th><th>价格</th><th>24h</th><th>7 天</th><th>30 天</th>${KEYS.map(k => `<th class="c">${k[1]}</th>`).join('')}<th class="l">空 / 多</th><th>结论</th><th title="多的条数减空的条数，±4 是矩阵账户的开仓门槛">净分</th></tr></thead><tbody>` +
   core.map(mrow).join('') + `<tr class="sep"><td colspan="${8 + KEYS.length}">候补 5 币（连续 ${R.streak_days} 天 30 天平均市值进入前 ${R.promote_rank} 可升入核心）</td></tr>` + watch.map(mrow).join('') + '</tbody>';
 
 // ---- 币种详情 ----
@@ -910,7 +922,7 @@ $('opts').innerHTML = optCard('BTC', op.BTC) + optCard('ETH', op.ETH);
     <h4>净持仓对比（近 12 期，从 ${esc(L.date.slice(5))} 往前）</h4>${both}
     <p class="lg" style="margin-top:6px">绿色为净多，红色为净空，条形长度按各自近 12 期的最大值缩放。"一年分位"是当前净持仓在近一年各期中的位置，100 为最偏多、0 为最偏空。</p></article>`;
   };
-  $('cftc').innerHTML = cc('BTC') + cc('ETH');
+  $('cfgrid').innerHTML = cc('BTC') + cc('ETH');
 }
 
 // ---- 链上大户 ----
@@ -968,7 +980,8 @@ renderWhales();
   const draw = () => {
   const P = D[acct], cb = acct === 'paper_combo' || acct === 'paper_c5', z2 = Z2.includes(acct), rk = RK.includes(acct), bt = acct === 'paper_both', sp = rk || ['paper_super', 'paper_five'].includes(acct), wl = acct === 'paper_whale', hg = ['paper_hedge', 'paper_hedge2'].includes(acct), lm = ((D[acct] || {}).rules || {}).limits;
   document.querySelectorAll('#pp-seg [data-p],#pp-ref button,#pp-z2s button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.p === acct)));
-  $('pp-more').setAttribute('aria-pressed', String(!z2 && !['paper_five', 'paper_hedge'].includes(acct))); $('pp-z2b').setAttribute('aria-pressed', String(z2)); $('pp-z2b').setAttribute('aria-expanded', String(!$('pp-z2s').hidden)); $('pp-z2').hidden = !rk; $('pp-pair').hidden = !pairOn || !['paper_five', 'paper_hedge', 'paper_both'].includes(acct); $('pp-hh').hidden = acct !== 'paper_hedge2'; $('pp-more').setAttribute('aria-expanded', String(!$('pp-ref').hidden));
+  [['pp-more', 'pp-ref', !z2 && !['paper_five', 'paper_hedge'].includes(acct)], ['pp-z2b', 'pp-z2s', z2]].forEach(([b, k, on]) => { $(k).hidden = !on; $(b).setAttribute('aria-pressed', String(on)); $(b).setAttribute('aria-expanded', String(on)); });
+  $('pp-z2').hidden = !rk; $('pp-pair').hidden = !pairOn || !['paper_five', 'paper_hedge', 'paper_both'].includes(acct); $('pp-hh').hidden = acct !== 'paper_hedge2';
   $('pp-lede').innerHTML = bt ? '<b>高风险测试，不要用真钱照做。</b>五仓策略和对冲策略放在同一个账户里，两套都按全额做，仓位按合并后的权益算。没有新规则，用来检验“不相关的两套共用一笔本金”。' : acct === 'paper_hedge2' ? '<b>测试中，不要用真钱照做。</b>和对冲策略只差一处：把“近期涨跌强弱”换成超级评分里回测过的 10 条合计分（不含宏观和链上大户），再加低资金费率。用来看换指标是不是真的更好。' : rk ? `<b>高风险测试，不要用真钱照做。</b>和五仓策略完全相同，开同样的币、用同样的价位，只把每笔风险从 1.5% 提到 ${acct === 'paper_five3' ? 3 : 5}%；合计风险上限同比例提高，不然开不满 5 仓。` : hg ? '每周一做多最强的 3 个币、做空最弱的 3 个币，两边金额相同，大盘涨跌对它影响很小。它和五仓策略几乎不相关，用来检验“两套各放一半资金”能不能减小回撤。<b>还在测试，先不要用真钱照做。</b>' : wl ? '信号和矩阵账户完全相同，只换成 Hyperliquid 大户的打法：重仓、集中在 BTC 和 ETH、反弹再加仓、不设止损、拿到信号消失。用来比较打法本身。历史回放赚得多，但账户曾从最高点回撤 84%。' : acct === 'paper_sw' ? '信号和退出规则与矩阵账户完全相同，但只做多市值排名前 5 的币、只做空后 5 的币，每笔风险 1.5%。用来检验“空弱多强”是不是更稳。' : acct === 'paper_c5' ? '<b>高风险实验，不要用真钱照做。</b>信号和组合账户相同，但每笔风险 5%，不限仓数，也不设合计风险上限。用来看这种打法实际能不能撑住。' : acct === 'paper_five' ? '和仓位计算器的规则一样：超级评分到 ±5、并且和 BTC 趋势同方向才开仓，最多 5 仓，每笔风险 1.5%。用来对照你手动做单的结果，也给以后自动交易作参考。' : acct === 'paper_10d' ? '信号和规则与矩阵账户完全相同，只多一条：开仓满 10 天、还没到过 2R 而且在亏的单子直接平掉。和矩阵账户比，就能看出这条规则有没有用。' : (sp ? '看超级评分 12 条共用标准，多空相差 5 条开仓。' : cb ? '只看 4 项：均线、持仓量、资金费率、散户多空比，多空相差 2 条开仓。均线定方向，另外三项看有没有拥挤。' : '看评分矩阵 9 条标准，多空相差 4 条开仓。') + '矩阵、组合、超级三个账户其他规则完全一样，用来比较哪套信号更赚钱。';
   fixedCharts.splice(0, fixedCharts.length, ...fixedCharts.filter(x => x[0] !== 'ch-paper'));
   if (!P) { ['pp-warn', 'pp-pos', 'pp-closed', 'pp-sig', 'pp-log', 'pp-rules', 'ch-paper'].forEach(x => { $(x).innerHTML = ''; }); $('pp-kpi').innerHTML = '<p>这个账户本次没有结果，状态保持不变，下次会补查。</p>'; }
@@ -1087,10 +1100,9 @@ renderWhales();
     const L = [['paper_five', '1.5%（五仓策略）', '43%', '29%'], ['paper_five3', '3%', '81%', '50%'], ['paper_five5', '5%', '115%', '71%']].filter(x => D[x[0]]);
     $('pp-z2').innerHTML = `<div class="ph"><h2>同一套规则，每笔风险不同</h2><span class="hint">同一时间、同一价格起跑</span></div><div class="scroll sm"><table><thead><tr><th>每笔风险</th><th>权益</th><th>收益</th><th>最大回撤</th><th>实际杠杆</th><th>持仓</th><th>已平仓</th><th>历史年化</th><th>历史回撤</th></tr></thead><tbody>${L.map(([k, n, a, b]) => { const x = D[k]; return `<tr><td><b>${n}</b></td><td>${m2(x.equity)}</td><td class="${cls(x.pnl)}">${pc(x.pnl_pct, 2)}</td><td>${x.max_dd.toFixed(1)}%</td><td>${num(x.lev) ? x.lev.toFixed(2) : '0.00'} 倍</td><td>${x.positions.length} 笔</td><td>${x.n_closed} 笔</td><td>${a}</td><td>${b}</td></tr>`; }).join('')}</tbody></table></div><p class="lg" style="margin-top:8px">重点看回撤，不要只看收益：历史上 5% 的回撤到过七成，亏掉七成后要再赚约 240% 才能回到原来的高点。</p>`;
   }
-  const only = id => ['pp-ref', 'pp-z2s'].forEach(k => { if (k !== id) $(k).hidden = true; });
-  $('pp-more').addEventListener('click', () => { only('pp-ref'); $('pp-ref').hidden = !$('pp-ref').hidden; if (Z2.includes(acct)) acct = 'paper_super'; draw(); });
-  $('pp-z2b').addEventListener('click', () => { only('pp-z2s'); $('pp-z2s').hidden = false; if (!Z2.includes(acct)) acct = 'paper_five3'; draw(); });
-  ['pp-seg', 'pp-ref', 'pp-z2s'].forEach(k => $(k).addEventListener('click', e => { const x = e.target.closest('[data-p]'); if (!x) return; acct = x.dataset.p; if (['paper_five', 'paper_hedge'].includes(acct)) only(''); draw(); }));
+  const was = {'pp-ref': 'paper_super', 'pp-z2s': 'paper_five3'};      // 参考账户、测试区 2 里这次看过的账户
+  [['pp-more', 'pp-ref'], ['pp-z2b', 'pp-z2s']].forEach(([b, k]) => $(b).addEventListener('click', () => { acct = was[k]; draw(); }));
+  ['pp-seg', 'pp-ref', 'pp-z2s'].forEach(k => $(k).addEventListener('click', e => { const x = e.target.closest('[data-p]'); if (!x) return; acct = x.dataset.p; if (was[k]) was[k] = acct; draw(); }));
   if (D.freeze && D.paper_five) { $('pp-frz').hidden = false; $('pp-frz').innerHTML = `<b>全部规则冻结到 ${esc(D.freeze.until)}。</b>原来 13 个账户的开仓、退出、仓位和打分都不再改，只修错。2027-01-02 另加了三合一账户（在“每日单子”里），不影响它们。判断以五仓策略为准：冻结后开的单已平仓 ${D.paper_five.n_frozen || 0} / ${D.freeze.goal} 笔，满 ${D.freeze.goal} 笔才判断策略有没有用。`; }
   draw();
 }
@@ -1122,19 +1134,24 @@ renderWhales();
       <p class="lg" style="margin-top:10px">从上到下做：先平仓、减仓，再开仓。最好在 4 小时内下完，拖得越久效果越差。</p>` : '<p style="font-size:15px"><b>这次不用下单。</b>仓位和目标差得不多，放着就行。</p>')
       + (P.warn.length ? `<p class="lg" style="margin-top:8px">有数据没取到：${esc(P.warn.join('；'))}</p>` : '');
   };
+  // 总览的“今天要做什么”：只提示每日单子，点过“下好了”的不再列
+  const brief = () => {
+    const ok = P ? done() : [], L = P ? P.orders.filter(o => !ok.includes(o.sym)) : [], n = P ? P.orders.length : 0;
+    $('ov-trio').innerHTML = `<div class="ph"><h2>今天要做什么</h2><button type="button" class="go" data-go="trio">打开单子</button></div><p class="lg" style="margin:-4px 0 6px">每日单子（三合一）${P ? '，' + when : ''}</p>`
+      + (!P ? '<p>这次没有算出来，仓位先不动，等下一次。</p>' : old() ? '<p>数据太旧，先不要照单子下。</p>' : !P.fresh && !n ? '<p>这次数据没取全，仓位先不动。</p>'
+      : L.length ? `<p><b>${L.length < n ? '还剩' : '这次'} ${L.length} 笔：</b>${L.map(o => `${esc(o.act)} ${esc(o.sym)}（${o.to ? '到 ' + p1(o.to) : '清掉'}）`).join('、')}</p>` : `<p><b>${n ? `这次 ${n} 笔都下好了，等下一张。` : '这次不用下单。'}</b></p>`);
+  };
   const hold = () => {
     const H = [...P.positions].sort((a, b) => Math.abs(b.w) - Math.abs(a.w));
     $('tr-hold').innerHTML = !H.length ? '<p class="lg">现在没有持仓。</p>' : `<div class="scroll"><table class="np"><thead><tr><th>币</th><th class="l">方向</th><th>占本金</th>${cap ? '<th>金额</th>' : ''}<th class="src">趋势</th><th class="src">逆散户</th><th class="src">强弱差</th><th>浮动盈亏</th></tr></thead><tbody>
       ${H.map(p => { const s = P.parts[p.sym] || {}; return `<tr class="${tint(p.w)}"><td><b>${cs(p.sym)}</b></td><td class="l">${sd(p.w)}</td><td><b>${p1(p.w)}</b></td>${cap ? `<td>${m0(p.w * cap)}</td>` : ''}<td class="src">${sp(s.trend)}</td><td class="src">${sp(s.crowd)}</td><td class="src">${sp(s.spread)}</td><td class="${cls(p.net)}">${pc(p.net / p.notional * 100)}</td></tr>`; }).join('')}</tbody></table></div>
       <p class="lg src" style="margin-top:8px">中间三列是三个来源各自想持有多少，正数做多、负数做空。加起来和实际仓位会有出入：只留最大的 ${P.rules.top} 个币，而且差得不多时不动。</p>`;
   };
-  if (!P) { $('tr-list').innerHTML = '<p class="lg">这次没有算出来，仓位先不动，等下一次。</p>'; $('tr-cap').disabled = true; }
+  let when = '';
+  if (!P) { $('tr-list').innerHTML = '<p class="lg">这次没有算出来，仓位先不动，等下一次。</p>'; $('tr-cap').disabled = true; brief(); }
   else {
     const nx = [0, 8, 16, 24].map(h => day0.getTime() - day0.getTime() % 864e5 + h * 36e5 + 3e5).find(t => t > day0.getTime() + 36e5), R_ = P.rules, W = D.trio_cmp, VS = [['five', '五仓'], ['hedge', '对冲'], ['both', '合并']];
-    $('tr-when').textContent = `北京时间 ${bj(P.updated)} 出单，下一张约 ${new Date(nx + 288e5).toISOString().slice(11, 16)}`;
-    $('ov-trio').hidden = false;
-    $('ov-trio').innerHTML = `<div class="ph"><h2>每日单子（三合一）</h2><button type="button" class="go" data-go="trio">打开单子</button></div>` + (old() ? '<p class="lg">数据太旧，先不要照单子下。</p>' : !P.fresh && !P.orders.length ? '<p class="lg">这次数据没取全，仓位先不动。</p>'
-      : P.orders.length ? `<p><b>这次 ${P.orders.length} 笔：</b>${P.orders.map(o => `${esc(o.act)} ${esc(o.sym)}（${o.to ? '到 ' + p1(o.to) : '清掉'}）`).join('、')}</p>` : '<p><b>这次不用下单。</b></p>');
+    $('tr-when').textContent = when = `北京时间 ${bj(P.updated)} 出单，下一张约 ${new Date(nx + 288e5).toISOString().slice(11, 16)}`;
     $('tr-kpi').innerHTML = [['模拟账户权益', '$' + P.equity.toLocaleString('en-US', {maximumFractionDigits: 0}), `起始 $${P.start_equity.toLocaleString('en-US')} · <span class="${cls(P.pnl)}">${pc(P.pnl_pct, 2)}</span>`],
       ['最大回撤', P.max_dd.toFixed(1) + '%', '超过 25% 就停下来检查'], ['总仓位', (P.lev || 0).toFixed(2) + ' 倍', `做多 ${p1(P.longs)} · 做空 ${p1(P.shorts)}`],
       ...(W && W.runs > 1 && W.trio ? [['同期收益', pc(W.trio.ret, 2), VS.filter(x => W[x[0]]).map(x => `${x[1]} ${pc(W[x[0]].ret, 1)}`).join(' · ')]] : []),
@@ -1150,8 +1167,8 @@ renderWhales();
       `<b>兜底：一个仓位从开仓算起，累计亏到本金的 ${Math.round(R_.loss * 100)}% 就平掉，${R_.ban} 天内不再开同方向。</b>没有它，遇到 LUNA 那样的暴跌会越跌越补，回放里一个币亏掉过本金的 23%；加上后是 8%。它只在每次更新时检查，两次更新之间猛涨猛跌，亏损仍可能超过 ${Math.round(R_.loss * 100)}%。`,
       '用这套正式代码回放 2022～2026 年，每年收益 +70%、+85%、+117%、+64%、+75%，最大回撤 14%，最久 95 天没创新高。其中 2022 年靠兜底躲过了 LUNA，而兜底是看过这段历史后才加的；没有它是 +46%、回撤 18%。回放偏乐观，按一半的优势估计，年化约 30%、回撤约 25%。',
       '逆散户这部分近两年在走弱，要继续观察。至少跑一两年，才能判断这套方法是不是真的有效。', '模拟结果不代表实盘表现，不构成投资建议。'].map(x => `<li>${x}</li>`).join('');
-    draw(); hold();
-    setInterval(() => { if (old()) draw(); }, 6e4);
+    draw(); hold(); brief();
+    setInterval(() => { if (old()) { draw(); brief(); } }, 6e4);
   }
   $('tr-cap').value = cap || '';
   $('tr-cap').addEventListener('input', e => {
@@ -1161,7 +1178,7 @@ renderWhales();
   });
   $('tr-list').addEventListener('click', e => {
     const b = e.target.closest('[data-tr]'); if (!b) return;
-    const s = done(), y = b.dataset.tr; store.set('cd-tdone', JSON.stringify({g: P.updated, s: s.includes(y) ? s.filter(x => x !== y) : [...s, y]})); draw();
+    const s = done(), y = b.dataset.tr; store.set('cd-tdone', JSON.stringify({g: P.updated, s: s.includes(y) ? s.filter(x => x !== y) : [...s, y]})); draw(); brief();
     const n = [...$('tr-list').querySelectorAll('[data-tr]')].find(x => x.dataset.tr === y); if (n) n.focus();
   });
 }
@@ -1259,7 +1276,7 @@ renderWhales();
   };
   const liveRec = async () => {
     await Promise.all(recs().map(async c => { try { const b = await okx(`candles?instId=${c.sym}-USDT-SWAP&bar=1m&limit=1`, 60000); if (b.length) rpx[c.sym] = {v: b[b.length - 1].c}; } catch (e) { delete rpx[c.sym]; } }));
-    drawRec(); drawTodo();
+    drawRec();
   };
   const pickRec = e => {
     const tr = e.target.closest('tr[data-rec]'); if (!tr || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
@@ -1505,7 +1522,7 @@ renderWhales();
       const i = j.find(x => x.title === SYNC), m = i && /```\w*\s*(\[[\s\S]*?\])\s*```/.exec(i.body || '');
       remoteRows = m ? JSON.parse(m[1]) : []; remote = Object.fromEntries(remoteRows.map(x => [x.id, x.qty]));
     } catch (e) { remote = null; remoteRows = []; }
-    drawSync(); drawTodo();
+    drawSync(); drawTodo(); drawMine();
   };
   const ignored = () => { try { return JSON.parse(store.get('cd-ign') || '[]'); } catch (e) { return []; } };
   const missing = () => !ready ? [] : remoteRows.filter(x => x && /^[\w-]{4,40}$/.test(x.id) && /^[A-Z0-9]{1,15}$/.test(x.sym) && [1, -1].includes(x.dir) && [x.entry, x.qty, x.stop, x.tp1, x.be, x.checked].every(n0) && x.entry > 0 && x.qty > 0
@@ -1522,7 +1539,7 @@ renderWhales();
   const drawSync = () => {
     const rows = ready ? syncRows() : [], rk = remote ? Object.keys(remote) : [];
     if (!ready || (!rows.length && !rk.length)) { $('hp-sync').innerHTML = ''; return; }
-    if (missing().length) { $('hp-sync').innerHTML = `<div class="act w" style="margin:0 0 12px"><b>先处理另一台设备上的持仓</b><div>另一台设备同步过、这台没有的：${missing().map(x => esc(x.sym) + (x.dir > 0 ? ' 多' : ' 空')).join('、')}。现在从这台同步，会把它们从手机提醒里去掉。到总览的“今天要做什么”里导入或忽略。</div></div>`; return; }
+    if (missing().length) { $('hp-sync').innerHTML = ''; return; }        // 先在上面导入或忽略，再同步
     const same = remote && rk.length === rows.length && rows.every(x => Math.abs((remote[x.id] || 0) - x.qty) <= x.qty * 1e-6
       && (!x.half || items.get(x.id).exits.some(e => e.auto && isTp(e)) || (remoteRows.find(z => z.id === x.id) || {}).half));   // 手动记的平一半，提醒程序可能不知道，要再同步一次
     const url = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(SYNC)}&body=${encodeURIComponent('直接点提交即可，不要改下面的内容。\n```json\n' + JSON.stringify(rows) + '\n```')}`;
@@ -1613,12 +1630,13 @@ renderWhales();
   addEventListener('hashchange', () => { if (takeCap()) drawPos(); });
   const drawMine = () => {
     const op = [...items.values()].filter(isOpen), at = p => { const c = coins.find(x => x.sym === p.sym); return px[p.sym] || (c ? {v: c.price} : null); };
-    if (!op.length) { $('ov-mine').innerHTML = `<p class="lg">${ready ? '还没有保存的持仓。到“仓位计算器”选好币种，开仓后点“加入我的持仓”。' : esc(where)}</p>`; return; }
+    const n = ready ? pend().length : 0, tip = n ? `<p class="act w" style="margin:0 0 10px">有 ${n} 件事要处理。<button type="button" class="go" style="color:inherit" data-go="calc" data-to="hp-todo">去看看</button></p>` : '';
+    if (!op.length) { $('ov-mine').innerHTML = tip + `<p class="lg">${ready ? '还没有保存的持仓。到“纸上交易”里的“仓位计算器”选好币种，开仓后点“加入我的持仓”。' : esc(where)}</p>`; return; }
     const rows = op.map(p => { const q = at(p), now = q ? q.v : null; if (now === null) return {p, net: null, d: Infinity, t: '没有行情'};
       const c = coins.find(x => x.sym === p.sym), k = [[p.half ? '保本止损' : '止损', p.stop], ...(p.half || !(p.tp1 > 0) ? [] : [[r.tp1_r + 'R 止盈', p.tp1]])].map(([n, v]) => [n, Math.abs(v / now - 1) * 100]).sort((a, b) => a[1] - b[1])[0];
       return {p, net: pnlOf(p, now).net, d: k[1], t: `离${k[0]} ${k[1].toFixed(1)}%`, x: c && outBy(c, p.dir)}; }).sort((a, b) => a.d - b.d);
     const sum = rows.reduce((a, x) => a + (x.net || 0), 0);
-    $('ov-mine').innerHTML = `<div class="dh"><span class="big ${cls(sum)}">${sm(sum)}</span><span class="lg">${op.length} 笔，合计盈亏</span></div>
+    $('ov-mine').innerHTML = tip + `<div class="dh"><span class="big ${cls(sum)}">${sm(sum)}</span><span class="lg">${op.length} 笔，合计盈亏</span></div>
       ${(a => a ? `<p style="font-size:14px;margin-top:6px">账户权益 <b>${m2(a.eq)}</b>，比本金 <span class="${cls(a.eq - acctRec.bal)}">${a.eq >= acctRec.bal ? '+' : '−'}${pct1(a.eq / acctRec.bal - 1)}</span>；全部止损会亏本金的 <span class="${a.heat > r.max_heat * 1.0001 ? 'dn' : ''}">${pct1(a.heat)}</span></p>` : '')(acctOf())}
       ${note.length ? `<p class="act">${esc(note[0])}</p>` : ''}
       <div class="pt">${rows.map(x => `<div><span><b>${cs(x.p.sym)}</b> <span class="${x.p.dir > 0 ? 'up' : 'dn'}">${x.p.dir > 0 ? '做多' : '做空'}</span>${x.p.half ? '（已平一半）' : ''}<small>${esc(x.t)}${x.x ? '，<span class="dn">已满足分数退出</span>' : ''}</small></span><span class="${cls(x.net)}">${x.net === null ? '—' : sm(x.net)}</span></div>`).join('')}</div>`;
@@ -1657,58 +1675,23 @@ renderWhales();
     drawPos(); check(); return true;
   };
 
-  // ---- 今天要做什么：只列要动手的事，做完点按钮就消失 ----
-  const utcDay = () => new Date().toISOString().slice(0, 10);
-  const skips = () => { try { const x = JSON.parse(store.get('cd-skip') || '{}'); return x.day === utcDay() && Array.isArray(x.syms) ? x.syms : []; } catch (e) { return []; } };      // 点过“下不了单”的，当天不再列
-  const goCalc = id => { show('calc'); const x = $(id); if (x) x.scrollIntoView({block: 'start'}); };
-  const drawTodo = () => {
-    const box = $('ov-todo'), old = Date.now() - day0.getTime() > 10 * H1, nx = [0, 8, 16, 24].map(h => { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, 5); }).find(t => t > Date.now());
-    const head = `<div class="ph"><h2>五仓策略今天要做什么</h2><span class="hint">超级分 ${hm(day0.getTime())} 更新，下次约 ${hm(nx).slice(6)}</span></div>`;
-    if (!ready) { box.innerHTML = head + `<p class="lg">${esc(where || '正在读取保存的持仓…')}</p>`; return; }
-    const L = [], b = (a, k, t, m) => `<button type="button" class="bt${m ? ' m' : ''}" data-t="${a}" data-k="${esc(k)}">${t}</button>`;
-    const side = p => `${esc(p.sym)} ${p.dir > 0 ? '多单' : '空单'}`, qt = v => f6(+v.toPrecision(4));
+  // ---- 自己的持仓里要处理的事：自动记录的平仓要到交易所确认，另一台设备上的要先导入。显示在“我的持仓”里，做完点按钮就消失 ----
+  const pend = () => {
+    const L = [], ms = missing(), side = p => `${esc(p.sym)} ${p.dir > 0 ? '多单' : '空单'}`, b = (a, k, t, m) => `<button type="button" class="bt${m ? ' m' : ''}" data-t="${a}" data-k="${esc(k)}">${t}</button>`;
+    if (ms.length) L.push([`另一台设备上还有 ${ms.length} 笔：${ms.map(x => esc(x.sym) + (x.dir > 0 ? ' 多' : ' 空')).join('、')}`, '这台设备没有记录，会算错还能开几仓；现在从这台同步，也会把它们从手机提醒里去掉。这几笔还拿着就导入，已经平了就忽略。', b('import', '', '导入到这台', 1) + b('ignore', '', '已经平了，忽略')]);
     for (const p of items.values()) {
-      const q = px[p.sym], now = q ? q.v : null, c = coins.find(x => x.sym === p.sym);
-      if (p.ack !== undefined && p.ack < p.exits.length) {                                    // 自动记录的平仓，要到交易所确认
-        const x = p.exits.slice(p.ack).filter(e => e.auto), all = !isOpen(p);
-        if (x.length) L.push(['w', all ? `确认 ${side(p)}已经全部平掉` : `${side(p)}平一半，${f6(x.reduce((a, e) => a + e.qty, 0))} 个`, all ? `${esc(x[x.length - 1].why)}价 ${p5(x[x.length - 1].px)} 已经碰到。去交易所看这笔是不是平了，没平就手动平掉。` : `已经到 ${r.tp1_r}R（${p5(p.tp1)}）。去交易所确认平了一半，再把剩下 ${f6(p.qty)} 个的止损改到保本价 ${pz(p.be, p.sym)}。`, b('ack', p.id, '做好了', 1)]);
-      }
-      if (!isOpen(p)) continue;
-      if (c && outBy(c, p.dir)) L.push(['w', `${side(p)}全部平掉，${qt(p.qty)} 个`, `超级分回到 ${sgn(sc(c).total)}，满足分数退出。平掉后撤掉它的止损、止盈单。`, b('exit', p.id, '已平，去记录', 1)]);
-      else if (!p.auto && now && p.dir * (now - p.stop) <= 0) L.push(['w', `${side(p)}全部平掉，${qt(p.qty)} 个`, `现价 ${p5(now)} 已经越过止损 ${p5(p.stop)}。`, b('exit', p.id, '已平，去记录', 1)]);
-      else if (!p.auto && !p.half && now && p.tp1 > 0 && p.dir * (now - p.tp1) >= 0) L.push(['w', `${side(p)}平一半，${f6(halfOf(p.qty0, p.sym))} 个`, `已经到 ${r.tp1_r}R（${p5(p.tp1)}），剩下的止损改到保本价 ${p5(p.be)}。`, b('exit', p.id, '去记录', 1)]);
+      const x = p.ack !== undefined && p.ack < p.exits.length ? p.exits.slice(p.ack).filter(e => e.auto) : [], all = !isOpen(p);
+      if (x.length) L.push([all ? `确认 ${side(p)}已经全部平掉` : `${side(p)}平一半，${f6(x.reduce((a, e) => a + e.qty, 0))} 个`, all ? `${esc(x[x.length - 1].why)}价 ${p5(x[x.length - 1].px)} 已经碰到。去交易所看这笔是不是平了，没平就手动平掉。` : `已经到 ${r.tp1_r}R（${p5(p.tp1)}）。去交易所确认平了一半，再把剩下 ${f6(p.qty)} 个的止损改到保本价 ${pz(p.be, p.sym)}。`, b('ack', p.id, '做好了', 1)]);
     }
-    const {ac, rows, nOpen, room, why} = recState(), ms = missing();
-    let tail = '';
-    if (ms.length) {
-      L.unshift(['w', `另一台设备上还有 ${ms.length} 笔：${ms.map(x => esc(x.sym) + (x.dir > 0 ? ' 多' : ' 空')).join('、')}`, '这台设备没有记录，会算错还能开几仓，也可能让你重复开仓。这几笔还拿着就导入，已经平了就忽略。', b('import', '', '导入到这台', 1) + b('ignore', '', '已经平了，忽略')]);
-      tail = '处理完上面的持仓，再看该开什么仓。';
-    } else if (old) tail = '数据太旧，先不要开新仓。';
-    else if (!ac) L.push(['', '先填账户本金', '填好后才能算出每笔开多少。', b('cap', '', '去填本金', 1)]);
-    else {
-      const can = rows.filter(x => x.st[0] === '可以开' && x.rule && !skips().includes(x.c.sym)), small = rows.filter(x => x.st[0] === '金额太小');
-      can.slice(0, room).forEach(x => { const Q = x.rule.q, S = x.c.sym; L.push(['', `${x.d > 0 ? '开多' : '开空'} ${esc(x.c.sym)}，${f6(Q)} 个（约 ${m2(Q * x.e)}）`, `现价 ${pz(x.e, S)}，止损 ${pz(x.stop, S)}，${x.tp > 0 ? `到 ${pz(x.tp, S)} 先平 ${f6(halfOf(Q, S))} 个` : `${r.tp1_r}R 目标低于 0，只能等分数退出`}。开仓后马上在交易所挂好止损${x.tp > 0 ? '和止盈' : ''}。`, b('open', x.c.sym, '已开，记下来', 1) + b('edit', x.c.sym, '成交价或数量不同') + b('skip', x.c.sym, '下不了单')]); });
-      if (can.length > room && room) tail = `达标的还有 ${can.slice(room).map(x => esc(x.c.sym)).join('、')}，仓位满了，不用开。`;
-      else if (!can.length && nOpen < r.max_pos) tail = rows.length ? '' : `没有币达到开仓条件${ [1, -1].includes(btcDir()) ? '' : '（BTC 趋势不明，暂时都不开）'}。`;
-      else if (!room && can.length) tail = why;
-      if (small.length && room) tail = small.map(x => `${esc(x.c.sym)} 达标，但${x.rule.small}，已自动跳过。`).join('') + tail;
-    }
-    const keepN = [...items.values()].filter(isOpen).length;
-    box.innerHTML = head + (L.length ? `<ol class="todo">${L.map(x => `<li class="${x[0]}"><div><b>${x[1]}</b><small>${x[2]}</small></div><div class="bts">${x[3]}</div></li>`).join('')}</ol>` : `<p style="font-size:15px"><b>没有要做的事。</b>${keepN ? `现有 ${keepN} 笔按原计划拿着，止损、止盈单不用动。` : ''}</p>`) + (tail ? `<p class="lg" style="margin-top:8px">${tail}</p>` : '');
+    return L;
   };
-  $('ov-todo').addEventListener('click', e => {
+  const drawTodo = () => { const L = ready ? pend() : []; $('hp-todo').innerHTML = L.length ? `<ol class="todo" style="margin-bottom:12px">${L.map(x => `<li class="w"><div><b>${x[0]}</b><small>${x[1]}</small></div><div class="bts">${x[2]}</div></li>`).join('')}</ol>` : ''; };
+  $('hp-todo').addEventListener('click', e => {
     const x = e.target.closest('[data-t]'); if (!x || !ready) return;
-    const k = x.dataset.k, a = x.dataset.t, p0 = items.get(k);
-    if (a === 'skip') { store.set('cd-skip', JSON.stringify({day: utcDay(), syms: [...skips(), k]})); drawTodo(); return; }
-    if (a === 'import') { importRows(missing()); return; }
-    if (a === 'ignore') { store.set('cd-ign', JSON.stringify([...ignored(), ...missing().map(x => x.id)].slice(-60))); drawPos(); return; }
-    if (a === 'cap') { goCalc('cc-form'); el('cap').focus(); return; }
-    if (a === 'ack' && p0) { const p = JSON.parse(JSON.stringify(p0)); p.ack = p.exits.length; note = note.filter(z => !z.startsWith(p.sym + ' ')); save(p); drawPos(); return; }
-    if (a === 'exit' && p0) { form = {id: k, px: String((px[p0.sym] || {}).v || p0.entry), qty: f6(p0.qty)}; drawPos(); goCalc('hp-open'); return; }
-    if (a === 'open' || a === 'edit') {
-      sym = k; keep(); load(); const q = rpx[k]; if (q) { el('px').value = q.v; calc(); }
-      if (a === 'edit') { $('cc-more').open = true; goCalc('cc-form'); el('entry').focus(); } else if (!saveLast()) goCalc('cc-form');
-    }
+    const a = x.dataset.t, p0 = items.get(x.dataset.k);
+    if (a === 'import') importRows(missing());
+    else if (a === 'ignore') { store.set('cd-ign', JSON.stringify([...ignored(), ...missing().map(x => x.id)].slice(-60))); drawPos(); }
+    else if (a === 'ack' && p0) { const p = JSON.parse(JSON.stringify(p0)); p.ack = p.exits.length; note = note.filter(z => !z.startsWith(p.sym + ' ')); save(p); drawPos(); }
   });
 
   // ---- 有没有照规则做：五仓策略冻结后开的每一笔，找你同币同方向、前后 48 小时内开的那笔 ----
@@ -1866,46 +1849,59 @@ renderWhales();
 $('foot').textContent = `生成于 ${D.generated_utc} UTC，采集用时 ${D.elapsed_s} 秒。数据来自 CoinGecko、币安（现货镜像与公开数据仓库）、OKX、Gate、Hyperliquid、Coinbase、Deribit、CFTC、FRED、美联储官网、Kalshi、alternative.me 的公开接口。`;
 
 // ---- 交互 ----
-const subs = ['matrix', 'super', 'combo'];   // “数据分析”里的三种评分，网址用各自的名字
-const views = ['overview', 'trio', 'data', 'levels', 'options', 'cftc', 'whales', 'paper', 'calc', 'market'];
+// 一级标签在最上面，二级在它下面一排，三级（评分方法、冻结策略的账户、榜单）在各自页面里。每个页面的网址不随层级变，旧链接一直有效
+const subs = ['matrix', 'super', 'combo'];   // “评分数据”里的三种评分，网址用各自的名字
+const views = ['overview', 'trio', 'data', 'levels', 'options', 'cftc', 'whales', 'paper', 'calc', 'market'];      // data 是“评分数据”，paper 是“冻结策略”
+const upOf = {levels: 'data', options: 'data', cftc: 'data', whales: 'data', calc: 'paper'};                       // 二级页面属于哪个一级标签
+const seen = {data: 'data', paper: 'paper'};                                                                       // 点一级标签时，打开这次上网页后上次看的二级页面
+const nav = document.querySelector('.tabs');
 const show = h => {
   const rule = h === 'rules';                // 原来的“规则与跟踪”页，现在在总览最下面
   if (h === 'data') h = subs.includes(store.get('cd-data')) ? store.get('cd-data') : 'matrix';
-  const sub = subs.includes(h) ? h : null, v = sub ? 'data' : views.includes(h) ? h : (h = 'overview');
+  const sub = subs.includes(h) ? h : null, v = sub ? 'data' : views.includes(h) ? h : (h = 'overview'), top = upOf[v] || v;
   if (sub) {
     store.set('cd-data', sub); subs.forEach(x => { $('v-' + x).hidden = x !== sub; });
     document.querySelectorAll('#da-seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === sub)));
   }
-  views.forEach(x => { $('v-' + x).hidden = x !== v; $('t-' + x).setAttribute('aria-selected', String(x === v)); });
+  if (seen[top]) seen[top] = v;
+  views.forEach(x => { $('v-' + x).hidden = x !== v; });
+  nav.querySelectorAll('.t2').forEach(g => { g.hidden = g.dataset.g !== top; });
+  nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === (b.closest('.t2') ? v : top))));
+  nav.querySelectorAll('[aria-selected=true]').forEach(b => { const w = b.parentElement; if (w.scrollWidth > w.clientWidth) w.scrollLeft = b.offsetLeft - (w.clientWidth - b.offsetWidth) / 2; });
+  document.documentElement.style.scrollPaddingTop = nav.offsetHeight + 14 + 'px';
   if (location.hash.slice(1) !== h) { try { history.replaceState(null, '', '#' + h); } catch (e) {} }
   drawCharts();
   if (rule) $('ov-rules').scrollIntoView({block: 'start'});
 };
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
+nav.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  show(b.closest('.t2') ? b.dataset.v : seen[b.dataset.v] || b.dataset.v);
+  const y = document.querySelector('main').offsetTop - nav.offsetHeight; if (scrollY > y) scrollTo(0, y);          // 换页后从头看起
+});
 $('da-seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.s); });
 addEventListener('hashchange', () => show(location.hash.slice(1)));
 $('v-overview').addEventListener('click', e => {
   const b = e.target.closest('[data-go]'); if (!b) return;
   if (b.dataset.go === 'rules') { $(b.textContent.includes('名单') ? 'ov-rank' : 'ov-rules').scrollIntoView({block: 'start'}); return; }
   if (b.dataset.coin) { sel = b.dataset.coin; store.set('cd-coin', sel); renderDetail(); }
-  show(b.dataset.go); $('t-' + (subs.includes(b.dataset.go) ? 'data' : b.dataset.go)).scrollIntoView({block: 'nearest', inline: 'center'});
-  const t = b.dataset.coin ? $(b.dataset.go === 'levels' ? 'lvdetail' : 'detail') : null;
+  show(b.dataset.go);
+  const t = b.dataset.to ? $(b.dataset.to) : b.dataset.coin ? $(b.dataset.go === 'levels' ? 'lvdetail' : 'detail') : null;
   if (t) t.scrollIntoView({block: 'start'}); else scrollTo(0, 0);
 });
 const pick = e => {
   if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
   const tr = e.target.closest('tr[data-sym]'); if (!tr) return;
   e.preventDefault(); sel = tr.dataset.sym; store.set('cd-coin', sel); renderDetail();
-  const tgt = $({matrix: 'detail', lvtable: 'lvdetail', cbtable: 'cbdetail'}[tr.closest('table').id]), top = tgt.getBoundingClientRect().top;
+  const tgt = $({mxtable: 'detail', lvtable: 'lvdetail', cbtable: 'cbdetail'}[tr.closest('table').id]), top = tgt.getBoundingClientRect().top;
   if (top > innerHeight - 120 || top < 0) tgt.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
 };
-['matrix', 'lvtable', 'cbtable'].forEach(id => { $(id).addEventListener('click', pick); $(id).addEventListener('keydown', pick); });
+['mxtable', 'lvtable', 'cbtable'].forEach(id => { $(id).addEventListener('click', pick); $(id).addEventListener('keydown', pick); });
 const detailRO = new ResizeObserver(() => drawCharts());
 detailRO.observe($('detail'));
 detailRO.observe($('v-paper'));
 detailRO.observe($('v-trio'));
 detailRO.observe($('v-market'));
-addEventListener('claude:export', e => e.detail.setRows('#matrix', coins.map(c => ({币种: c.sym, 层级: c.tier === 'watch' ? '候补' : '核心', 价格: price(c.price), '24h': pc(c.chg24), '7 天': pc(c.chg7d), '30 天': pc(c.chg30d), 总分: c.score.total, 结论: c.score.verdict, ...Object.fromEntries(KEYS.map(k => [k[1], `${chipTxt(c.score.items[k[0]])} ${c.score.why[k[0]] || ''}`]))}))));
+addEventListener('claude:export', e => e.detail.setRows('#mxtable', coins.map(c => ({币种: c.sym, 层级: c.tier === 'watch' ? '候补' : '核心', 价格: price(c.price), '24h': pc(c.chg24), '7 天': pc(c.chg7d), '30 天': pc(c.chg30d), 总分: c.score.total, 结论: c.score.verdict, ...Object.fromEntries(KEYS.map(k => [k[1], `${chipTxt(c.score.items[k[0]])} ${c.score.why[k[0]] || ''}`]))}))));
 
 renderDetail();
 show(location.hash.slice(1));
