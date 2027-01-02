@@ -213,6 +213,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 .pl3 b{font:700 22px/1.3 var(--ft);display:block}
 .pl3 small{font-size:12.5px;color:var(--mute);display:block}
 .todo{list-style:none;margin:0;padding:0;display:grid;gap:10px}.todo li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 16px;padding:12px;border-radius:8px;background:var(--soft)}.todo li.w{background:var(--dnbg)}.todo li>div:first-child{flex:1 1 300px;min-width:0}.todo b{font-size:15px}.todo small{display:block;font-size:13px;color:var(--mute);margin-top:2px}.todo .bts{margin:0}
+#tr-list .todo li{flex-wrap:nowrap}#tr-list .todo li>div:first-child{flex:1 1 0}#tr-list .bts{flex:none}@media(max-width:600px){#v-trio .src{display:none}}
 .act{padding:10px 12px;border-radius:8px;background:var(--soft);font-size:14px;margin-top:10px}
 .act.w{background:var(--dnbg);color:var(--dn)}
 .bts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
@@ -295,6 +296,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
 
 <nav class="tabs" aria-label="视图"><div class="wrap" role="tablist" id="tabs">
   <button role="tab" data-v="overview" id="t-overview">总览</button>
+  <button role="tab" data-v="trio" id="t-trio">每日单子</button>
   <button role="tab" data-v="data" id="t-data">数据分析</button>
   <button role="tab" data-v="levels" id="t-levels">支撑压力</button>
   <button role="tab" data-v="options" id="t-options">期权</button>
@@ -309,6 +311,7 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   <p class="act w" id="stale" role="alert" style="margin:0 0 16px;font-weight:600" hidden></p>
   <section id="v-overview">
     <div class="stack">
+      <div class="panel" id="ov-trio" hidden></div>
       <div class="panel" id="ov-todo" aria-live="polite"></div>
       <div class="panel"><div class="ph"><h2>三个策略的投票</h2><span class="hint">矩阵、组合、超级各一票</span></div><div id="ov-vote"></div></div>
       <div class="panel" id="ov-head"></div>
@@ -415,6 +418,21 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
       <div class="panel"><div class="ph"><h2>各币净方向</h2><span class="hint">多头价值 − 空头价值</span></div><div id="wh-net"></div></div>
     </div>
     <div class="panel" style="margin-top:16px"><div class="ph"><h2>入选账户</h2><span class="hint">每个账户列出它在评分矩阵币上的全部仓位</span></div><div class="grid wa" id="wh-acc"></div></div>
+  </section>
+
+  <section id="v-trio" hidden>
+    <div class="stack">
+      <div class="panel"><div class="ph"><h2>这次要下的单</h2><span class="hint" id="tr-when"></span></div>
+        <div class="ff" style="grid-template-columns:minmax(0,320px)"><label>按多少本金算（美元）<input id="tr-cap" inputmode="decimal" autocomplete="off" placeholder="例如 1000"><small>填交易所账户现在的余额，隔几天改一次；只存在这台设备</small></label></div>
+        <div id="tr-list" aria-live="polite" style="margin-top:12px"></div></div>
+      <div class="panel"><div class="ph"><h2>做完后应该有的仓位</h2><span class="hint">刚开始跟，或者漏了一次，就照这张表补齐</span></div><div id="tr-hold"></div></div>
+      <div class="kpis wk" id="tr-kpi" style="margin-top:0"></div>
+      <div class="two">
+        <div class="panel"><div class="ph"><h2>模拟账户的权益</h2><span class="hint" id="tr-cvh"></span></div><div class="chart" style="margin-top:0"><div id="ch-trio"></div></div></div>
+        <div class="panel"><h2>最近的单</h2><ul class="fp sc" id="tr-log" tabindex="0" aria-label="最近的单"></ul></div>
+      </div>
+      <div class="panel"><h2>规则和依据</h2><ul class="notes nc" id="tr-rules"></ul></div>
+    </div>
   </section>
 
   <section id="v-paper" hidden>
@@ -1073,8 +1091,79 @@ renderWhales();
   $('pp-more').addEventListener('click', () => { only('pp-ref'); $('pp-ref').hidden = !$('pp-ref').hidden; if (Z2.includes(acct)) acct = 'paper_super'; draw(); });
   $('pp-z2b').addEventListener('click', () => { only('pp-z2s'); $('pp-z2s').hidden = false; if (!Z2.includes(acct)) acct = 'paper_five3'; draw(); });
   ['pp-seg', 'pp-ref', 'pp-z2s'].forEach(k => $(k).addEventListener('click', e => { const x = e.target.closest('[data-p]'); if (!x) return; acct = x.dataset.p; if (['paper_five', 'paper_hedge'].includes(acct)) only(''); draw(); }));
-  if (D.freeze && D.paper_five) { $('pp-frz').hidden = false; $('pp-frz').innerHTML = `<b>全部规则冻结到 ${esc(D.freeze.until)}。</b>所有账户的开仓、退出、仓位和打分都不再改，也不加新账户和新指标，只修错。判断以五仓策略为准：冻结后开的单已平仓 ${D.paper_five.n_frozen || 0} / ${D.freeze.goal} 笔，满 ${D.freeze.goal} 笔才判断策略有没有用。`; }
+  if (D.freeze && D.paper_five) { $('pp-frz').hidden = false; $('pp-frz').innerHTML = `<b>全部规则冻结到 ${esc(D.freeze.until)}。</b>原来 13 个账户的开仓、退出、仓位和打分都不再改，只修错。2027-01-02 另加了三合一账户（在“每日单子”里），不影响它们。判断以五仓策略为准：冻结后开的单已平仓 ${D.paper_five.n_frozen || 0} / ${D.freeze.goal} 笔，满 ${D.freeze.goal} 笔才判断策略有没有用。`; }
   draw();
+}
+
+// ---- 每日单子：三合一账户（trio.py）。程序算目标仓位，用户手动下单；本金和“下好了”只存在这台设备 ----
+{
+  const P = D.paper_trio, bj = t => new Date(Date.parse(t.replace(' ', 'T') + ':00Z') + 288e5).toISOString().slice(5, 16).replace('T', ' ');
+  const m0 = v => '$' + Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: Math.abs(v) < 10 ? 1 : 0}), p1 = v => (Math.abs(v) * 100).toFixed(1) + '%';
+  const sd = v => `<b class="${v > 0 ? 'up' : 'dn'}" style="font-weight:600">${v > 0 ? '做多' : '做空'}</b>`, sp = v => !v ? '<span class="lg">—</span>' : `<span class="${cls(v)}">${v > 0 ? '+' : '−'}${p1(v)}</span>`;
+  const q3 = v => (+v.toPrecision(3)).toLocaleString('en-US', {maximumFractionDigits: 6});
+  let cap = +store.get('cd-tcap') || 0;
+  if (!cap) try { cap = +(JSON.parse(store.get('cd-acct') || 'null') || {}).bal || 0; } catch (e) {}            // 没填过就用计算器里的账户本金
+  const done = () => { try { const x = JSON.parse(store.get('cd-tdone') || '{}'); return x.g === P.updated && Array.isArray(x.s) ? x.s : []; } catch (e) { return []; } };
+  const old = () => Date.now() - day0.getTime() > 36e6;                                                           // 超过 10 小时没更新
+  const minOf = y => ((coins.find(c => c.sym === y) || {}).lot || {}).min_usd || 5;                               // 名单外的币按 5 美元
+  const order = o => {                                                                                            // [标题, 说明]
+    const gone = !o.to, flip = o.from * o.to < 0, part = Math.abs(flip ? o.to : o.to - o.from), al = P.alias[o.sym], k = al ? parseInt(al, 10) || 1 : 1;
+    const size = cap ? `约 ${m0(part * cap)}` : `本金的 ${p1(part)}`, held = o.from > 0 ? '多单' : '空单';
+    if (o.lost) return [`平掉全部 ${esc(o.sym)} ${held}（触发兜底）`, `这个仓位累计亏了本金的 ${p1(o.lost)}，${P.rules.ban} 天内不再${o.from > 0 ? '做多' : '做空'}它，出单时价格 ${price(o.price)}`];
+    return [gone ? `平掉全部 ${esc(o.sym)} ${held}` : flip ? `${esc(o.sym)} 先平掉${held}，再${o.to > 0 ? '开多' : '开空'} ${size}` : `${esc(o.act)} ${esc(o.sym)}，${size}`,
+      `占本金 ${o.from ? p1(o.from) + ' → ' : ''}${p1(o.to)}` + (cap && !gone ? `，约 ${q3(part * cap / o.price / k)} 个${al ? `（币安代号 ${esc(al)}）` : ''}` : '') + `，出单时价格 ${price(o.price)}`
+      + (cap && !gone && part * cap < minOf(o.sym) ? `。<b>低于最低下单额（约 ${m0(minOf(o.sym))}），可以跳过</b>` : '')];
+  };
+  const draw = () => {
+    const box = $('tr-list'), ok = done();
+    if (old()) { box.innerHTML = '<p class="act w">数据已经超过 10 小时没有更新，先不要照单子下。</p>'; return; }
+    if (!P.fresh && !P.orders.length) { box.innerHTML = `<p class="act w">这次数据没取全，仓位先不动，等下一次。${esc(P.warn.join('；'))}</p>`; return; }
+    box.innerHTML = (P.orders.length ? `<ol class="todo">${P.orders.map(o => { const [a, b] = order(o), y = ok.includes(o.sym); return `<li${y ? ' style="opacity:.55"' : ''}><div><b>${a}</b><small>${b}</small></div><div class="bts"><button type="button" class="bt${y ? '' : ' m'}" data-tr="${esc(o.sym)}" aria-pressed="${y}">${y ? '已下好' : '下好了'}</button></div></li>`; }).join('')}</ol>
+      <p class="lg" style="margin-top:10px">从上到下做：先平仓、减仓，再开仓。最好在 4 小时内下完，拖得越久效果越差。</p>` : '<p style="font-size:15px"><b>这次不用下单。</b>仓位和目标差得不多，放着就行。</p>')
+      + (P.warn.length ? `<p class="lg" style="margin-top:8px">有数据没取到：${esc(P.warn.join('；'))}</p>` : '');
+  };
+  const hold = () => {
+    const H = [...P.positions].sort((a, b) => Math.abs(b.w) - Math.abs(a.w));
+    $('tr-hold').innerHTML = !H.length ? '<p class="lg">现在没有持仓。</p>' : `<div class="scroll"><table class="np"><thead><tr><th>币</th><th class="l">方向</th><th>占本金</th>${cap ? '<th>金额</th>' : ''}<th class="src">趋势</th><th class="src">逆散户</th><th class="src">强弱差</th><th>浮动盈亏</th></tr></thead><tbody>
+      ${H.map(p => { const s = P.parts[p.sym] || {}; return `<tr class="${tint(p.w)}"><td><b>${cs(p.sym)}</b></td><td class="l">${sd(p.w)}</td><td><b>${p1(p.w)}</b></td>${cap ? `<td>${m0(p.w * cap)}</td>` : ''}<td class="src">${sp(s.trend)}</td><td class="src">${sp(s.crowd)}</td><td class="src">${sp(s.spread)}</td><td class="${cls(p.net)}">${pc(p.net / p.notional * 100)}</td></tr>`; }).join('')}</tbody></table></div>
+      <p class="lg src" style="margin-top:8px">中间三列是三个来源各自想持有多少，正数做多、负数做空。加起来和实际仓位会有出入：只留最大的 ${P.rules.top} 个币，而且差得不多时不动。</p>`;
+  };
+  if (!P) { $('tr-list').innerHTML = '<p class="lg">这次没有算出来，仓位先不动，等下一次。</p>'; $('tr-cap').disabled = true; }
+  else {
+    const nx = [0, 8, 16, 24].map(h => day0.getTime() - day0.getTime() % 864e5 + h * 36e5 + 3e5).find(t => t > day0.getTime() + 36e5), R_ = P.rules, W = D.trio_cmp, VS = [['five', '五仓'], ['hedge', '对冲'], ['both', '合并']];
+    $('tr-when').textContent = `北京时间 ${bj(P.updated)} 出单，下一张约 ${new Date(nx + 288e5).toISOString().slice(11, 16)}`;
+    $('ov-trio').hidden = false;
+    $('ov-trio').innerHTML = `<div class="ph"><h2>每日单子（三合一）</h2><button type="button" class="go" data-go="trio">打开单子</button></div>` + (old() ? '<p class="lg">数据太旧，先不要照单子下。</p>' : !P.fresh && !P.orders.length ? '<p class="lg">这次数据没取全，仓位先不动。</p>'
+      : P.orders.length ? `<p><b>这次 ${P.orders.length} 笔：</b>${P.orders.map(o => `${esc(o.act)} ${esc(o.sym)}（${o.to ? '到 ' + p1(o.to) : '清掉'}）`).join('、')}</p>` : '<p><b>这次不用下单。</b></p>');
+    $('tr-kpi').innerHTML = [['模拟账户权益', '$' + P.equity.toLocaleString('en-US', {maximumFractionDigits: 0}), `起始 $${P.start_equity.toLocaleString('en-US')} · <span class="${cls(P.pnl)}">${pc(P.pnl_pct, 2)}</span>`],
+      ['最大回撤', P.max_dd.toFixed(1) + '%', '超过 25% 就停下来检查'], ['总仓位', (P.lev || 0).toFixed(2) + ' 倍', `做多 ${p1(P.longs)} · 做空 ${p1(P.shorts)}`],
+      ...(W && W.runs > 1 && W.trio ? [['同期收益', pc(W.trio.ret, 2), VS.filter(x => W[x[0]]).map(x => `${x[1]} ${pc(W[x[0]].ret, 1)}`).join(' · ')]] : []),
+      ['多空比来源', Object.values(P.venues).filter(Boolean).length + ' 家', Object.entries(P.venues).map(([k, v]) => `${esc(k)} ${v} 个币`).join(' · ')]].map(x => `<div class="kpi"><span>${x[0]}</span><b>${x[1]}</b><small>${x[2]}</small></div>`).join('');
+    $('tr-cvh').textContent = `从北京时间 ${bj(P.started)} 开始，每次更新记一个点`;
+    if (P.curve.length > 1) fixedCharts.push(['ch-trio', P.curve.map(c => c.equity), {title: '三合一账户权益', color: 'var(--sky)', h: 180, fmt: v => '$' + Math.round(v).toLocaleString('en-US'), lab: i => bj(P.curve[i].t)}]);
+    else $('ch-trio').innerHTML = '<p class="lg">刚开始记录，下次更新后显示曲线。</p>';
+    $('tr-log').innerHTML = P.log.map(l => `<li><span class="lg">${bj(l.t)}</span> <b>${cs(l.sym)} ${esc(l.act)}</b> ${price(l.price)}${num(l.pnl) ? ` <span class="${cls(l.pnl)}">${l.pnl >= 0 ? '+' : '−'}$${Math.abs(l.pnl).toFixed(2)}</span>` : ''}<small class="lc">${esc(l.note)}</small></li>`).join('') || '<li class="lg">还没有操作。</li>';
+    $('tr-rules').innerHTML = ['<b>模拟账户，不下真实订单。</b>程序每 8 小时算一张目标仓位表，你照单子手动下。成交价取 OKX 永续，每边扣 0.07% 手续费和滑点，另计资金费。',
+      `<b>趋势</b>：五仓策略当时的持仓，乘 ${R_.parts.trend} 倍。<b>逆散户</b>：散户多空比处在自己过去 15～60 天的高位就做空，低位就做多；OKX、Gate、币安三家平均。<b>强弱差</b>：做多涨势强、资金费低的币，做空相反的，按最近 7 天的平均。`,
+      `同一个币多空先抵掉，再留最大的 ${R_.top} 个，单个币不超过本金 ${Math.round(R_.cap * 100)}%。实际和目标差得超过平均仓位的 ${Math.round(R_.gap * 100)}% 才动，平均每天 3 笔左右。`,
+      '<b>平仓看信号，不看价格跌了多少。</b>每次更新重算目标：信号变弱就减仓，信号反过来、或者被更强的币挤出前 10 就平掉。一半的仓位不到 3 天就平了。按价格跌幅止损的做法都试过，结果更差，所以不用。',
+      `<b>兜底：一个仓位从开仓算起，累计亏到本金的 ${Math.round(R_.loss * 100)}% 就平掉，${R_.ban} 天内不再开同方向。</b>没有它，遇到 LUNA 那样的暴跌会越跌越补，回放里一个币亏掉过本金的 23%；加上后是 8%。它只在每次更新时检查，两次更新之间猛涨猛跌，亏损仍可能超过 ${Math.round(R_.loss * 100)}%。`,
+      '用这套正式代码回放 2022～2026 年，每年收益 +70%、+85%、+117%、+64%、+75%，最大回撤 14%，最久 95 天没创新高。其中 2022 年靠兜底躲过了 LUNA，而兜底是看过这段历史后才加的；没有它是 +46%、回撤 18%。回放偏乐观，按一半的优势估计，年化约 30%、回撤约 25%。',
+      '逆散户这部分近两年在走弱，要继续观察。至少跑一两年，才能判断这套方法是不是真的有效。', '模拟结果不代表实盘表现，不构成投资建议。'].map(x => `<li>${x}</li>`).join('');
+    draw(); hold();
+    setInterval(() => { if (old()) draw(); }, 6e4);
+  }
+  $('tr-cap').value = cap || '';
+  $('tr-cap').addEventListener('input', e => {
+    const t = e.target.value.replace(/[,，\s]/g, ''), v = +t, bad = t !== '' && !(v > 0 && isFinite(v));
+    e.target.setAttribute('aria-invalid', String(bad)); if (bad) return;
+    cap = v || 0; store.set('cd-tcap', cap ? String(cap) : ''); draw(); hold();
+  });
+  $('tr-list').addEventListener('click', e => {
+    const b = e.target.closest('[data-tr]'); if (!b) return;
+    const s = done(), y = b.dataset.tr; store.set('cd-tdone', JSON.stringify({g: P.updated, s: s.includes(y) ? s.filter(x => x !== y) : [...s, y]})); draw();
+    const n = [...$('tr-list').querySelectorAll('[data-tr]')].find(x => x.dataset.tr === y); if (n) n.focus();
+  });
 }
 
 // ---- 仓位计算器：打分、开仓和退出条件同纸上“超级账户”（2026-12-22 由矩阵改来）；每笔 1.5%、最多 5 仓是按手动小本金回测定的，和纸上账户不同 ----
@@ -1574,7 +1663,7 @@ renderWhales();
   const goCalc = id => { show('calc'); const x = $(id); if (x) x.scrollIntoView({block: 'start'}); };
   const drawTodo = () => {
     const box = $('ov-todo'), old = Date.now() - day0.getTime() > 10 * H1, nx = [0, 8, 16, 24].map(h => { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, 5); }).find(t => t > Date.now());
-    const head = `<div class="ph"><h2>今天要做什么</h2><span class="hint">超级分 ${hm(day0.getTime())} 更新，下次约 ${hm(nx).slice(6)}</span></div>`;
+    const head = `<div class="ph"><h2>五仓策略今天要做什么</h2><span class="hint">超级分 ${hm(day0.getTime())} 更新，下次约 ${hm(nx).slice(6)}</span></div>`;
     if (!ready) { box.innerHTML = head + `<p class="lg">${esc(where || '正在读取保存的持仓…')}</p>`; return; }
     const L = [], b = (a, k, t, m) => `<button type="button" class="bt${m ? ' m' : ''}" data-t="${a}" data-k="${esc(k)}">${t}</button>`;
     const side = p => `${esc(p.sym)} ${p.dir > 0 ? '多单' : '空单'}`, qt = v => f6(+v.toPrecision(4));
@@ -1778,7 +1867,7 @@ $('foot').textContent = `生成于 ${D.generated_utc} UTC，采集用时 ${D.ela
 
 // ---- 交互 ----
 const subs = ['matrix', 'super', 'combo'];   // “数据分析”里的三种评分，网址用各自的名字
-const views = ['overview', 'data', 'levels', 'options', 'cftc', 'whales', 'paper', 'calc', 'market'];
+const views = ['overview', 'trio', 'data', 'levels', 'options', 'cftc', 'whales', 'paper', 'calc', 'market'];
 const show = h => {
   const rule = h === 'rules';                // 原来的“规则与跟踪”页，现在在总览最下面
   if (h === 'data') h = subs.includes(store.get('cd-data')) ? store.get('cd-data') : 'matrix';
@@ -1814,6 +1903,7 @@ const pick = e => {
 const detailRO = new ResizeObserver(() => drawCharts());
 detailRO.observe($('detail'));
 detailRO.observe($('v-paper'));
+detailRO.observe($('v-trio'));
 detailRO.observe($('v-market'));
 addEventListener('claude:export', e => e.detail.setRows('#matrix', coins.map(c => ({币种: c.sym, 层级: c.tier === 'watch' ? '候补' : '核心', 价格: price(c.price), '24h': pc(c.chg24), '7 天': pc(c.chg7d), '30 天': pc(c.chg30d), 总分: c.score.total, 结论: c.score.verdict, ...Object.fromEntries(KEYS.map(k => [k[1], `${chipTxt(c.score.items[k[0]])} ${c.score.why[k[0]] || ''}`]))}))));
 

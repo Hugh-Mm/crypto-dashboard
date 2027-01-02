@@ -56,6 +56,15 @@ def main(full):
     except Exception as e:
         bad = [f"没核对成（{type(e).__name__}）"]
     print("规则冻结：", "和冻结时一致" if not bad else "规则被改动 " + "、".join(bad))
+    x = d.get("paper_trio")
+    if x:
+        put = lambda q: f"{q['act']} {q['sym']}" + (f" 到本金 {abs(q['to']) * 100:.1f}%" if q["to"] else " 全部") + ("（触发兜底）" if q.get("lost") else "")
+        print(f"三合一（每日单子）：${x['equity']:.2f}（{x['pnl_pct']:+.2f}%），最大回撤 {x['max_dd']:.2f}%，总仓位 {x['lev'] or 0:.2f} 倍（多 {x['longs'] * 100:.0f}%｜空 {x['shorts'] * 100:.0f}%）", *x["warn"])
+        print("  这次要下的单：" + ("；".join(map(put, x["orders"])) or ("不用下单" if x["fresh"] else "数据没取全，仓位不动")))
+        print("  做完后的仓位：" + ("，".join(f"{p['sym']} {side(p['dir'])} {abs(p['w']) * 100:.1f}%" for p in sorted(x["positions"], key=lambda p: -abs(p["w"]))) or "空仓"))
+        past = [l for l in new("paper_trio") if l["t"] != x["updated"]]
+        if past:
+            print("  上一份汇报之后、这次之前的单：" + "；".join(f"{bj(l['t'])} {l['sym']} {l['act']} {l['note']}" for l in past))
     mine(S, {s: c["price"] for s, c in C.items()})
     for k, n in (("paper_five", "五仓策略"), ("paper_c5", "组合加码")):
         x = d.get(k)
@@ -89,7 +98,7 @@ def main(full):
         print(f"新对冲：{y['pnl_pct']:+.2f}%，回撤 {y['max_dd']:.1f}%，多 {s2(1)}｜空 {s2(-1)}" + (f"，同期旧对冲 {q['hedge']['ret']:+.2f}%" if q else ""), *y["warn"])
     ref = [(k, r) for k, r in R.items() if k not in ("paper_five", "paper_c5", "paper_hedge", paper.HEDGE2, paper.BOTH, *paper.ZONE2)]
     print("参考：" + "，".join(f"{r['name']}{r['ret']:+.2f}%" + (f"(${d[k]['equity']:.0f}/{len(d[k]['positions'])}笔/回撤{r['dd']:.1f}%)" if full and d.get(k) else "") for k, r in ref))
-    bad = [f"{c['sym']} 只有 {c['score']['n']} 项" for c in d["coins"] if c["score"]["n"] < 9] + [k for k in ("macro_view", "hl_whales", "cftc") if not d["market"].get(k)] + [f"{k} 无结果" for k, *_ in paper.ACCOUNTS if not d.get(k)] + ([] if d.get("super") else ["超级评分"])
+    bad = [f"{c['sym']} 只有 {c['score']['n']} 项" for c in d["coins"] if c["score"]["n"] < 9] + [k for k in ("macro_view", "hl_whales", "cftc") if not d["market"].get(k)] + [f"{k} 无结果" for k, *_ in paper.ACCOUNTS if not d.get(k)] + ([] if d.get("super") else ["超级评分"]) + ([] if d.get("paper_trio") else ["三合一账户"])
     print("数据缺失：", bad or "无")
     if full:
         core = [r for r in S.values() if r["tier"] != "watch"]

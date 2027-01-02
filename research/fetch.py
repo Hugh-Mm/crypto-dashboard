@@ -54,6 +54,11 @@ def klines(kind, sym, bar, m):
         r = []
         for d in range(1, calendar.monthrange(*map(int, m.split("-")))[1] + 1):
             r += rows(f"data/{kind}/daily/klines/{sym}/{bar}/{sym}-{bar}-{m}-{d:02d}.zip") or []
+    elif r and bar == "4h":                                # 月文件偶尔缺几天（22 个币的 2022-02-26～28、04-01～02 都没有），用日文件补
+        have, first = {ms(x[0]) // DAY for x in r if x[0].isdigit()}, calendar.timegm(time.strptime(m, "%Y-%m")) // 86_400
+        for d in range(calendar.monthrange(*map(int, m.split("-")))[1]):
+            if first + d not in have:
+                r += rows(f"data/{kind}/daily/klines/{sym}/{bar}/{sym}-{bar}-{m}-{d + 1:02d}.zip") or []
     return [x for x in r or [] if x[0].isdigit()]
 
 

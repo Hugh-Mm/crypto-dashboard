@@ -1,6 +1,6 @@
 """python3 test_freeze.py：规则冻结期（到 paper.FREEZE["until"]）内，核对五仓策略的规则没有被改动。
 
-另外核对 freeze.json：所有账户用到的规则函数和常量的指纹（2026-12-24 起 13 个账户全部冻结）。
+另外核对 freeze.json：所有账户用到的规则函数和常量的指纹（2026-12-24 起 13 个账户全部冻结；2027-01-02 加入的三合一账户从加入起冻结）。
 修错后运行 python3 test_freeze.py update "原因"，会更新指纹并记下日期和原因。
 
 失败时不要改这里的数字让它通过：先告诉用户改了什么、为什么；用户同意提前解冻，才更新下面的值，
@@ -16,6 +16,7 @@ FUNCS = {
     "paper.py": ["atr_closed", "new_state", "_reduce", "_fund", "replay", "_gross", "_equity", "_whale_bar", "heat", "combo", "time_limits", "run", "run_whale"],
     "hedge.py": ["week", "universe", "strength", "_rank", "book", "targets", "enough", "due", "run", "run_both", "fetch"],
     "superscore.py": ["row", "tested"],
+    "trio.py": ["pctile", "crowd", "crowd_weights", "spread_weights", "mean", "trend_weights", "blend", "pick", "plan", "run", "candidates", "universe", "daily", "signals", "step"],
     "levels.py": None,
     "macro.py": ["sign", "verdict", "corr", "rates", "fund_position", "commodity", "kalshi", "tone", "fed_view", "crypto_view"],
     "whales.py": ["is_crypto", "_window", "aggregate", "coin_view"],

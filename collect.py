@@ -15,7 +15,7 @@
 """
 import json, math, os, sys, time, urllib.request, urllib.error, datetime as dt
 from concurrent.futures import ThreadPoolExecutor
-import levels, options_mod, exchanges, whales, merge, paper, hedge, macro, overview, superscore
+import levels, options_mod, exchanges, whales, merge, paper, hedge, trio, macro, overview, superscore
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -1096,6 +1096,22 @@ def main():
     if pviews.get(paper.MAIN):                   # 页面的平仓表只带最近 50 笔，“有没有照规则做”要冻结后的全部
         pviews[paper.MAIN]["frozen_closed"] = paper.frozen_closed(pstates[paper.MAIN])
 
+    # 三合一账户（trio.py）：趋势部分用五仓账户这次的持仓，另外两部分自己取数。不在 paper.ACCOUNTS 里，出错也不影响别的账户
+    def run_trio():
+        p = lambda f: os.path.join(STATE, f)
+        def names():
+            ex = excluded_ids()
+            return trio.candidates(markets, okx_swap_tk, lambda r: r["id"] in ex or looks_excluded(r))
+        ls = paper.load(p("trio_ls.json")) or {}        # 读不出来就报错，不当成空的：过期的历史拿不回来
+        st, v, data = trio.step(paper.load(p(trio.FILE)), pstates.get(paper.MAIN) or paper.load(p("paper_five.json")), load_json(p("trio_data.json"), {}), ls, okx, names,
+                                int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), log)
+        exchanges._save(p("trio_ls.json"), ls)
+        exchanges._save(p("trio_data.json"), data)
+        return st, v
+    tstate, tview = safe(run_trio, (None, None), trio.NAME)
+    for w in (tview or {}).get("warn", []):
+        log(f"  [paper] {trio.NAME}：{w}")
+
     ranking = sorted(info.values(), key=lambda e: e["rank30"])
     now = dt.datetime.now(dt.timezone.utc)
     out = {
@@ -1115,6 +1131,8 @@ def main():
         "paper_cmp": safe(lambda: paper.compare({k: v for k, v in pstates.items() if v}), None, "paper compare"),
         "paper_pair": safe(lambda: hedge.race(five=pstates[paper.MAIN], hedge=pstates[paper.HEDGE], both=pstates[paper.BOTH]), None, "paper pair"),
         "paper_hedges": safe(lambda: hedge.race(hedge=pstates[paper.HEDGE], new=pstates[paper.HEDGE2]), None, "paper hedges"),
+        trio.KEY: tview,
+        "trio_cmp": safe(lambda: hedge.race(trio=tstate, five=pstates[paper.MAIN], hedge=pstates[paper.HEDGE], both=pstates[paper.BOTH]), None, "trio compare"),
         "elapsed_s": round(time.time() - t0),
     }
     slog = os.path.join(DATA, "super_log.json")
@@ -1126,6 +1144,8 @@ def main():
     for key, fname, *_ in paper.ACCOUNTS:  # 和页面数据一起保存；中途出错时账户状态不变，下次从上次检查的时间补查
         if pstates[key]:
             save_json(os.path.join(STATE, fname), pstates[key])
+    if tstate:
+        save_json(os.path.join(STATE, trio.FILE), tstate)
     with open(os.path.join(DATA, "bars.json"), "w") as f:   # 单独存，不进每日历史
         json.dump({k: v for k, v in bars.items() if v}, f, separators=(",", ":"))
     save_json(os.path.join(DATA, "latest.json"), out)
