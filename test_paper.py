@@ -18,6 +18,17 @@ def coin(sym="BTC", total=-4, atr=5.0, tier="core", n=9):
     return {"sym": sym, "tier": tier, "atr": atr, "total": total, "n": n}
 
 
+def okx_api(n, high={}, lost=(), hide=lambda kind, i: False):
+    """假的 OKX K 线接口，翻页方式和真的一样。第 i 根从 T0 + i × 5 分钟开始，价格都是 100，最新的第 n 根还没收盘。
+    high：{i: 最高价}；lost：交易所没有的；hide(接口, i)：交易所有、但这次没返回的。"""
+    def get(path):
+        kind, q = path.split("?")[0].split("/")[-1], dict(x.split("=") for x in path.split("?")[1].split("&"))
+        rows = [[str(T0 + i * P.BAR), "100", str(high.get(i, 100)), "100", "100", "0", "0", "0", "0" if i == n else "1"]
+                for i in range(n, -400, -1) if i not in lost and not hide(kind, i) and T0 + i * P.BAR < int(q.get("after", 1 << 60))]
+        return rows[:int(q["limit"])]
+    return get
+
+
 def step(st, coins, now, rows=(), last=100.0, funding=()):
     st = copy.deepcopy(st)
     gb = lambda s, since: bars(since if since is not None else now // P.BAR * P.BAR, rows, last)
@@ -130,6 +141,45 @@ class T(unittest.TestCase):
         s2, v = P.run(copy.deepcopy(st), [coin(total=3)], T0 + 12 * H, bad, lambda s, t: [])
         self.assertEqual(s2["positions"]["BTC"]["checked"], st["positions"]["BTC"]["checked"])
         self.assertTrue(v["warn"])
+
+    def live(self, f, st, n, **k):
+        """取数也用正式代码：第 n 根 K 线时更新一次。f：P.run 或 P.run_whale。"""
+        return f(copy.deepcopy(st), [coin()], T0 + n * P.BAR, lambda s, t: P.okx_bars(okx_api(n, **k), s, t), lambda s, t: [])
+
+    HIT = ((P.run, "止损"), (P.run_whale, "反弹补满"))       # 空单遇到最高价 111 时各自会发生的事
+
+    def test_missing_bar_keeps_checking(self):
+        """交易所正好缺 checked 那一根（停机、维护）：当作没有成交，后面的照样查。"""
+        for f, act in self.HIT:
+            for lost in ({0}, set(range(-3, 40)), {0, 20, 21}):
+                with self.subTest(f.__name__, lost=lost):
+                    st, _ = self.live(f, None, 0)
+                    self.assertEqual(st["positions"]["BTC"]["checked"], T0)
+                    hit, v = self.live(f, st, 96, high={50: 111}, lost=lost)
+                    self.assertEqual((hit["log"][-1]["act"], hit["log"][-1]["t"]), (act, P.iso(T0 + 50 * P.BAR)))
+                    self.assertIn("没有 K 线", v["warn"][0])         # 跳过了哪一段要说出来
+                    st, _ = self.live(f, st, 96, lost=lost)          # 没碰到时进度往前走，下次不再停在缺口上
+                    self.assertEqual(st["positions"]["BTC"]["checked"], T0 + 96 * P.BAR)
+                    self.assertEqual(self.live(f, st, 192, lost=lost)[1]["warn"], [])
+
+    def test_partial_response_is_not_a_gap(self):
+        """接口只返回了一部分：不处理，恢复后从原来的地方补查，没返回的那段里的止损照样算。"""
+        old = lambda kind: kind == "history-candles"
+        part = {"第一页很短，往前翻是空的": lambda kind, i: old(kind) or i < 90,
+                "历史接口没跟上：checked 前后都有 K 线，但两页接不上": lambda kind, i: i >= 0 if old(kind) else i < 90,
+                "第一页漏了 checked 起的一段，历史接口没跟上": lambda kind, i: i >= 0 if old(kind) else 0 <= i < 60,
+                "checked 那根在，后面漏了一段，历史接口没跟上": lambda kind, i: i >= 40 if old(kind) else 40 <= i < 60}
+        for f, act in self.HIT:
+            st, _ = self.live(f, None, 0)
+            for name, hide in part.items():
+                with self.subTest(f.__name__, name=name):
+                    same, v = self.live(f, st, 96, high={50: 111}, hide=hide)
+                    self.assertEqual(same["positions"], st["positions"])
+                    self.assertIn("本次不处理", v["warn"][0])
+                    hit, _ = self.live(f, same, 97, high={50: 111})
+                    self.assertEqual((hit["log"][-1]["act"], hit["log"][-1]["t"]), (act, P.iso(T0 + 50 * P.BAR)))
+            hit, v = self.live(f, st, 96, high={50: 111}, hide=lambda kind, i: not old(kind) and 0 <= i < 60)      # 第一页漏了、历史接口有：补上再查
+            self.assertEqual((hit["log"][-1]["act"], hit["log"][-1]["t"], v["warn"]), (act, P.iso(T0 + 50 * P.BAR), []))
 
     def test_dropped_from_list(self):
         st, _ = self.open()

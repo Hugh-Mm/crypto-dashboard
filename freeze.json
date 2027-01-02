@@ -11,8 +11,8 @@
   "paper.py:heat": "6c2977460fc5",
   "paper.py:combo": "72431ce1b9ea",
   "paper.py:time_limits": "a1ad2c936d26",
-  "paper.py:run": "451d896f4caf",
-  "paper.py:run_whale": "69cb6cd6c5da",
+  "paper.py:run": "037f883d90e3",
+  "paper.py:run_whale": "1b875507eee7",
   "paper.py:START_EQUITY": "20000.0",
   "paper.py:MAX_LEV": "5.0",
   "paper.py:ENTRY": "4",
@@ -143,6 +143,14 @@
    "why": "首次冻结：13 个账户全部锁定（用户 2026-12-24 要求）",
    "what": [
     "全部"
+   ]
+  },
+  {
+   "date": "2027-01-02 11:06",
+   "why": "修错，不是改规则：交易所正好缺上次检查（checked）那一根 5 分钟 K 线时（停机、维护），run、run_whale 每次更新都报“K 线不连续”，checked 不再前进，持仓从此不查止损、止盈、分数退出。改在取数函数 okx_bars（不算规则，没有指纹）：遇到空缺向历史接口核对，同一次返回里缺口前后两根挨着，才当作没有成交、接着往后查；接不上按没取全处理，仍然不查。run、run_whale 只各加一行，把缺了哪一段写进页面提示，拦截条件没动。开仓、退出、仓位规则没有改；用真实行情跑 13 个账户，没有缺口时结果和改之前完全相同",
+   "what": [
+    "paper.py:run",
+    "paper.py:run_whale"
    ]
   }
  ]
