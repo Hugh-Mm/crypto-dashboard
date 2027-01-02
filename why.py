@@ -108,8 +108,8 @@ def spread_line(s, x, data):
 class Look:
     """这次更新的全貌：每个币三部分各多少、合计、名次。用的函数和输入同 trio.step。"""
 
-    def __init__(self, st, v, data, ls, five, now):
-        self.data, self.ls, self.five, self.now, self.order = data, ls, five, now, data.get("syms") or []
+    def __init__(self, st, v, data, ls, five, now, m=1.0):
+        self.data, self.ls, self.five, self.now, self.order, self.m = data, ls, five, now, data.get("syms") or [], m
         self.ok = v.get("goal") is not None
         sig = trio.signals(ls, self.order[:max(trio.CROWD)], now)[0]
         self.parts = {"trend": trio.trend_weights(five), "crowd": trio.crowd_weights(sig, data.get("vol") or {}, self.order), "spread": trio.mean(list((data.get("books") or {}).values())[-trio.DAYS:])} if self.ok else {}
@@ -148,7 +148,9 @@ def say_open(C, s, b):
     if C.k > 1.005:
         t += f"。只做最大的 {trio.TOP} 个，后面那些的份额分给它们，放大 {C.k:.2f} 倍是 {sg(big)}"
     if abs(big) > trio.CAP + 1e-9:
-        t += f"，超过单个币 {trio.CAP * 100:.0f}% 的上限"
+        t += f"，超过单个币 {trio.CAP * 100:.0f}% 的上限" + (f"，只算 {trio.CAP * 100:.0f}%" if C.m != 1 else "")
+    if C.m != 1:
+        t += f"。这个账户再乘 {C.m:g} 倍"
     brief = f"合计 {sg(x['sum'])}（" + "、".join(f"{n} {sg(y)}" for n, y in zip(NAMES.values(), x["parts"])) + f"），排第 {x['rank']}"
     return t + f"，所以开{side(b)}到本金的 {pc(b)}。", brief
 
@@ -190,9 +192,14 @@ def result(c):
 
 
 # ---------- 写进账户 ----------
-def attach(st, v, data, ls, five, now, old):
-    """给这次的每一笔写上原因。old：更新前的 {"notes": {仓位编号: (说明, 依据)}, "closed": 平仓笔数, "log": 操作条数}。"""
-    C, brief = Look(st, v, data, ls, five, now), {}
+def before(st):
+    """更新前的样子，attach 用它认出这次新做了什么：{"notes": {仓位编号: (说明, 依据)}, "closed": 平仓笔数, "log": 操作条数}。"""
+    return {"notes": {p["id"]: (p.get("notes") or [], p.get("why")) for p in st["positions"].values()}, "closed": len(st["closed"]), "log": len(st["log"])} if st else {"notes": {}, "closed": 0, "log": 0}
+
+
+def attach(st, v, data, ls, five, now, old, m=1.0, keep=None):
+    """给这次的每一笔写上原因。old：before(更新前的状态)。m：仓位放大几倍（mix.py 的测试账户）。keep：平仓记录里最近多少笔留详细说明，不给就是 KEEP。"""
+    C, brief = Look(st, v, data, ls, five, now, m), {}
     orders = {o["sym"]: o for o in v["orders"]}
     note = lambda o, act, head, lines, to=None: {"t": v["updated"], "act": act, "from": round(o["from"], 4), "to": round(o["to"] if to is None else to, 4), "price": o["price"], "head": head, "list": lines}
     for c in st["closed"][old["closed"]:]:                 # 这次平掉的
@@ -201,7 +208,7 @@ def attach(st, v, data, ls, five, now, old):
         if c["why"] == "下架" or not o:
             n = {"t": c["closed"], "act": "平" + side(d), "from": None, "to": 0.0, "price": c["exit"], "head": f"连续 {trio.GONE} 天没有行情，当作下架，按最后的价格平掉。", "list": []}
         elif o.get("lost"):
-            n = note(o, "平" + side(d), f"触发兜底：从开仓算起累计亏了现有本金的 {pc(o['lost'])}（含减掉的部分、手续费和资金费），超过 {trio.LOSS * 100:.0f}% 的线，不管信号直接平掉。{bj(now + trio.BAN * trio.DAY)} 以前不再做{side(d)}。", C.lines(s, first), 0.0)
+            n = note(o, "平" + side(d), f"触发兜底：从开仓算起累计亏了现有本金的 {pc(o['lost'])}（含减掉的部分、手续费和资金费），超过 {trio.LOSS * m * 100:g}% 的线，不管信号直接平掉。{bj(now + trio.BAN * trio.DAY)} 以前不再做{side(d)}。", C.lines(s, first), 0.0)
             brief[s] = ""                                  # 操作记录里已经写明是兜底
         else:
             label, head, brief[s] = say_close(C, s, o["from"], first, o["to"])
@@ -233,7 +240,7 @@ def attach(st, v, data, ls, five, now, old):
     for q in v["positions"]:
         p = st["positions"][q["sym"]]
         q.update(notes=p.get("notes") or [], sum_in=((p.get("why") or {}).get("open") or {}).get("sum"), sum=C.snap(q["sym"])["sum"] if C.ok else None, lost=-q["net"] / v["equity"])
-    for c in sorted(st["closed"], key=lambda c: c["closed"])[:-KEEP]:
+    for c in sorted(st["closed"], key=lambda c: c["closed"])[:-(keep or KEEP)]:
         c.pop("notes", None)
     v["signals"], v["gap_now"] = table(C, v, orders), C.gap
 
@@ -260,8 +267,7 @@ def table(C, v, orders):
 
 def step(st, five, data, ls, okx, syms, now, get_bars, get_funding, log=print):
     """trio.step 加说明。交易部分完全照旧，参数和返回也一样。"""
-    old = {"notes": {p["id"]: (p.get("notes") or [], p.get("why")) for p in st["positions"].values()}, "closed": len(st["closed"]), "log": len(st["log"])} if st else {"notes": {}, "closed": 0, "log": 0}
-    seen = {}
+    old, seen = before(st), {}
 
     def get(path):                                         # 日线和资金费率留一份给 facts 用，不多发请求
         if path not in seen:

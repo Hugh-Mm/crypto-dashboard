@@ -15,7 +15,7 @@
 """
 import json, math, os, sys, time, urllib.request, urllib.error, datetime as dt
 from concurrent.futures import ThreadPoolExecutor
-import levels, options_mod, exchanges, whales, merge, paper, hedge, trio, why, macro, overview, superscore
+import levels, options_mod, exchanges, whales, merge, paper, hedge, trio, why, mix, macro, overview, superscore
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -1097,14 +1097,16 @@ def main():
         pviews[paper.MAIN]["frozen_closed"] = paper.frozen_closed(pstates[paper.MAIN])
 
     # 数王策略（trio.py，原名三合一）：趋势部分用五仓账户这次的持仓，另外两部分自己取数；why.step = trio.step 加上每一笔的原因。不在 paper.ACCOUNTS 里，出错也不影响别的账户
+    tx = {}                                      # 这次用到的时间、强弱差、多空比和五仓账户，下面的测试账户接着用
     def run_trio():
         p = lambda f: os.path.join(STATE, f)
         def names():
             ex = excluded_ids()
             return trio.candidates(markets, okx_swap_tk, lambda r: r["id"] in ex or looks_excluded(r))
         ls = paper.load(p("trio_ls.json")) or {}        # 读不出来就报错，不当成空的：过期的历史拿不回来
-        st, v, data = why.step(paper.load(p(trio.FILE)), pstates.get(paper.MAIN) or paper.load(p("paper_five.json")), load_json(p("trio_data.json"), {}), ls, okx, names,
-                                int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), log)
+        five, now = pstates.get(paper.MAIN) or paper.load(p("paper_five.json")), int(time.time() * 1000)
+        st, v, data = why.step(paper.load(p(trio.FILE)), five, load_json(p("trio_data.json"), {}), ls, okx, names, now, once("bars", paper.okx_bars), once("fund", paper.okx_funding), log)
+        tx.update(now=now, look=(data, ls, five))
         exchanges._save(p("trio_ls.json"), ls)
         exchanges._save(p("trio_data.json"), data)
         v["px"] = {s: float(t["last"]) for s in {*v["order"], *(q["sym"] for q in v["positions"])} for t in [okx_swap_tk.get(f"{s}-USDT-SWAP")] if t and float(t["last"] or 0) > 0}      # 只给页面算用户自己的盈亏用：策略平掉了、用户还拿着的币也要有价格
@@ -1112,6 +1114,19 @@ def main():
     tstate, tview = safe(run_trio, (None, None), trio.NAME)
     for w in (tview or {}).get("warn", []):
         log(f"  [paper] {trio.NAME}：{w}")
+
+    # 数王策略的三个测试账户（mix.py）：数王部分照用上面算好的目标，组合加码部分和 paper_c5 的信号、参数一样
+    def run_mix(fname, m, share):
+        now, entry, least = tx.get("now") or int(time.time() * 1000), *next(a[3:] for a in paper.ACCOUNTS if a[0] == mix.C5)
+        pin = [{"sym": c["sym"], "tier": c["tier"], "atr": c["atr1d_closed"], "total": t, "n": n, "rank": c.get("rank30"), "trend": c["score"]["items"].get("trend")} for c in coins for t, n in [signal(mix.C5, c)]]
+        b, f = once("bars", paper.okx_bars), once("fund", paper.okx_funding)
+        return mix.step(paper.load(os.path.join(STATE, fname)), m, share, (tview or {}).get("goal"), now, b, f, lambda x: paper.run(x, pin, now, b, f, entry, least, **paper.OPTS[mix.C5]),
+                        {c["sym"]: c["score"] for c in coins}, tx.get("look"), log)
+    mstates, mviews = {}, {}
+    for key, fname, name, m, share in mix.ACCOUNTS:
+        mstates[key], mviews[key] = safe(lambda: run_mix(fname, m, share), (None, None), name)
+        for w in (mviews[key] or {}).get("warn", []):
+            log(f"  [paper] {name}：{w}")
 
     ranking = sorted(info.values(), key=lambda e: e["rank30"])
     now = dt.datetime.now(dt.timezone.utc)
@@ -1134,6 +1149,8 @@ def main():
         "paper_hedges": safe(lambda: hedge.race(hedge=pstates[paper.HEDGE], new=pstates[paper.HEDGE2]), None, "paper hedges"),
         trio.KEY: tview,
         "trio_cmp": safe(lambda: hedge.race(trio=tstate, five=pstates[paper.MAIN], hedge=pstates[paper.HEDGE], both=pstates[paper.BOTH]), None, "trio compare"),
+        **mviews,
+        "mix_cmp": safe(lambda: hedge.race(king=tstate, **mstates, c5=pstates[mix.C5]), None, "mix compare"),
         "elapsed_s": round(time.time() - t0),
     }
     slog = os.path.join(DATA, "super_log.json")
@@ -1147,6 +1164,9 @@ def main():
             save_json(os.path.join(STATE, fname), pstates[key])
     if tstate:
         save_json(os.path.join(STATE, trio.FILE), tstate)
+    for key, fname, *_ in mix.ACCOUNTS:
+        if mstates[key]:
+            save_json(os.path.join(STATE, fname), mstates[key])
     with open(os.path.join(DATA, "bars.json"), "w") as f:   # 单独存，不进每日历史
         json.dump({k: v for k, v in bars.items() if v}, f, separators=(",", ":"))
     save_json(os.path.join(DATA, "latest.json"), out)

@@ -1,7 +1,7 @@
 """打印定时汇报的要点（时间为北京时间）。python3 report.py full 为每天一次的完整版，和一天前比；不加 full 和上一次更新比。旧数据取自 git 历史里的 data/latest.json。"""
 import datetime as dt, json, re, subprocess, sys
 
-import paper
+import mix, paper
 
 bj = lambda t: (dt.datetime.strptime(t, "%Y-%m-%d %H:%M") + dt.timedelta(hours=8)).strftime("%m-%d %H:%M")
 sh = lambda *a: subprocess.run(a, capture_output=True, text=True).stdout
@@ -65,6 +65,8 @@ def main(full):
         past = [l for l in new("paper_trio") if l["t"] != x["updated"]]
         if past:
             print("  上一份汇报之后、这次之前的单：" + "；".join(f"{bj(l['t'])} {l['sym']} {l['act']} {l['note']}" for l in past))
+    if any(d.get(k) for k, *_ in mix.ACCOUNTS):
+        print("数王的测试账户：" + "，".join(f"{n} {v['pnl_pct']:+.2f}%/回撤{v['max_dd']:.1f}%" if (v := d.get(k)) else f"{n} 这次没算出来" for k, _, n, *_ in mix.ACCOUNTS))
     mine(S, {s: c["price"] for s, c in C.items()})
     for k, n in (("paper_five", "五仓策略"), ("paper_c5", "组合加码")):
         x = d.get(k)

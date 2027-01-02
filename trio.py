@@ -113,9 +113,9 @@ def act(a, b):
     return "反手做" + side(b) if a * b < 0 else ("加" if abs(b) > abs(a) else "减") + side(b)
 
 
-def run(st, goal, now, get_bars, get_funding, start=paper.START_EQUITY):
-    """结资金费、按现价算权益，再照单子调仓。goal：目标占比，数据没取全时为 None（只更新盈亏、检查兜底，别的仓位不动）。返回 (新状态, 页面数据)。"""
-    st = st or paper.new_state(now, start)
+def run(st, goal, now, get_bars, get_funding, start=paper.START_EQUITY, loss=None):
+    """结资金费、按现价算权益，再照单子调仓。goal：目标占比，数据没取全时为 None（只更新盈亏、检查兜底，别的仓位不动）。loss：兜底线，不给就是 LOSS；仓位放大的测试账户（mix.py）跟着放大。返回 (新状态, 页面数据)。"""
+    st, loss = st or paper.new_state(now, start), LOSS if loss is None else loss
     warn, last, gone = [], {}, []
 
     def price(sym, since):
@@ -148,7 +148,7 @@ def run(st, goal, now, get_bars, get_funding, start=paper.START_EQUITY):
     eq = paper._equity(st)
     weight = lambda s: st["positions"][s]["dir"] * st["positions"][s]["qty"] * st["positions"][s]["last"] / eq if s in st["positions"] else 0.0
     lost = {s: (p["realized"] + p["dir"] * (p["last"] - p["entry"]) * p["qty"] - p["fees"] - p["funding"]) / eq for s, p in st["positions"].items() if s in last} if eq > 0 else {}
-    lost = {s: -x for s, x in lost.items() if x < -LOSS}         # 碰到兜底的仓位：累计亏了本金的多少，含已经平掉的部分
+    lost = {s: -x for s, x in lost.items() if x < -loss}         # 碰到兜底的仓位：累计亏了本金的多少，含已经平掉的部分
     for s in lost:
         st["stops"][f"{s}:{st['positions'][s]['dir']}"] = now
     if goal is not None:
@@ -197,7 +197,7 @@ def run(st, goal, now, get_bars, get_funding, start=paper.START_EQUITY):
         q["w"], q["pct"] = q["dir"] * q["notional"] / eq, q["net"] / st["positions"][q["sym"]]["eq0"] * 100
     longs = sum(q["w"] for q in v["positions"] if q["dir"] > 0)
     v.update(heat=None, heat_pct=None, orders=orders, made=st.get("made"), fresh=goal is not None, longs=longs, shorts=longs - sum(q["w"] for q in v["positions"]))
-    v["rules"].update(style="trio", parts=PARTS, top=TOP, cap=CAP, gap=GAP, loss=LOSS, ban=BAN)
+    v["rules"].update(style="trio", parts=PARTS, top=TOP, cap=CAP, gap=GAP, loss=loss, ban=BAN)
     return st, v
 
 

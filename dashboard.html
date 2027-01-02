@@ -180,7 +180,7 @@ th.l,td.l,th:first-child,td:first-child{text-align:left}
 
 .wy{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);font-size:13.5px;line-height:1.6}.wy p+p{margin-top:4px}.wy p:first-child b{font-size:14px;margin-right:8px}.wy ul{margin:6px 0 0;padding-left:18px;color:var(--mute)}.wy li{margin:4px 0}.wy li b{color:var(--ink);font-weight:600}.wy summary,.wy+details>summary{cursor:pointer;padding:8px 0;font-size:13px;color:var(--mute)}.wy details ul{margin-top:0}
 .cl{border-top:1px solid var(--line);padding-bottom:4px}.cl:first-child{border-top:0}.cl[open]{padding-bottom:16px}.cl>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;min-height:44px;cursor:pointer;list-style:none}.cl>summary::-webkit-details-marker{display:none}.cl>summary>span:first-child::before{content:"▸";display:inline-block;width:1.1em;color:var(--mute)}.cl[open]>summary>span:first-child::before{content:"▾"}.cl>summary>span:nth-child(even){text-align:right}
-#kg-sig tr.bu{background:var(--rup)}#kg-sig tr.be{background:var(--rdn)}#kg-sig td:last-child{white-space:normal;min-width:130px;font-size:13px}
+#kg-vs .ct th:nth-child(1),#kg-two .ct th:nth-child(1){width:32%}#kg-vs .ct th:nth-child(n+2),#kg-two .ct th:nth-child(n+2){width:17%}#kg-sig tr.bu{background:var(--rup)}#kg-sig tr.be{background:var(--rdn)}#kg-sig td:last-child{white-space:normal;min-width:130px;font-size:13px}
 #pp-seg,#pp-ref,#pp-z2s{max-width:100%;overflow-x:auto}#pp-seg button,#pp-ref button,#pp-z2s button{flex:none;white-space:nowrap}
 @media(min-width:601px){.ppt td,.ppt th{font-size:12.5px;padding:7px 3px}}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
@@ -450,15 +450,18 @@ footer{font-size:12.5px;color:var(--mute);padding-bottom:24px}
   </section>
 
   <section id="v-king" hidden>
+    <div class="seg s4" id="kg-seg" role="group" aria-label="数王策略的账户" style="margin-bottom:12px" hidden></div>
     <p class="act" id="kg-lede" style="margin:0 0 12px"></p>
+    <div class="panel" id="kg-vs" style="margin-bottom:16px" hidden></div>
     <div id="kg-warn"></div>
     <div class="kpis wk" id="kg-kpi" style="margin-top:0"></div>
+    <div class="panel" id="kg-two" style="margin-top:16px" hidden></div>
     <div class="panel" style="margin-top:16px"><div class="ph"><h2>当前持仓</h2><span class="hint">模拟盘，不下真实订单 · 成交价取 OKX 永续</span></div><div id="kg-pos"></div></div>
     <div class="panel" style="margin-top:16px"><div class="ph"><h2>已平仓记录</h2><span class="hint" id="kg-clh"></span></div><div id="kg-closed"></div></div>
     <div class="two" style="margin-top:16px">
       <div class="stack">
         <div class="panel"><div class="ph"><h2>权益曲线</h2><span class="hint" id="kg-cvh"></span></div><div class="chart" style="margin-top:0"><div id="ch-king"></div></div></div>
-        <div class="panel"><div class="ph"><h2>和其他策略比</h2><span class="hint" id="kg-cmh"></span></div><div id="kg-cmp"></div></div>
+        <div class="panel" id="kg-oth"><div class="ph"><h2>和其他策略比</h2><span class="hint" id="kg-cmh"></span></div><div id="kg-cmp"></div></div>
       </div>
       <div class="panel"><h2>最近操作</h2><ul class="fp sc" id="kg-log" style="max-height:420px" tabindex="0" aria-label="最近操作"></ul></div>
     </div>
@@ -661,8 +664,9 @@ $('kpis').innerHTML = kpis.map(k => `<div class="kpi"><span>${esc(k[0])}</span><
       ${line('权益', x => `<b>$${x.equity.toLocaleString('en-US', x.equity < 1000 ? {minimumFractionDigits: 2, maximumFractionDigits: 2} : {maximumFractionDigits: 0})}</b>`)}${line('盈亏', x => `<span class="${cls(x.pnl)}">${pc(x.pnl_pct, 2)}</span>`)}${line('持仓', x => `${x.positions.length} 笔`)}${line('已平仓', x => x.n_closed ? `${x.n_closed} 笔 ${x.wins} 胜` : '0 笔')}</tbody>
       ${syms.length ? `<tbody><tr class="s"><td colspan="${AC.length + 1}">每笔持仓的浮动盈亏</td></tr>${syms.map(y => `<tr><td>${cs(y)}</td>${AC.map(([k]) => { const a = D[k].positions.filter(q => q.sym === y), v = a.reduce((x, q) => x + q.net, 0); return a.length ? `<td>${[...new Set(a.map(q => q.dir))].map(d => `<span class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '多' : '空'}</span>`).join('')} <span class="${cls(v)}">${d2(v, k)}</span></td>` : '<td class="lg">—</td>'; }).join('')}</tr>`).join('')}</tbody>` : ''}</table></div>
       ${!syms.length ? '<p class="lg" style="margin-top:8px">所有账户现在都没有持仓。</p>' : near ? `<p class="lg" style="margin-top:8px">最近的触发价：${esc(near.p.n)}账户 ${esc(near.p.sym)} ${near.k}，还差 ${near.d.toFixed(1)}%。</p>` : ''}`;
+    const K3 = [['paper_king15', '1.5 倍'], ['paper_mix10', '加 10% 组合加码'], ['paper_mix20', '加 20% 组合加码']].filter(a => D[a[0]]);
     const K = D.paper_trio, king = K ? `<div class="dh"><span><span class="lg">数王策略</span> <span class="big">$${K.equity.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span></span><span class="${cls(K.pnl)}"><b>${pc(K.pnl_pct, 2)}</b></span></div>
-      <p class="lg" style="padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line)">测试中。拿着 ${K.positions.length} 个币，总仓位 ${(K.lev || 0).toFixed(2)} 倍，已平仓 ${K.n_closed} 笔。<button type="button" class="go" data-go="king">看持仓和开平仓原因</button></p>` : '';
+      <p class="lg" style="padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line)">测试中。拿着 ${K.positions.length} 个币，总仓位 ${(K.lev || 0).toFixed(2)} 倍，已平仓 ${K.n_closed} 笔。${K3.length ? `<br>同时在测：${K3.map(([k, n]) => `${n} <span class="${cls(D[k].pnl)}" style="white-space:nowrap">${pc(D[k].pnl_pct, 2)}</span>`).join(' · ')}。` : ''}<button type="button" class="go" data-go="king">看持仓和开平仓原因</button></p>` : '';
     $('ov-paper').innerHTML = king + (F5 ? `<div class="dh"><span><span class="lg">五仓策略</span> <span class="big">$${F5.equity.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span></span><span class="${cls(F5.pnl)}"><b>${pc(F5.pnl_pct, 2)}</b></span></div>
       <p class="lg">和你的计算器同一套规则。${F5.positions.length} / ${F5.rules.max_pos || 5} 仓，规则冻结后已平仓 ${F5.n_frozen || 0} / ${(D.freeze || {goal: 200}).goal} 笔。</p>
       <div class="pt">${pin(F5.positions, p => p.sym).map(p => `<div><span><b>${cs(p.sym)}</b> <span class="${p.dir > 0 ? 'up' : 'dn'}">${p.dir > 0 ? '做多' : '做空'}</span>${p.tp1_done ? '（已平一半）' : ''}<small>离${p.tp1_done ? '保本' : ''}止损 ${(Math.abs(p.stop / p.last - 1) * 100).toFixed(1)}%</small></span><span class="${cls(p.net)}">${(p.net >= 0 ? '+' : '−') + '$' + Math.abs(p.net).toFixed(2)}</span></div>`).join('') || '<p class="lg">现在没有持仓。</p>'}</div>` : '') + `<details style="margin-top:10px"${F5 ? '' : ' open'}><summary style="cursor:pointer;padding:11px 0;font-size:14px">其他 ${ref} 个账户（只作参考）</summary>${full}</details>`;
@@ -1124,7 +1128,7 @@ renderWhales();
   const was = {'pp-ref': 'paper_super', 'pp-z2s': 'paper_five3'};      // 参考账户、测试区 2 里这次看过的账户
   [['pp-more', 'pp-ref'], ['pp-z2b', 'pp-z2s']].forEach(([b, k]) => $(b).addEventListener('click', () => { acct = was[k]; draw(); }));
   ['pp-seg', 'pp-ref', 'pp-z2s'].forEach(k => $(k).addEventListener('click', e => { const x = e.target.closest('[data-p]'); if (!x) return; acct = x.dataset.p; if (was[k]) was[k] = acct; draw(); }));
-  if (D.freeze && D.paper_five) { $('pp-frz').hidden = false; $('pp-frz').innerHTML = `<b>全部规则冻结到 ${esc(D.freeze.until)}。</b>原来 13 个账户的开仓、退出、仓位和打分都不再改，只修错。2027-01-02 另加了数王策略（在旁边的标签里），不影响它们。判断以五仓策略为准：冻结后开的单已平仓 ${D.paper_five.n_frozen || 0} / ${D.freeze.goal} 笔，满 ${D.freeze.goal} 笔才判断策略有没有用。`; }
+  if (D.freeze && D.paper_five) { $('pp-frz').hidden = false; $('pp-frz').innerHTML = `<b>全部规则冻结到 ${esc(D.freeze.until)}。</b>原来 13 个账户的开仓、退出、仓位和打分都不再改，只修错。2027-01-02 另加了数王策略和它的三个测试账户（在旁边的标签里），不影响它们。判断以五仓策略为准：冻结后开的单已平仓 ${D.paper_five.n_frozen || 0} / ${D.freeze.goal} 笔，满 ${D.freeze.goal} 笔才判断策略有没有用。`; }
   draw();
 }
 
@@ -1353,54 +1357,93 @@ const TB = {};                                       // 给仓位计算器用：
   });
 }
 
-// ---- 数王策略：每日单子背后的模拟账户。每一笔的原因由 why.py 在当时写好，存在 notes 里，这里只显示 ----
+// ---- 数王策略：每日单子背后的模拟账户，和三个测试账户（mix.py）。每一笔的原因由 why.py、mix.py 在当时写好，存在 notes 里，这里只显示 ----
 {
-  const P = D.paper_trio, W = D.trio_cmp, empty = t => `<p class="lg">${t}</p>`;
+  const W = D.trio_cmp, V = D.mix_cmp, empty = t => `<p class="lg">${t}</p>`;
   const m2 = v => !num(v) ? '—' : '$' + Math.abs(v).toLocaleString('en-US', {maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2, minimumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2}), sm = v => !num(v) ? '—' : (v >= 0 ? '+' : '−') + m2(v);
   const bj = t => new Date(Date.parse(t.replace(' ', 'T') + ':00Z') + 288e5).toISOString().slice(5, 16).replace('T', ' ');
-  const p1 = v => (Math.abs(v) * 100).toFixed(1) + '%', ps = v => !num(v) ? '—' : Math.abs(v) < 5e-4 ? '0' : (v > 0 ? '+' : '−') + p1(v), fund = v => `${v > 0 ? '付 ' : v < 0 ? '收 ' : ''}${m2(v)}`;
-  const sd = d => `<b class="${d > 0 ? 'up' : 'dn'}" style="font-weight:600">${d > 0 ? '做多' : '做空'}</b>`;
-  // 一条说明：什么时候做了什么、为什么；下面是三个来源的依据。open：依据要不要展开
-  const why = (n, open) => `<div class="wy"><p><b>${esc(n.act)}</b><span class="lg">${bj(n.t)}，${num(n.from) ? `占本金 ${p1(n.from)} → ${p1(n.to)}，` : ''}价格 ${price(n.price)}</span></p><p>${esc(n.head)}</p>${n.list.length ? `<details${open ? ' open' : ''}><summary>三个来源的依据</summary><ul>${n.list.map(x => { const i = x.indexOf('：'); return `<li><b>${esc(x.slice(0, i))}</b>${esc(x.slice(i))}</li>`; }).join('')}</ul></details>` : ''}</div>`;
+  const p1 = v => (Math.abs(v) * 100).toFixed(1) + '%', ps = v => !num(v) ? '—' : Math.abs(v) < 5e-4 ? '0' : (v > 0 ? '+' : '−') + p1(v), fund = v => `${v > 0 ? '付 ' : v < 0 ? '收 ' : ''}${m2(v)}`, rr = v => !num(v) ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + 'R';
+  const sd = d => `<b class="${d > 0 ? 'up' : 'dn'}" style="font-weight:600">${d > 0 ? '做多' : '做空'}</b>`, sg0 = v => num(v) ? sgn(v).replace('-', '−') : '—';
+  // 四个账户：k 页面数据的键、y 历史每年（复利）、d 历史最大回撤、f 最久没创新高（天）、yr 逐年、half 优势减半后的每年和典型回撤、stop 回撤超过多少停下来检查。历史都是 2022～2026 年用正式代码回放
+  const KA = [
+    {k: 'paper_trio', n: '数王 1 倍', y: 81, d: 14, stop: 25},
+    {k: 'paper_king15', n: '数王 1.5 倍', y: 131, d: 21, f: 139, yr: '+110%、+129%、+192%、+97%、+138%', half: [47, 34], stop: 35},
+    {k: 'paper_mix10', n: '加 10% 组合加码', y: 98, d: 15, f: 133, yr: '+100%、+95%、+134%、+91%、+73%', half: [37, 27], stop: 25},
+    {k: 'paper_mix20', n: '加 20% 组合加码', y: 113, d: 17, f: 131, yr: '+134%、+104%、+149%、+117%、+69%', half: [41, 32], stop: 30}].filter((a, i) => !i || a.k in D);
+  let acct = 'paper_trio';                                             // 每次打开都先看数王策略本身
+  // 一条说明：什么时候做了什么、为什么；下面是依据。open：依据要不要展开；own：占比是占什么的（本金 / 分给这份的钱）
+  const why = (n, open, own) => `<div class="wy"><p><b>${esc(n.act)}</b><span class="lg">${bj(n.t)}，${num(n.from) ? `占${own} ${p1(n.from)} → ${p1(n.to)}，` : ''}价格 ${price(n.price)}</span></p><p>${esc(n.head)}</p>${n.list.length ? `<details${open ? ' open' : ''}><summary>${n.list.length > 3 ? '4 条评分的依据' : '三个来源的依据'}</summary><ul>${n.list.map(x => { const i = x.indexOf('：'); return `<li><b>${esc(x.slice(0, i))}</b>${esc(x.slice(i))}</li>`; }).join('')}</ul></details>` : ''}</div>`;
   // 从开仓到现在（或平仓）的全过程：开仓、平仓的依据展开，加减仓的收起；手机上只展开最前面那个币的
-  const story = (N, i) => {
+  const story = (N, i, own = '本金') => {
     if (!N || !N.length) return empty('较早的单子只留短原因，没有保存详细说明。');
-    const open = innerWidth > 760 || !i, one = (n, k) => why(n, open && (!k || n.to === 0)), H = N.map(one);
+    const open = innerWidth > 760 || !i, one = (n, k) => why(n, open && (!k || n.to === 0), own), H = N.map(one);
     return H.length < 5 ? H.join('') : H[0] + `<details><summary>中间加减仓 ${H.length - 2} 次</summary>${H.slice(1, -1).join('')}</details>` + H[H.length - 1];
   };
-  if (!P) $('kg-lede').innerHTML = '这次没有算出来，仓位保持不变，下次会补查。';
+  const tag = s => !s ? '' : `<span class="tag${s === 'c5' ? ' o' : ''}">${s === 'c5' ? '组合加码' : '数王'}</span>`;
+  const draw = () => {
+  const A = KA.find(a => a.k === acct), P = D[acct], mix = !!(P && P.parts && P.share), ten = A.k === 'paper_king15';
+  document.querySelectorAll('#kg-seg button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.k === acct)));
+  fixedCharts.splice(0, fixedCharts.length, ...fixedCharts.filter(x => x[0] !== 'ch-king'));
+  $('kg-oth').hidden = acct !== 'paper_trio'; $('kg-two').hidden = !mix;
+  if (!P) { $('kg-lede').innerHTML = '这次没有算出来，仓位保持不变，下次会补查。'; ['kg-warn', 'kg-kpi', 'kg-pos', 'kg-closed', 'kg-cmp', 'kg-log', 'kg-sig', 'kg-rules', 'ch-king'].forEach(k => { $(k).innerHTML = ''; }); ['kg-clh', 'kg-cvh', 'kg-cmh', 'kg-sgh'].forEach(k => { $(k).textContent = ''; }); }
   else {
-    const r = P.rules;
-    $('kg-lede').innerHTML = '<b>测试中。</b>把三个几乎互不相关的来源合在一起：<b>趋势</b>（跟五仓策略的持仓）、<b>逆散户</b>（散户太偏多就做空，太偏空就做多）、<b>强弱差</b>（做多最强的币，做空最弱的币）。每 8 小时重算一次目标仓位，“每日单子”就是它的调仓清单。';
+    const r = P.rules, a = Math.round((P.share || 0) * 100);
+    $('kg-lede').innerHTML = mix ? `<b>测试中，先不要用真钱照做。</b>一个账户分两份钱：<b>${100 - a}% 做数王</b>，<b>${a}% 做组合加码</b>（高风险策略），各按各的规则下单，互不影响；每 ${r.split} 天按当时的总额重新分一次。用来看拿一小部分钱做高风险策略值不值。` : ten ? `<b>高风险测试，先不要用真钱照做。</b>信号、开仓、平仓都和数王策略一样，只是每个仓位放大到 <b>${r.scale} 倍</b>。用来看放大以后，回撤还拿不拿得住。` : '<b>测试中。</b>把三个几乎互不相关的来源合在一起：<b>趋势</b>（跟五仓策略的持仓）、<b>逆散户</b>（散户太偏多就做空，太偏空就做多）、<b>强弱差</b>（做多最强的币，做空最弱的币）。每 8 小时重算一次目标仓位，“每日单子”就是它的调仓清单。';
     $('kg-warn').innerHTML = P.warn.length ? `<div class="panel" style="margin-bottom:16px;border-color:var(--org)"><b>本次有数据没取到：</b>${esc(P.warn.join('；'))}</div>` : '';
+    const S2 = P.parts && mix ? [P.parts.king, P.parts.c5] : [];
     $('kg-kpi').innerHTML = [
       ['账户权益', m2(P.equity), `起始 ${m2(P.start_equity)} · <span class="${cls(P.pnl)}">${sm(P.pnl)}（${pc(P.pnl_pct, 2)}）</span>`],
       ['已平仓盈亏', sm(P.realized), `${P.n_closed} 笔 · 未平仓 <span class="${cls(P.open_net)}">${sm(P.open_net)}</span>`],
-      ['胜率', P.n_closed ? (P.wins / P.n_closed * 100).toFixed(0) + '%' : '—', P.n_closed ? `${P.wins} 胜 ${P.n_closed - P.wins} 负，历史回放约 37%` : '还没有平仓的单子'],
+      ['胜率', P.n_closed ? (P.wins / P.n_closed * 100).toFixed(0) + '%' : '—', P.n_closed ? `${P.wins} 胜 ${P.n_closed - P.wins} 负，历史回放：${mix ? '数王约 37%，组合加码约 44%' : '约 37%'}` : '还没有平仓的单子'],
       ['盈亏比', f2(P.pf), '总盈利 ÷ 总亏损，大于 1 为赚钱'],
-      ['最大回撤', P.max_dd.toFixed(1) + '%', '超过 25% 就停下来检查'],
+      ['最大回撤', P.max_dd.toFixed(1) + '%', `超过 ${A.stop}% 就停下来检查`],
       ['实际杠杆', (P.lev || 0).toFixed(2) + ' 倍', `仓位 ${m2(P.gross)} · 占用保证金 ${m2(P.margin)}（按 ${r.max_lev} 倍）`],
       ['做多 / 做空', `${Math.round(P.longs * 100)}% / ${Math.round(P.shorts * 100)}%`, '占本金的比例'],
     ].map(x => `<div class="kpi"><span>${x[0]}</span><b>${x[1]}</b><small>${x[2]}</small></div>`).join('');
-    $('kg-pos').innerHTML = !P.positions.length ? empty('现在没有持仓。') : `<div class="grid">${[...P.positions].sort((a, b) => Math.abs(b.w) - Math.abs(a.w)).map((p, i) => `<div class="acc"><div class="dh"><span><b class="sym">${cs(p.sym)}</b> ${sd(p.dir)}</span><span class="${cls(p.net)}"><b>${sm(p.net)}</b>（${pc(p.pct, 2)}）</span></div>
+    $('kg-two').innerHTML = !mix ? '' : `<div class="ph"><h2>两份钱</h2><span class="hint">每 ${r.split} 天重新分一次，下次 ${P.next.slice(5)}</span></div><table class="ct"><thead><tr><th>分给谁</th><th>现在</th><th>占比</th><th>盈亏</th><th>已平仓</th></tr></thead><tbody>${[['数王', S2[0]], ['组合加码', S2[1]]].map(([n, s]) => `<tr><td>${n}</td><td><b>${m2(s.equity)}</b></td><td>${(s.equity / P.equity * 100).toFixed(1)}%</td><td class="${cls(s.pnl)}">${sm(s.pnl)}</td><td>${s.n} 笔</td></tr>`).join('')}</tbody></table>`;
+    const dist = (p, v) => pc((v / p.last - 1) * 100), base = mix ? S2[0].equity : P.equity, head = p => `<div class="dh"><span><b class="sym">${cs(p.sym)}</b> ${sd(p.dir)}${tag(p.sleeve)}${p.tp1_done ? '<span class="tag">已平一半</span>' : ''}</span><span class="${cls(p.net)}"><b>${sm(p.net)}</b>（${p.sleeve === 'c5' ? rr(p.r) : pc(p.pct, 2)}）</span></div>`;
+    $('kg-pos').innerHTML = !P.positions.length ? empty('现在没有持仓。') : `<div class="grid">${[...P.positions].sort((a, b) => b.notional - a.notional).map((p, i) => p.sleeve === 'c5' ? `<div class="acc">${head(p)}
+      <div class="kv" style="margin-top:8px">
+        <div><em>开仓价</em><span>${price(p.entry)}</span></div><div><em>现价</em><span>${price(p.last)}（${pc((p.last / p.entry - 1) * 100)}）</span></div>
+        <div><em>${p.tp1_done ? '保本止损' : '止损'}</em><span>${price(p.stop)}（离现价 ${dist(p, p.stop)}）</span></div><div><em>2R 平一半</em><span>${p.tp1_done ? '已完成' : p.tp1 > 0 ? `${price(p.tp1)}（离现价 ${dist(p, p.tp1)}）` : '价格低于 0，碰不到'}</span></div>
+        <div><em>仓位</em><span>${m2(p.notional)}（占这份钱 ${num(p.w) ? p1(p.w) : '—'}）</span></div><div><em>止损金额（1R）</em><span>${m2(p.risk)}</span></div>
+        <div><em>组合评分 开仓 / 现在</em><span>${sg0(p.score_in)} / ${sg0(p.score)}</span></div><div><em>保证金（${r.max_lev} 倍）</em><span>${m2(p.margin)}</span></div>
+        <div><em>开仓时间</em><span>${bj(p.opened)}</span></div><div><em>手续费 / 资金费</em><span>${m2(p.fees)} / ${fund(p.funding)}</span></div>
+      </div>${story(p.notes, i, '这份钱')}</div>` : `<div class="acc">${head(p)}
       <div class="kv" style="margin-top:8px">
         <div><em>开仓均价</em><span>${price(p.entry)}</span></div><div><em>现价</em><span>${price(p.last)}（${pc((p.last / p.entry - 1) * 100)}）</span></div>
-        <div><em>仓位</em><span>${m2(p.notional)}（占本金 ${p1(p.w)}）</span></div><div><em>保证金（${r.max_lev} 倍）</em><span>${m2(p.margin)}</span></div>
-        <div><em>三部分合计 开仓 / 现在</em><span>${ps(p.sum_in)} / ${ps(p.sum)}</span></div><div><em>离兜底</em><span>再亏本金的 ${p1(Math.max(0, r.loss + p.net / P.equity))}</span></div>
+        <div><em>仓位</em><span>${m2(p.notional)}（占${p.sleeve ? '这份钱' : '本金'} ${p1(p.w)}）</span></div><div><em>保证金（${r.max_lev} 倍）</em><span>${m2(p.margin)}</span></div>
+        <div><em>三部分合计 开仓 / 现在</em><span>${ps(p.sum_in)} / ${ps(p.sum)}</span></div><div><em>离兜底</em><span>再亏${p.sleeve ? '这份钱' : '本金'}的 ${p1(Math.max(0, r.loss + p.net / base))}</span></div>
         <div><em>开仓时间</em><span>${bj(p.opened)}</span></div><div><em>手续费 / 资金费</em><span>${m2(p.fees)} / ${fund(p.funding)}</span></div>
-      </div>${story(p.notes, i)}</div>`).join('')}</div>`;
+      </div>${story(p.notes, i, p.sleeve ? '这份钱' : '本金')}</div>`).join('')}</div>`;
     $('kg-clh').textContent = P.n_closed ? `做多 ${P.side.long.n} 笔 ${sm(P.side.long.pnl)} · 做空 ${P.side.short.n} 笔 ${sm(P.side.short.pnl)}` : '';
-    $('kg-closed').innerHTML = !P.closed.length ? empty('还没有平仓的单子。每平一笔，这里会写清楚当时为什么开、中途为什么加减、最后为什么平。') : P.closed.map((c, i) => `<details class="cl"${i < 3 ? ' open' : ''}><summary><span><b>${cs(c.sym)}</b> ${sd(c.dir)}</span><span class="${cls(c.pnl)}"><b>${sm(c.pnl)}</b>（${pc(c.pct, 2)}）</span><span><span class="pill">${esc(c.why)}</span></span><span class="lg">拿了 ${c.days.toFixed(1)} 天，${bj(c.closed)} 平</span></summary>
-      <div class="kv"><div><em>开仓均价</em><span>${price(c.entry)}</span></div><div><em>平仓均价</em><span>${price(c.exit)}（${pc((c.exit / c.entry - 1) * 100)}）</span></div><div><em>开仓金额</em><span>${m2(c.notional)}</span></div><div><em>手续费 / 资金费</em><span>${m2(c.fees)} / ${fund(c.funding)}</span></div></div>${story(c.notes, i)}</details>`).join('') + (P.n_closed > P.closed.length ? `<p class="lg" style="margin-top:8px">只列最近 ${P.closed.length} 笔，共 ${P.n_closed} 笔。</p>` : '');
+    $('kg-closed').innerHTML = !P.closed.length ? empty('还没有平仓的单子。每平一笔，这里会写清楚当时为什么开、中途为什么加减、最后为什么平。') : P.closed.map((c, i) => `<details class="cl"${i < 3 ? ' open' : ''}><summary><span><b>${cs(c.sym)}</b> ${sd(c.dir)}${tag(c.sleeve)}</span><span class="${cls(c.pnl)}"><b>${sm(c.pnl)}</b>（${num(c.pct) ? pc(c.pct, 2) : rr(c.r)}）</span><span><span class="pill">${esc((c.sleeve === 'c5' && c.tp1 ? '先平一半，' : '') + c.why)}</span></span><span class="lg">拿了 ${c.days.toFixed(1)} 天，${bj(c.closed)} 平</span></summary>
+      <div class="kv"><div><em>开仓均价</em><span>${price(c.entry)}</span></div><div><em>平仓均价</em><span>${price(c.exit)}（${pc((c.exit / c.entry - 1) * 100)}）</span></div><div><em>开仓金额</em><span>${m2(c.notional)}</span></div><div><em>手续费 / 资金费</em><span>${m2(c.fees)} / ${fund(c.funding)}</span></div></div>${story(c.notes, i, c.sleeve ? '这份钱' : '本金')}</details>`).join('') + (P.n_closed > P.closed.length ? `<p class="lg" style="margin-top:8px">只列最近 ${P.closed.length} 笔，共 ${P.n_closed} 笔。</p>` : '');
     $('kg-cvh').textContent = `从北京时间 ${bj(P.started)} 开始，每次更新记一个点`;
-    if (P.curve.length > 1) fixedCharts.push(['ch-king', P.curve.map(c => c.equity), {title: '数王策略权益', color: 'var(--sky)', h: 180, fmt: v => m2(v), lab: i => bj(P.curve[i].t)}]);
+    if (P.curve.length > 1) fixedCharts.push(['ch-king', P.curve.map(c => c.equity), {title: `${acct === 'paper_trio' ? '数王策略' : A.n}权益`, color: 'var(--sky)', h: 180, fmt: v => m2(v), lab: i => bj(P.curve[i].t)}]);
     else $('ch-king').innerHTML = empty('刚开始记录，下次更新后显示曲线。');
     $('kg-cmh').textContent = W ? `从北京时间 ${bj(W.since)} 算起` : '';
     $('kg-cmp').innerHTML = !W || W.runs < 2 ? empty('下次更新后开始比。') : `<table class="ct"><thead><tr><th>策略</th><th>收益</th><th>最大回撤</th></tr></thead><tbody>${[['trio', '数王策略'], ['five', '五仓策略'], ['hedge', '对冲策略'], ['both', '合并账户']].filter(x => W[x[0]]).map(([k, n]) => `<tr><td>${n}</td><td class="${cls(W[k].ret)}"><b>${pc(W[k].ret, 2)}</b></td><td>${W[k].dd.toFixed(1)}%</td></tr>`).join('')}</tbody></table><p class="lg" style="margin-top:8px">几个月内的高低大多是运气，重点看回撤。</p>`;
-    $('kg-log').innerHTML = P.log.map(l => `<li><span class="lg">${bj(l.t)}</span> <b>${cs(l.sym)} ${esc(l.act)}</b> ${price(l.price)}${num(l.pnl) ? ` <span class="${cls(l.pnl)}">${sm(l.pnl)}</span>` : ''}<small class="lc">${esc(l.note)}</small></li>`).join('') || '<li class="lg">还没有操作。</li>';
-    $('kg-sgh').textContent = P.gap_now ? `目标和实际差得超过本金的 ${p1(P.gap_now)} 才动` : '';
-    $('kg-sig').innerHTML = !(P.signals || []).length ? empty('这次数据没取全，没有算出信号。') : `<div class="scroll"><table class="np"><thead><tr><th>币</th><th>趋势</th><th>逆散户</th><th>强弱差</th><th>合计</th><th class="l">这次怎么做</th></tr></thead><tbody>${P.signals.map(x => `<tr class="${tint(x.now)}"><td><b>${cs(x.sym)}</b></td>${[x.trend, x.crowd, x.spread].map(v => `<td class="${Math.abs(v) < 5e-4 ? 'lg' : cls(v)}">${ps(v)}</td>`).join('')}<td class="${cls(x.sum)}"><b>${ps(x.sum)}</b></td><td class="l">${esc(x.state)}</td></tr>`).join('')}</tbody></table></div><p class="lg" style="margin-top:8px">正数想做多，负数想做空，都是占本金的比例。按合计从大到小排，有底色的是现在拿着的。</p>`;
-    $('kg-rules').innerHTML = [
+    $('kg-log').innerHTML = P.log.map(l => `<li><span class="lg">${bj(l.t)}</span> <b>${cs(l.sym)} ${esc(l.act)}</b>${tag(l.sleeve)} ${price(l.price)}${num(l.pnl) ? ` <span class="${cls(l.pnl)}">${sm(l.pnl)}</span>` : ''}<small class="lc">${esc(l.sleeve === 'c5' ? l.note.replace('净分', '组合评分').replace(/([+-]\d+)/, z => sg0(+z)) : l.note)}</small></li>`).join('') || '<li class="lg">还没有操作。</li>';
+    $('kg-sgh').textContent = P.gap_now ? `${mix ? '数王那份：' : ''}目标和实际差得超过${mix ? '这份钱' : '本金'}的 ${p1(P.gap_now)} 才动` : '';
+    $('kg-sig').innerHTML = (!(P.signals || []).length ? empty('这次数据没取全，没有算出信号。') : `<div class="scroll"><table class="np"><thead><tr><th>币</th><th>趋势</th><th>逆散户</th><th>强弱差</th><th>合计</th><th class="l">这次怎么做</th></tr></thead><tbody>${P.signals.map(x => `<tr class="${tint(x.now)}"><td><b>${cs(x.sym)}</b></td>${[x.trend, x.crowd, x.spread].map(v => `<td class="${Math.abs(v) < 5e-4 ? 'lg' : cls(v)}">${ps(v)}</td>`).join('')}<td class="${cls(x.sum)}"><b>${ps(x.sum)}</b></td><td class="l">${esc(x.state)}</td></tr>`).join('')}</tbody></table></div><p class="lg" style="margin-top:8px">正数想做多，负数想做空，都是占${mix ? '数王那份钱' : '本金'}的比例。按合计从大到小排，有底色的是现在拿着的。${ten ? `前四列是 1 倍时的数，“这次怎么做”里的目标已经乘 ${r.scale}。` : ''}</p>`)
+      + (!mix ? '' : `<h3 style="margin:20px 0 8px;font-size:15px">组合加码那份</h3><div class="scroll"><table class="np"><thead><tr><th>币</th><th>组合评分</th><th class="l">状态</th></tr></thead><tbody>${P.combo.map(s => `<tr class="${tint(P.positions.filter(q => q.sleeve === 'c5' && q.sym === s.sym).reduce((t, q) => t + q.dir, 0))}"><td><b>${cs(s.sym)}</b></td><td class="${cls(s.total)}"><b>${sg0(s.total)}</b></td><td class="l">${esc(s.state)}</td></tr>`).join('')}</tbody></table></div><p class="lg" style="margin-top:8px">均线、持仓量、资金费率、散户多空比 4 条的合计，到 ±${r.entry} 开仓，回到 0 平仓。</p>`);
+    const cost = `成本：每边手续费 ${(r.fee * 100).toFixed(2)}% + 滑点 ${(r.slip * 100).toFixed(2)}%，资金费按 OKX 实际结算费率计。`, end = '模拟结果不代表实盘表现，不构成投资建议。', line = '起跑线：和数王策略同一时间、同一价格。用 2027-01-02 当天两次更新存下的信号和价格，让正式代码从空仓走了一遍。';
+    $('kg-rules').innerHTML = (mix ? [
+      `<b>起始资金 ${m2(P.start_equity)} 分成两份</b>：数王 ${m2(S2[0].start)}，组合加码 ${m2(S2[1].start)}。两份各按自己的钱算仓位，各记各的账；同一个币两边都有时分开列。`,
+      `<b>数王那份</b>：规则和数王策略完全一样，只是“本金”换成这份钱：最多 ${r.top} 个币、每个不超过 ${Math.round(r.cap * 100)}%，一个仓位累计亏到 ${+(r.loss * 100).toFixed(1)}% 就兜底平掉。`,
+      `<b>组合加码那份</b>：看均线、持仓量、资金费率、散户多空比 4 条，合计到 ±${r.entry} 开仓，回到 0 平仓。每笔碰到止损最多亏这份钱的 ${Math.round(r.risk * 100)}%，不限仓数，总仓位不超过这份钱的 ${r.max_lev} 倍。止损放在 ${r.stop_atr} 倍日线 ATR 外，赚到 ${r.tp1_r}R 先平一半，止损移到保本价。`,
+      `<b>每 ${r.split} 天重新分一次</b>：按当时的总额分回 ${100 - a}% 和 ${a}%。只挪钱，不动仓位，下次更新再按新的金额下单。组合加码赚了会分给数王，亏了也会从数王那份补。${P.cuts.length ? `最近：${P.cuts.slice(-3).map(c => `${bj(c.t).slice(0, 5)} ${c.move >= 0 ? '数王给组合加码' : '组合加码给数王'} ${m2(c.move)}`).join('；')}。` : ''}`,
+      `历史回放（正式代码）：2022～2026 年每年 ${A.yr}，复利约 ${A.y}%，最大回撤 ${A.d}%，最久 ${A.f} 天没创新高。只做数王是约 81%、14%。`,
+      `现实预期：优势只剩回放的一半时，每年约 ${A.half[0]}%，典型回撤约 ${A.half[1]}%。组合加码那份波动很大，单独做的最大回撤是 57%。`,
+      '组合加码很怕慢：晚 8 小时下单，它的收益少四成左右，所以手动照做会比这里差。它要平仓满约 400 笔，才看得出有没有优势。',
+      `回撤超过 ${A.stop}% 就停下来检查。`, line, cost, end] : ten ? [
+      `<b>起始资金 ${m2(P.start_equity)}，全仓模式，${r.max_lev} 倍杠杆</b>。三个来源、选币、开仓、平仓都和数王策略完全一样（规则看“数王 1 倍”），下面只列不同的地方。`,
+      `<b>仓位全部乘 ${r.scale}</b>：单个币最多本金的 ${Math.round(r.cap * 100)}%，平时总仓位约 1.2 倍，历史最高约 2 倍。`,
+      `<b>兜底线也乘 ${r.scale}</b>：一个仓位累计亏到本金的 ${+(r.loss * 100).toFixed(1)}% 就平掉，${r.ban} 天内不再开同方向。`,
+      `历史回放（正式代码）：2022～2026 年每年 ${A.yr}，复利约 ${A.y}%，最大回撤 ${A.d}%，最久 ${A.f} 天没创新高。从 2018 年算起，最大回撤 26%。`,
+      `现实预期：优势只剩回放的一半时，每年约 ${A.half[0]}%，典型回撤约 ${A.half[1]}%，3 年内中途亏过一半的可能约 9%。`,
+      `回撤超过 ${A.stop}% 就停下来检查。`, line, cost, end] : [
       `<b>起始资金 ${m2(P.start_equity)}，全仓模式，${r.max_lev} 倍杠杆</b>，和冻结策略同一口径：${r.max_lev} 倍只决定占用多少保证金和总仓位上限，仓位大小由规则定。最多 ${r.top} 个币、每个不超过本金 ${Math.round(r.cap * 100)}%，平时总仓位约 0.8 倍。如果把仓位整体放大 5 倍，同一段回放的最大回撤约 70%，基本扛不住。`,
       `<b>趋势 × ${r.parts.trend}</b>：跟五仓策略当时的持仓。五仓按超级评分开仓，自己有止损，它平了这里也跟着减。`,
       `<b>逆散户 × ${r.parts.crowd}</b>：成交额前 20 名里，看散户多空比处在自己过去 15、30、60 天的什么位置。越高越做空，越低越做多，波动大的币少做。OKX、Gate、币安三家平均，币安的数据晚 8～24 小时。`,
@@ -1408,11 +1451,20 @@ const TB = {};                                       // 给仓位计算器用：
       `<b>开仓</b>：三部分相加，同一个币多空先抵掉，只做合计最大的 ${r.top} 个。目标和实际的差超过平均目标仓位的 ${Math.round(r.gap * 100)}% 才动，平均每天 3 笔左右。`,
       '<b>平仓看信号，不看价格跌了多少</b>：信号变弱就减仓，信号反过来、或者被更强的币挤出前 10 就平掉。一半的仓位不到 3 天就平了。按价格跌幅止损的做法都试过，结果更差，所以不用。',
       `<b>兜底</b>：一个仓位从开仓算起，累计亏到本金的 ${Math.round(r.loss * 100)}% 就平掉，${r.ban} 天内不再开同方向。没有它，遇到 LUNA 那样的暴跌会越跌越补，回放里一个币亏掉过本金的 23%；加上后是 8%。它只在每次更新时检查，两次更新之间猛涨猛跌，亏损仍可能超过 ${Math.round(r.loss * 100)}%。`,
-      `成本：每边手续费 ${(r.fee * 100).toFixed(2)}% + 滑点 ${(r.slip * 100).toFixed(2)}%，资金费按 OKX 实际结算费率计。`,
+      cost,
       '历史回放（正式代码）：2022～2026 年每年 +70%、+85%、+117%、+64%、+75%，最大回撤 14%，最久 95 天没创新高。其中 2022 年靠兜底躲过了 LUNA，而兜底是看过这段历史后才加的；没有它是 +46%、回撤 18%。',
       '现实预期：回放偏乐观，按一半的优势估计，年化约 30%、回撤约 25%。逆散户这部分近两年在走弱。至少跑一两年，才能判断这套方法是不是真的有效。',
-      '模拟结果不代表实盘表现，不构成投资建议。'].map(x => `<li>${x}</li>`).join('');
+      end]).map(x => `<li>${x}</li>`).join('');
   }
+  drawCharts();
+  };
+  if (KA.length > 1) {                                                // 四个账户并排比：同一时间、同一价格起跑
+    $('kg-seg').hidden = false; $('kg-seg').innerHTML = KA.map(a => `<button type="button" data-k="${a.k}">${a.n}</button>`).join('');
+    $('kg-seg').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { acct = b.dataset.k; draw(); } });
+    const now = a => D[a.k] ? {ret: D[a.k].pnl_pct, dd: D[a.k].max_dd} : null, row = (n, w, y, d) => `<tr><td>${n}</td><td class="${w ? cls(w.ret) : ''}"><b>${w ? pc(w.ret, 2) : '—'}</b></td><td>${w ? w.dd.toFixed(1) + '%' : '—'}</td><td>${y}%</td><td>${d}%</td></tr>`;
+    $('kg-vs').hidden = false; $('kg-vs').innerHTML = `<div class="ph"><h2>四个账户比一比</h2><span class="hint">${V ? `从北京时间 ${bj(V.since)} 算起，同一价格起跑` : ''}</span></div><table class="ct"><thead><tr><th>账户</th><th>收益</th><th>最大回撤</th><th>历史每年</th><th>历史回撤</th></tr></thead><tbody>${KA.map(a => row(a.n, now(a), a.y, a.d)).join('')}${V && V.c5 ? row('组合加码（参考）', V.c5, 212, 57) : ''}</tbody></table><p class="lg" style="margin-top:8px">历史是 2022～2026 年用正式代码回放的结果，真实通常更低。几个月内的高低大多是运气，重点看回撤。</p>`;
+  }
+  draw();
 }
 
 // ---- 仓位计算器：打分、开仓和退出条件同纸上“超级账户”（2026-12-22 由矩阵改来）；每笔 1.5%、最多 5 仓是按手动小本金回测定的，和纸上账户不同 ----

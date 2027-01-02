@@ -1,7 +1,7 @@
 """数王策略（../trio.py，原名三合一）的回放，实盘口径：每 8 小时一次，日线里带上当天还没收盘的那根。
 
 python3 trio.py A|B|C   还原每 8 小时的评分 -> data/<段>/sig8.pkl（先跑过 fetch.py、signals.py）
-python3 trio.py         回放：五仓（../paper.py）和数王策略（../trio.py）都直接调用正式代码，打印分段、逐年结果
+python3 trio.py         回放：五仓（../paper.py）、数王策略（../trio.py）和它的三个测试账户（../mix.py）都直接调用正式代码，打印分段、逐年结果
 成交按那个时点的收盘价；散户多空比只有币安的历史，实盘是 OKX、Gate、币安三家平均。
 """
 import importlib.util, sys
@@ -18,10 +18,12 @@ SPAN["B"] = ("2023-10-12", "2026-12-31")                     # 其他回放停�
 spec = importlib.util.spec_from_file_location("trio_live", os.path.join(os.path.dirname(HERE), "trio.py"))      # 和本文件同名，按路径载入
 live = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(live)
+sys.modules["trio"] = live                                   # mix.py 里的 import trio 用同一份
+import mix
 
 
 def one(a):
-    """一个币每天 0、8、16 点（UTC）的超级评分条目。规则同 signals.one，只是最后一根日线是当天走到一半的。"""
+    """一个币每天 0、8、16 点（UTC）的超级评分条目，加上组合评分要用的资金费率。规则同 signals.one，只是最后一根日线是当天走到一半的。"""
     path, s, ok = a
     x = json.load(open(f"{path}/k_{s}.json"))
     b, FU = [y for y in x["b"] if y[4] > 0], [(t - t % 60000, r) for t, r in x["f"]]
@@ -78,6 +80,7 @@ def one(a):
                 if j > 60 and T - FT[j - 1] < 9 * 3_600_000:
                     h = [FU[k][1] for k in range(max(0, j - 720), j) if FT[k] > T - 30 * D]
                     f8, fp = FU[j - 1][1] * 8 / max(1, round(720 / len(h))), pct(h, FU[j - 1][1])
+                    it["funding"] = 1 if f8 < 0 and fp <= 20 else -1 if fp >= 90 and f8 > 1e-4 else 0
                 k, q = M.get(T), M.get(T - D)
                 if k and q and k[0] and q[0] and T - H4 in close and T - D - H4 in close and f8 is not None:
                     o, c = (k[0] / q[0] - 1) * 100, (close[T - H4] / close[T - D - H4] - 1) * 100
@@ -117,14 +120,14 @@ def ffill(a):
 
 
 def play(p):
-    """一段历史：五仓账户和数王策略一起往前走。返回 (五仓日收益, 数王日收益, 每天几笔)。"""
+    """一段历史：五仓账户、数王策略、三个测试账户一起往前走。返回 ([五仓, 数王, 测试账户…] 的日收益, 数王每天几笔, 每天的年份)。"""
     d, sig, paper.BAR = Data(p), pickle.load(open(f"{HERE}/data/{p}/sig8.pkl", "rb")), H4
     C, name = ffill(d.C), lambda s: s[:-4]
     LS = {s: {(t - d.t0) // H4: l for t, _, l in json.load(open(f)) if l} for s in d.syms for f in [f"{HERE}/data/{p}/m_{s}.json"] if os.path.exists(f)}
     ix, full = {name(s): i for s, i in d.ix.items()}, {name(s): s for s in d.syms}
-    total = lambda it: (sum(v), len(v)) if (v := [it[k] for k in SUPER if k in it]) else (0, 0)
+    total = lambda it, keys: (sum(v), len(v)) if (v := [it[k] for k in keys if k in it]) else (0, 0)
     S5 = S3 = None
-    E5, E3, n, books = [], [], 0, {}
+    SM, E, n, books = {a[0]: None for a in mix.ACCOUNTS}, [], 0, {}
 
     def bars(s, since):
         i, lo = ix[s], k * 2 - 1 if since is None else int((since - d.t0) // H4)
@@ -153,9 +156,9 @@ def play(p):
             books[j], vol = day(j)
             books.pop(j - 7, None)
         got = {s: sig.get(full[s], {}).get(T, {}) for s in order[:15]}
-        coins = [dict(sym=s, tier="core" if r < 10 else "watch", atr=float(a) if (a := d.atr[ix[s], j]) == a else None, total=t, n=12 if c >= 7 else 0, rank=r + 1, trend=got[s].get("trend"))
-                 for r, s in enumerate(order[:15]) for t, c in [total(got[s])]]
-        S5, _ = paper.run(S5, coins, T, bars, fund, 5, 10, **paper.OPTS[paper.MAIN])
+        coins = lambda keys, least: [dict(sym=s, tier="core" if r < 10 else "watch", atr=float(a) if (a := d.atr[ix[s], j]) == a else None, total=t, n=12 if c >= least else 0, rank=r + 1, trend=got[s].get("trend"))
+                                     for r, s in enumerate(order[:15]) for t, c in [total(got[s], keys)]]
+        S5, _ = paper.run(S5, coins(SUPER, 7), T, bars, fund, 5, 10, **paper.OPTS[paper.MAIN])
         sg = {}
         for s in order[:max(live.CROWD)]:
             v = LS.get(full[s], {})
@@ -165,13 +168,18 @@ def play(p):
         goal = live.pick(live.blend({"trend": live.trend_weights(S5), "crowd": live.crowd_weights(sg, vol, order), "spread": live.mean(list(books.values()))}))
         S3, v = live.run(S3, goal, T, bars, fund)
         n += len(v["orders"])
-        for st in (S5, S3):
-            st["log"], st["closed"], st["curve"] = [], st["closed"][-1:], st["curve"][-1:]
+        now, c5 = [paper._equity(S5), v["equity"]], coins(paper.COMBO, 4)
+        for key, _, _, m, share in mix.ACCOUNTS:
+            SM[key], v = mix.step(SM[key], m, share, goal, T, bars, fund, lambda x: paper.run(x, c5, T, bars, fund, paper.COMBO_ENTRY, paper.COMBO_MIN, **paper.OPTS[mix.C5]))
+            now.append(v["equity"])
+        for st in [S5, S3] + [y for x in SM.values() for y in ([x["king"], x["c5"], x] if "c5" in x else [x])]:
+            for q in ("log", "closed", "curve"):
+                if q in st:
+                    st[q] = st[q][-1:] if q != "log" else []
         if k % 3 == 0:
-            E5.append(paper._equity(S5))
-            E3.append(v["equity"])
-    r = lambda e: np.diff(e) / np.array(e[:-1])
-    return r(E5), r(E3), n / (d.k1 - d.k0), [d.date(j)[:4] for j in range(d.k0, d.k1)]
+            E.append(now)
+    E = np.array(E)
+    return list((np.diff(E, axis=0) / E[:-1]).T), n / (d.k1 - d.k0), [d.date(j)[:4] for j in range(d.k0, d.k1)]
 
 
 def flat(x):
@@ -189,9 +197,12 @@ if __name__ == "__main__":
     P = [p for p in "CABD" if os.path.exists(f"{HERE}/data/{p}/sig8.pkl")]
     with ProcessPoolExecutor(3) as ex:
         R = dict(zip(P, ex.map(play, P)))
-    Y = np.array(sum((R[p][3] for p in P), []))
-    for i, name in enumerate(("五仓策略", "数王策略")):
-        x = np.concatenate([R[p][i] for p in P])
-        print(name, "｜".join(f"{p} {a * 100:+.0f}% / 回撤 {b * 100:.0f}% / 夏普 {c:.2f}" for p in P for a, b, c in [stat(R[p][i])]), f"｜接起来 回撤 {drawdown(x) * 100:.0f}% 夏普 {stat(x)[2]:.2f}，最久 {flat(x)} 天没创新高；2022 年起 夏普 {stat(x[Y >= '2022'])[2]:.2f}，最久 {flat(x[Y >= '2022'])} 天")
-        print("   逐年", "，".join(f"{y} {stat(x[Y == y])[0] * 100:+.0f}%" for y in sorted(set(Y))))
-    print("数王策略每天几笔", {p: round(R[p][2], 1) for p in P})
+    Y = np.array(sum((R[p][2] for p in P), []))
+    for i, name in enumerate(["五仓策略", "数王策略"] + [a[2] for a in mix.ACCOUNTS]):
+        x = np.concatenate([R[p][0][i] for p in P])
+        if i < 2:
+            print(name, "｜".join(f"{p} {a * 100:+.0f}% / 回撤 {b * 100:.0f}% / 夏普 {c:.2f}" for p in P for a, b, c in [stat(R[p][0][i])]), f"｜接起来 回撤 {drawdown(x) * 100:.0f}% 夏普 {stat(x)[2]:.2f}，最久 {flat(x)} 天没创新高")
+        z = x[Y >= "2022"]                                   # 组合评分要用的持仓量、多空比 2021-12 才有，测试账户只看 2022 年起
+        print(name if i > 1 else "  ", f"2022 年起 每年 {(np.prod(1 + z) ** (365 / len(z)) - 1) * 100:.0f}% 回撤 {drawdown(z) * 100:.1f}% 夏普 {stat(z)[2]:.2f}，最久 {flat(z)} 天没创新高")
+        print("   逐年", "，".join(f"{y} {stat(x[Y == y])[0] * 100:+.0f}%" for y in sorted(set(Y)) if i < 2 or y >= "2022"))
+    print("数王策略每天几笔", {p: round(R[p][1], 1) for p in P})
