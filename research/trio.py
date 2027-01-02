@@ -1,7 +1,7 @@
-"""三合一账户（../trio.py）的回放，实盘口径：每 8 小时一次，日线里带上当天还没收盘的那根。
+"""数王策略（../trio.py，原名三合一）的回放，实盘口径：每 8 小时一次，日线里带上当天还没收盘的那根。
 
 python3 trio.py A|B|C   还原每 8 小时的评分 -> data/<段>/sig8.pkl（先跑过 fetch.py、signals.py）
-python3 trio.py         回放：五仓（../paper.py）和三合一（../trio.py）都直接调用正式代码，打印分段、逐年结果
+python3 trio.py         回放：五仓（../paper.py）和数王策略（../trio.py）都直接调用正式代码，打印分段、逐年结果
 成交按那个时点的收盘价；散户多空比只有币安的历史，实盘是 OKX、Gate、币安三家平均。
 """
 import importlib.util, sys
@@ -117,7 +117,7 @@ def ffill(a):
 
 
 def play(p):
-    """一段历史：五仓账户和三合一账户一起往前走。返回 (五仓日收益, 三合一日收益, 每天几笔)。"""
+    """一段历史：五仓账户和数王策略一起往前走。返回 (五仓日收益, 数王日收益, 每天几笔)。"""
     d, sig, paper.BAR = Data(p), pickle.load(open(f"{HERE}/data/{p}/sig8.pkl", "rb")), H4
     C, name = ffill(d.C), lambda s: s[:-4]
     LS = {s: {(t - d.t0) // H4: l for t, _, l in json.load(open(f)) if l} for s in d.syms for f in [f"{HERE}/data/{p}/m_{s}.json"] if os.path.exists(f)}
@@ -190,8 +190,8 @@ if __name__ == "__main__":
     with ProcessPoolExecutor(3) as ex:
         R = dict(zip(P, ex.map(play, P)))
     Y = np.array(sum((R[p][3] for p in P), []))
-    for i, name in enumerate(("五仓策略", "三合一账户")):
+    for i, name in enumerate(("五仓策略", "数王策略")):
         x = np.concatenate([R[p][i] for p in P])
         print(name, "｜".join(f"{p} {a * 100:+.0f}% / 回撤 {b * 100:.0f}% / 夏普 {c:.2f}" for p in P for a, b, c in [stat(R[p][i])]), f"｜接起来 回撤 {drawdown(x) * 100:.0f}% 夏普 {stat(x)[2]:.2f}，最久 {flat(x)} 天没创新高；2022 年起 夏普 {stat(x[Y >= '2022'])[2]:.2f}，最久 {flat(x[Y >= '2022'])} 天")
         print("   逐年", "，".join(f"{y} {stat(x[Y == y])[0] * 100:+.0f}%" for y in sorted(set(Y))))
-    print("三合一每天几笔", {p: round(R[p][2], 1) for p in P})
+    print("数王策略每天几笔", {p: round(R[p][2], 1) for p in P})

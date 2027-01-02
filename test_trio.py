@@ -1,4 +1,4 @@
-"""python3 test_trio.py：检查三合一账户的三个来源、合成、下单、记账和取数。"""
+"""python3 test_trio.py：检查数王策略的三个来源、合成、下单、记账和取数。"""
 import datetime as dt, json, unittest
 from unittest import mock
 import exchanges, hedge, paper as P, trio as T

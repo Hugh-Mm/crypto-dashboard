@@ -15,7 +15,7 @@
 """
 import json, math, os, sys, time, urllib.request, urllib.error, datetime as dt
 from concurrent.futures import ThreadPoolExecutor
-import levels, options_mod, exchanges, whales, merge, paper, hedge, trio, macro, overview, superscore
+import levels, options_mod, exchanges, whales, merge, paper, hedge, trio, why, macro, overview, superscore
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
@@ -1096,14 +1096,14 @@ def main():
     if pviews.get(paper.MAIN):                   # 页面的平仓表只带最近 50 笔，“有没有照规则做”要冻结后的全部
         pviews[paper.MAIN]["frozen_closed"] = paper.frozen_closed(pstates[paper.MAIN])
 
-    # 三合一账户（trio.py）：趋势部分用五仓账户这次的持仓，另外两部分自己取数。不在 paper.ACCOUNTS 里，出错也不影响别的账户
+    # 数王策略（trio.py，原名三合一）：趋势部分用五仓账户这次的持仓，另外两部分自己取数；why.step = trio.step 加上每一笔的原因。不在 paper.ACCOUNTS 里，出错也不影响别的账户
     def run_trio():
         p = lambda f: os.path.join(STATE, f)
         def names():
             ex = excluded_ids()
             return trio.candidates(markets, okx_swap_tk, lambda r: r["id"] in ex or looks_excluded(r))
         ls = paper.load(p("trio_ls.json")) or {}        # 读不出来就报错，不当成空的：过期的历史拿不回来
-        st, v, data = trio.step(paper.load(p(trio.FILE)), pstates.get(paper.MAIN) or paper.load(p("paper_five.json")), load_json(p("trio_data.json"), {}), ls, okx, names,
+        st, v, data = why.step(paper.load(p(trio.FILE)), pstates.get(paper.MAIN) or paper.load(p("paper_five.json")), load_json(p("trio_data.json"), {}), ls, okx, names,
                                 int(time.time() * 1000), once("bars", paper.okx_bars), once("fund", paper.okx_funding), log)
         exchanges._save(p("trio_ls.json"), ls)
         exchanges._save(p("trio_data.json"), data)

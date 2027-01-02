@@ -72,7 +72,7 @@
   "trio.py:daily": "a0ff1613ca77",
   "trio.py:signals": "c1b792c9deaa",
   "trio.py:step": "c194e528ae56",
-  "trio.py:KEY, FILE, NAME": "\"paper_trio\", \"paper_trio.json\", \"三合一账户\"",
+  "trio.py:KEY, FILE, NAME": "\"paper_trio\", \"paper_trio.json\", \"数王策略\"",
   "trio.py:DAY, H4": "86_400_000, 14_400_000",
   "trio.py:PARTS": "{\"trend\": 0.47, \"crowd\": 0.31, \"spread\": 0.66}",
   "trio.py:LISTS, DAYS": "(10, 12, 15, 18, 20, 25, 30), 7",
@@ -209,6 +209,13 @@
     "trio.py:LOSS, BAN",
     "trio.py:run",
     "trio.py:step"
+   ]
+  },
+  {
+   "date": "2027-01-02 11:51",
+   "why": "三合一账户定名为数王策略，放进纸上交易；只改了名字，下单规则和数字都没变，开平仓原因由 why.py 另写",
+   "what": [
+    "trio.py:KEY, FILE, NAME"
    ]
   }
  ]

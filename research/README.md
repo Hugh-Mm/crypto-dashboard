@@ -1,13 +1,13 @@
 # 回测
 
-结论写在上一级 `README.md` 的“三段历史复查”“对冲策略”“三合一账户”里，这里只是怎么重跑。需要 Python 3、numpy、gcc。
+结论写在上一级 `README.md` 的“三段历史复查”“对冲策略”“数王策略”里，这里只是怎么重跑。需要 Python 3、numpy、gcc。
 
 ```bash
 python3 fetch.py D      # 下载数据到 data/D（不进仓库）
 python3 signals.py D    # 逐日还原评分条目
 python3 replay.py pair  # 五仓、对冲、各一半
 python3 trio.py D       # 还原每 8 小时的评分（实盘口径，日线带上当天没收盘的那根）
-python3 trio.py         # 三合一账户和五仓，都直接跑正式代码
+python3 trio.py         # 数王策略和五仓，都直接跑正式代码
 ```
 
 | 段 | 时间 | 说明 |
